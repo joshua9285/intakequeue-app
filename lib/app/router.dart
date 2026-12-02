@@ -84,7 +84,7 @@ GoRouter buildRouter(SessionController session, {required DisplaySource display}
         path: Routes.display,
         builder: (context, state) => Theme(
           data: AppTheme.display,
-          child: _Plain(child: BoardDisplayScreen(source: display)),
+          child: _Plain(bar: true, child: BoardDisplayScreen(source: display)),
         ),
       ),
       GoRoute(
