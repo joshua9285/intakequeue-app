@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/widgets/message_page.dart';
 import '../core/widgets/public_bar.dart';
+import '../data/repositories/admin_repository.dart';
 import '../features/admin/audit_log/audit_log_screen.dart';
 import '../features/admin/data_requests/data_requests_screen.dart';
 import '../features/admin/duplicates/duplicates_screen.dart';
@@ -62,7 +63,8 @@ import 'theme.dart';
 /// [display] feeds the public queue display; [myQueue] feeds the patient's My queue page;
 /// [portal] feeds the other patient pages (Home, Book, My appointments, Family, Account);
 /// [queue] feeds the staff station queue;
-/// [reports] feeds the dashboard, the barangay map and the possible trends.
+/// [reports] feeds the dashboard, the barangay map and the possible trends;
+/// [admin] feeds the admin pages.
 GoRouter buildRouter(
   SessionController session, {
   required DisplaySource display,
@@ -70,6 +72,7 @@ GoRouter buildRouter(
   required PatientPortalSource portal,
   required StationQueueSource queue,
   required ReportsSource reports,
+  required AdminSource admin,
 }) {
   GoRoute page(String path, Widget Function(GoRouterState s) build) =>
       GoRoute(path: path, builder: (context, state) => build(state));
@@ -179,18 +182,18 @@ GoRouter buildRouter(
           page(Routes.reportsPrediction, (_) => PredictionScreen(source: reports)),
 
           // Jane: admin
-          page(Routes.admin, (_) => const AdminHomeScreen()),
-          page(Routes.adminStaff, (_) => const StaffAccountsScreen()),
-          page(Routes.adminServices, (_) => const ServicesScreen()),
-          page(Routes.adminStations, (_) => const StationsScreen()),
-          page(Routes.adminSchedules, (_) => const SchedulesScreen()),
-          page(Routes.adminLists, (_) => const ListsScreen()),
-          page(Routes.adminSettings, (_) => const SettingsScreen()),
-          page(Routes.adminPatients, (_) => const PatientRecordsScreen()),
-          page(Routes.adminDuplicates, (_) => const DuplicatesScreen()),
-          page(Routes.adminDataRequests, (_) => const DataRequestsScreen()),
-          page(Routes.adminSimulatedData, (_) => const SimulatedDataScreen()),
-          page(Routes.adminAuditLog, (_) => const AuditLogScreen()),
+          page(Routes.admin, (_) => AdminHomeScreen(source: admin)),
+          page(Routes.adminStaff, (_) => StaffAccountsScreen(source: admin)),
+          page(Routes.adminServices, (_) => ServicesScreen(source: admin)),
+          page(Routes.adminStations, (_) => StationsScreen(source: admin)),
+          page(Routes.adminSchedules, (_) => SchedulesScreen(source: admin)),
+          page(Routes.adminLists, (_) => ListsScreen(source: admin)),
+          page(Routes.adminSettings, (_) => SettingsScreen(source: admin)),
+          page(Routes.adminPatients, (_) => PatientRecordsScreen(source: admin)),
+          page(Routes.adminDuplicates, (_) => DuplicatesScreen(source: admin)),
+          page(Routes.adminDataRequests, (_) => DataRequestsScreen(source: admin)),
+          page(Routes.adminSimulatedData, (_) => SimulatedDataScreen(source: admin)),
+          page(Routes.adminAuditLog, (_) => AuditLogScreen(source: admin)),
         ],
       ),
     ],
