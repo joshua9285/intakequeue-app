@@ -1,28 +1,312 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
-import '../../../core/widgets/placeholder_page.dart';
+import '../../../app/session.dart';
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/app_notice.dart';
+import '../../../core/widgets/auth_page.dart' show FieldPair;
+import '../../../core/widgets/page_parts.dart';
+import '../../../data/models/patient_portal.dart';
+import '../../../data/repositories/patient_portal_repository.dart';
+import '../../../data/repositories/patient_repository.dart';
+import '../widgets/person_form.dart';
 
-/// Account and profile (Fig. 6). Owner: Jane Arianne A. Gaela.
-/// PLACEHOLDER: replace the PlaceholderPage with the real screen; keep the checklist until it is done.
-class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+/// Account and profile (Fig. 6, roadmap J7). Owner: Jane Arianne A. Gaela.
+///
+/// The account holder's own basic information (same fields and checks as registration), the login
+/// names (username and mobile number), the password, links to Family and Privacy, and Log out.
+/// Email cannot be changed here: it is how the account is confirmed.
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key, required this.source});
+
+  final PatientPortalSource source;
 
   @override
-  Widget build(BuildContext context) => PlaceholderPage(
-    const ScreenSpec(
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  Person? _me;
+  List<Barangay>? _barangays;
+  AccountInfo? _account;
+  String? _loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loadError = null);
+    try {
+      final results = await Future.wait([widget.source.family(), widget.source.barangays(), widget.source.account()]);
+      if (!mounted) return;
+      setState(() {
+        _me = (results[0] as List<Person>).where((p) => p.isHolder).firstOrNull;
+        _barangays = results[1] as List<Barangay>;
+        _account = results[2] as AccountInfo;
+      });
+    } on PortalException catch (e) {
+      if (mounted) setState(() => _loadError = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _loadError = 'Your account could not be loaded. Check your internet connection.');
+    }
+  }
+
+  void _saved(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+
+  @override
+  Widget build(BuildContext context) {
+    final me = _me;
+    final account = _account;
+    return PatientPage(
       title: 'Account and profile',
-      figures: 'Fig. 6',
-      owner: Owner.jane,
-      purpose: 'The account holder edits their own basic information and account settings.',
-      checklist: [
-        'Show and edit basic information (same fields and checks as registration)',
-        'Change password',
-        'Links to Family members and Privacy requests',
-        'Log out',
+      subtitle: me == null ? 'Your basic information and login settings.' : 'Patient number ${me.patientNo}',
+      maxWidth: 760,
+      sample: widget.source.isSample,
+      children: [
+        if (_loadError != null)
+          PageError(_loadError!, onRetry: _load)
+        else if (_barangays == null || account == null)
+          const PageLoading()
+        else ...[
+          if (me != null)
+            SectionCard(
+              title: 'My basic information',
+              children: [
+                PersonForm(
+                  barangays: _barangays!,
+                  initial: me,
+                  submitLabel: 'Save changes',
+                  verifyNote: 'Changing your name or birthdate may need front-desk verification.',
+                  onSubmit: (details) async {
+                    await widget.source.updatePerson(me.id, details);
+                    if (mounted) _saved('Your information was saved.');
+                    await _load();
+                  },
+                ),
+              ],
+            )
+          else
+            const PageBanner('Your basic information is not saved yet.', icon: Icons.info_outline),
+          _LoginSection(source: widget.source, account: account, onSaved: () => _saved('Login settings saved.')),
+          _PasswordSection(source: widget.source, onSaved: () => _saved('Your password was changed.')),
+          SectionCard(
+            title: 'More',
+            children: [
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => context.go(Routes.patientFamily),
+                    icon: const Icon(Icons.family_restroom),
+                    label: const Text('Family members'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => context.go(Routes.patientPrivacy),
+                    icon: const Icon(Icons.privacy_tip_outlined),
+                    label: const Text('Privacy requests'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => SessionScope.of(context).signOut(),
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Log out'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ],
-      database: ['patients (own row)', 'update_my_login(username, mobile_number)', 'auth.updateUser'],
-      links: [PageLink('Family members', Routes.patientFamily), PageLink('Privacy requests', Routes.patientPrivacy)],
-    ),
+    );
+  }
+}
+
+/// Username and mobile number used to log in. Email is shown but not editable.
+class _LoginSection extends StatefulWidget {
+  const _LoginSection({required this.source, required this.account, required this.onSaved});
+
+  final PatientPortalSource source;
+  final AccountInfo account;
+  final VoidCallback onSaved;
+
+  @override
+  State<_LoginSection> createState() => _LoginSectionState();
+}
+
+class _LoginSectionState extends State<_LoginSection> {
+  final _formKey = GlobalKey<FormState>();
+  late final _username = TextEditingController(text: widget.account.username ?? '');
+  late final _mobile = TextEditingController(text: _display(widget.account.mobileNumber));
+  String? _error;
+  bool _busy = false;
+
+  /// The database keeps +639XXXXXXXXX; people type 09XXXXXXXXX.
+  static String _display(String? stored) =>
+      (stored ?? '').startsWith('+63') ? '0${stored!.substring(3)}' : (stored ?? '');
+
+  @override
+  void dispose() {
+    _username.dispose();
+    _mobile.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.source.updateLogin(username: _username.text, mobileNumber: _mobile.text);
+      widget.onSaved();
+    } on PortalException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Not saved. Check your internet connection and try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SectionCard(
+    title: 'Login settings',
+    children: [
+      Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InfoRow('Email', widget.account.email),
+            const SizedBox(height: 8),
+            FieldPair(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: TextFormField(
+                  controller: _username,
+                  decoration: const InputDecoration(labelText: 'Username (optional)'),
+                  validator: Validators.username,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: TextFormField(
+                  controller: _mobile,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Login mobile number (optional)'),
+                  validator: Validators.mobileNumber,
+                ),
+              ),
+            ),
+            Text(
+              'You can log in with your email, username or mobile number.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_error!)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton(
+                onPressed: _busy ? null : _save,
+                child: Text(_busy ? 'Saving...' : 'Save login settings'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// Change the password: type the new one twice.
+class _PasswordSection extends StatefulWidget {
+  const _PasswordSection({required this.source, required this.onSaved});
+
+  final PatientPortalSource source;
+  final VoidCallback onSaved;
+
+  @override
+  State<_PasswordSection> createState() => _PasswordSectionState();
+}
+
+class _PasswordSectionState extends State<_PasswordSection> {
+  final _formKey = GlobalKey<FormState>();
+  final _password = TextEditingController(), _again = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _again.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.source.changePassword(_password.text);
+      _password.clear();
+      _again.clear();
+      widget.onSaved();
+    } on PortalException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Not saved. Check your internet connection and try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SectionCard(
+    title: 'Change password',
+    children: [
+      Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FieldPair(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: TextFormField(
+                  controller: _password,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'New password'),
+                  validator: Validators.password,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: TextFormField(
+                  controller: _again,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'Type it again'),
+                  validator: (v) => v == _password.text ? null : 'The two passwords do not match',
+                ),
+              ),
+            ),
+            if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_error!)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton(
+                onPressed: _busy ? null : _save,
+                child: Text(_busy ? 'Saving...' : 'Change password'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
   );
 }

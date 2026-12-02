@@ -2,6 +2,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants.dart';
+import '../data/repositories/my_queue_repository.dart';
+import '../data/repositories/patient_portal_repository.dart';
+import '../data/repositories/sample_patient_portal_source.dart';
+import '../data/repositories/sample_my_queue_source.dart';
 import '../features/display/display_board.dart';
 import '../data/repositories/sample_station_queue_source.dart';
 import '../data/repositories/station_queue_source.dart';
@@ -19,6 +23,8 @@ class IntakeQueueApp extends StatefulWidget {
     required this.session,
     this.theme,
     this.display = const SampleDisplaySource(),
+    this.myQueue = const SampleMyQueueSource(),
+    this.portal,
     this.queue,
   });
 
@@ -29,6 +35,12 @@ class IntakeQueueApp extends StatefulWidget {
 
   /// Data for the public display. Sample numbers until the live source is connected (roadmap J10).
   final DisplaySource display;
+
+  /// Data for the patient's My queue page. Made-up numbers unless the real source is given (main.dart).
+  final MyQueueSource myQueue;
+
+  /// Data for the patient's Home, Book, My appointments, Family and Account pages. Made-up unless given (main.dart).
+  final PatientPortalSource? portal;
 
   /// Data for the staff station queue. Made-up numbers when not given (tests, previews).
   final StationQueueSource? queue;
@@ -42,6 +54,8 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
   late final GoRouter _router = buildRouter(
     widget.session,
     display: widget.display,
+    myQueue: widget.myQueue,
+    portal: widget.portal ?? SamplePatientPortalSource(),
     queue: widget.queue ?? SampleStationQueueSource(),
   );
 
