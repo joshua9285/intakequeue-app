@@ -6,7 +6,7 @@ Planned features (from `README.md`): online appointments, digital patient intake
 
 ## Status
 
-Fresh `flutter create` scaffold: `lib/main.dart` is still the counter template. `supabase_flutter` is initialized in `main()` with settings from `lib/config/supabase_config.dart`; the database has no app tables yet, and there is no `supabase/` directory.
+Fresh `flutter create` scaffold: `lib/main.dart` is still the counter template. `supabase_flutter` is initialized in `main()` with settings from `lib/config/supabase_config.dart`; the schema is in `supabase/migrations/` (documented in `docs/database/`) but is not yet applied to the hosted project, and all tables are empty.
 
 ## Commands
 
