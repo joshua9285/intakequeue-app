@@ -24,21 +24,29 @@ class SupabaseStationQueueSource implements StationQueueSource {
   Future<List<QueueStation>> stations() async {
     final rows = await _client
         .from('stations')
-        .select('station_id, name, step_order, is_paused')
+        .select('station_id, name, step_order, servers, is_paused')
         .eq('is_active', true)
         .order('step_order');
     final entries = await _todaysOpenEntries();
+    final pauses = await _client
+        .from('station_pauses')
+        .select('station_id, reason, paused_at')
+        .isFilter('resumed_at', null);
     return [
       for (final r in rows)
         () {
           final id = r['station_id'] as String;
           final here = entries.where((e) => e['station_id'] == id).toList();
           final active = here.where((e) => e['status'] == 'called' || e['status'] == 'in_service').firstOrNull;
+          final pause = pauses.where((p) => p['station_id'] == id).firstOrNull;
           return QueueStation(
             stationId: id,
             name: r['name'] as String,
             stepOrder: (r['step_order'] as num).toInt(),
+            servers: (r['servers'] as num?)?.toInt() ?? 1,
             isPaused: r['is_paused'] == true,
+            pauseReason: pause?['reason'] as String?,
+            pausedAt: DateTime.tryParse('${pause?['paused_at']}')?.toLocal(),
             waitingCount: here.where((e) => e['status'] == 'waiting').length,
             nowServing: active == null ? null : _visit(active)['queue_label'] as String?,
           );
@@ -158,15 +166,17 @@ class SupabaseStationQueueSource implements StationQueueSource {
   Stream<void> changes() {
     return (_changes ??= StreamController<void>.broadcast(
       onListen: () {
-        _channel = _client
-            .channel('station-queue')
-            .onPostgresChanges(
-              event: PostgresChangeEvent.all,
-              schema: 'public',
-              table: 'queue_entries',
-              callback: (_) => _changes?.add(null),
-            )
-            .subscribe();
+        // Queue rows, the paused flag (set on stations by a trigger) and priority (on visits).
+        var channel = _client.channel('station-queue');
+        for (final table in ['queue_entries', 'stations', 'visits']) {
+          channel = channel.onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: table,
+            callback: (_) => _changes?.add(null),
+          );
+        }
+        _channel = channel.subscribe();
       },
       onCancel: () {
         final channel = _channel;
@@ -180,8 +190,28 @@ class SupabaseStationQueueSource implements StationQueueSource {
     try {
       return await action();
     } on PostgrestException catch (e) {
-      throw QueueActionException(e.message);
+      throw describe(e);
+    } on Object catch (e) {
+      throw QueueActionException.unexpected(e);
     }
+  }
+
+  /// The queue functions refuse in plain words ("This station is paused"); those are kept.
+  /// Row level security, status races and duplicates come back as technical text; those are replaced.
+  static QueueActionException describe(PostgrestException e) {
+    final message = e.message;
+    if (message.startsWith('Invalid queue status change')) {
+      return const QueueActionException(QueueActionException.changed);
+    }
+    return switch (e.code) {
+      // check_violation and raise exception: the functions' own sentences.
+      '23514' || 'P0001' => QueueActionException(message),
+      '42501' when message.startsWith('new row violates') || message.startsWith('permission denied') =>
+        const QueueActionException(QueueActionException.notAllowed),
+      '42501' => QueueActionException(message),
+      '23505' => const QueueActionException(QueueActionException.duplicate),
+      _ => const QueueActionException(QueueActionException.unknown),
+    };
   }
 
   @override
@@ -216,5 +246,37 @@ class SupabaseStationQueueSource implements StationQueueSource {
       'transfer_patient',
       params: {'p_entry_id': entryId, 'p_to_station_id': toStationId, 'p_reason': reason},
     ),
+  );
+
+  @override
+  Future<int> pause(String stationId, {required String reason, String? moveTo}) => _run(() async {
+    try {
+      await _client.from('station_pauses').insert({
+        'station_id': stationId,
+        'reason': reason,
+        'takeover_station_id': ?moveTo,
+      });
+    } on PostgrestException catch (e) {
+      // Only one open pause per station: someone else paused it first.
+      if (e.code == '23505') throw const QueueActionException('This station is already paused.');
+      rethrow;
+    }
+    if (moveTo == null) return 0;
+    final moved = await _client.rpc(
+      'move_waiting_patients',
+      params: {'p_from_station_id': stationId, 'p_to_station_id': moveTo, 'p_reason': reason},
+    );
+    return (moved as num?)?.toInt() ?? 0;
+  });
+
+  @override
+  Future<void> resume(String stationId) => _run(
+    () => _client
+        .from('station_pauses')
+        // 'now' is read by Postgres as the server's time, so a slow device clock cannot break
+        // the rule resumed_at >= paused_at.
+        .update({'resumed_at': 'now'})
+        .eq('station_id', stationId)
+        .isFilter('resumed_at', null),
   );
 }

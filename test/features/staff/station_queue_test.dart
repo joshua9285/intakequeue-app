@@ -4,6 +4,8 @@ import 'package:intakequeue_app/app/theme.dart';
 import 'package:intakequeue_app/data/models/staff_role.dart';
 import 'package:intakequeue_app/data/models/station_queue.dart';
 import 'package:intakequeue_app/data/repositories/sample_station_queue_source.dart';
+import 'package:intakequeue_app/data/repositories/station_queue_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:intakequeue_app/features/staff/queue/station_queue_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -172,4 +174,147 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('pause and resume', () {
+    testWidgets('pausing needs a reason, shows why, and resuming opens the station again', (tester) async {
+      _wide(tester);
+      await tester.pumpWidget(_app(SampleStationQueueSource(), station: 'ST1'));
+      await tester.pumpAndSettle();
+      await tester.tap(_button('Pause station'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Pause station'));
+      await tester.pumpAndSettle();
+      expect(find.text('A reason is required'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), '  Staff on break ');
+      await tester.tap(find.widgetWithText(FilledButton, 'Pause station'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Staff on break'), findsOneWidget);
+      expect(find.text('Calling is off while the station is paused.'), findsOneWidget);
+      expect(_button('Pause station'), findsNothing);
+      await tester.tap(_button('Resume station'));
+      await tester.pumpAndSettle();
+      // The dialog's button; the banner's one is behind it.
+      await tester.tap(find.widgetWithText(FilledButton, 'Resume station').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Staff on break'), findsNothing);
+      expect(_button('Pause station'), findsOneWidget);
+    });
+
+    testWidgets('the front desk may move the waiting patients to another station', (tester) async {
+      _wide(tester);
+      final source = SampleStationQueueSource();
+      await tester.pumpWidget(_app(source, station: 'ST1'));
+      await tester.pumpAndSettle();
+      final waiting = (await source.queue('ST1')).waiting.length;
+      await tester.tap(_button('Pause station'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'No nurse this hour');
+      await tester.tap(find.text('Keep them here'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move them to 3. Consultation').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Pause station'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('$waiting waiting patients moved to Consultation'), findsOneWidget);
+      expect((await source.queue('ST1')).waiting, isEmpty);
+    });
+
+    testWidgets('a health worker may pause their station but not move patients', (tester) async {
+      _wide(tester);
+      await tester.pumpWidget(_app(_Assigned({'ST1'}), station: 'ST1', role: StaffRole.healthWorker));
+      await tester.pumpAndSettle();
+      await tester.tap(_button('Pause station'));
+      await tester.pumpAndSettle();
+      expect(find.text('Keep them here'), findsNothing);
+    });
+
+    testWidgets('no pause button at a station the person is not assigned to', (tester) async {
+      _wide(tester);
+      await tester.pumpWidget(_app(_Assigned({'ST3'}), station: 'ST1', role: StaffRole.healthWorker));
+      await tester.pumpAndSettle();
+      expect(_button('Pause station'), findsNothing);
+    });
+  });
+
+  group('call next follows the number of servers', () {
+    testWidgets('while a patient is served, call next is off and says why', (tester) async {
+      _wide(tester);
+      await tester.pumpWidget(_app(SampleStationQueueSource(), station: 'ST1'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<ButtonStyleButton>(_button('Call next')).onPressed, isNull);
+      expect(find.text('Finish or skip A-014 before calling the next number.'), findsOneWidget);
+    });
+
+    testWidgets('two numbers called at once (two staff, same moment) are both shown', (tester) async {
+      _wide(tester);
+      final source = SampleStationQueueSource();
+      // The database allows this race; the screen must not hide the second number.
+      await source.callNext('ST1');
+      await tester.pumpWidget(_app(source, station: 'ST1'));
+      await tester.pumpAndSettle();
+      expect(find.text('In service'), findsOneWidget);
+      expect(find.text('Now calling'), findsOneWidget);
+      expect(find.text('Finish or skip a current number before calling the next one.'), findsOneWidget);
+    });
+  });
+
+  group('plain error messages', () {
+    test('the database\'s own sentences are kept', () {
+      final e = SupabaseStationQueueSource.describe(
+        const PostgrestException(message: 'This station is paused', code: '23514'),
+      );
+      expect(e.message, 'This station is paused');
+    });
+
+    test('row level security becomes a sentence about permission', () {
+      final e = SupabaseStationQueueSource.describe(
+        const PostgrestException(message: 'new row violates row-level security policy for table "x"', code: '42501'),
+      );
+      expect(e.message, QueueActionException.notAllowed);
+      expect(e.message, isNot(contains('row-level')));
+    });
+
+    test('a status race, a duplicate and anything unknown get plain words', () {
+      String m(String message, String code) =>
+          SupabaseStationQueueSource.describe(PostgrestException(message: message, code: code)).message;
+      expect(m('Invalid queue status change: skipped to in_service', '23514'), QueueActionException.changed);
+      expect(m('duplicate key value violates unique constraint "x"', '23505'), QueueActionException.duplicate);
+      expect(m('column "x" does not exist', '42703'), QueueActionException.unknown);
+    });
+
+    test('a lost connection says so', () {
+      expect(
+        QueueActionException.unexpected(Exception('ClientException: Failed to fetch')).message,
+        QueueActionException.offline,
+      );
+      expect(QueueActionException.unexpected(StateError('boom')).message, QueueActionException.unknown);
+    });
+
+    testWidgets('an unexpected error during an action is shown in plain words', (tester) async {
+      _wide(tester);
+      final source = _Broken();
+      await source.completeStep((await source.queue('ST1')).current!.entryId);
+      await tester.pumpWidget(_app(source, station: 'ST1'));
+      await tester.pumpAndSettle();
+      await tester.tap(_button('Call next'));
+      await tester.pumpAndSettle();
+      expect(find.text(QueueActionException.unknown), findsOneWidget);
+      expect(find.textContaining('boom'), findsNothing);
+    });
+  });
 }
+
+/// Fails with a programming error, not a database refusal.
+class _Broken extends SampleStationQueueSource {
+  @override
+  Future<bool> callNext(String stationId) async => throw StateError('boom');
+}
+
+void _wide(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1400, 2000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+/// A button by its label, with or without an icon.
+Finder _button(String label) => find.ancestor(of: find.text(label), matching: find.bySubtype<ButtonStyleButton>());

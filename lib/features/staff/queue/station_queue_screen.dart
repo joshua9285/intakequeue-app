@@ -60,6 +60,9 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
     return true;
   }
 
+  /// `move_waiting_patients` is for the front desk and admin only.
+  bool get _canMoveWaiting => SessionScope.of(context).snapshot.role != StaffRole.healthWorker;
+
   String? _pick(List<QueueStation> stations) {
     if (stations.isEmpty) return null;
     final wanted = stations.where((s) => s.stationId == widget.stationId).firstOrNull;
@@ -81,19 +84,20 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
         _error = null;
       });
     } on Object catch (e) {
-      if (mounted) setState(() => _error = e is QueueActionException ? e.message : 'Could not load the queue.');
+      if (mounted) setState(() => _error = QueueActionException.unexpected(e).message);
     }
   }
 
-  /// Runs one action, then reloads. A refusal from the database is shown, never swallowed.
+  /// Runs one action, then reloads. A refusal from the database is shown, never swallowed,
+  /// and any other error is shown in plain words.
   Future<void> _act(Future<Object?> Function() action, {String? done}) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
       await action();
       if (done != null && mounted) _toast(done);
-    } on QueueActionException catch (e) {
-      if (mounted) _toast(e.message);
+    } on Object catch (e) {
+      if (mounted) _toast(QueueActionException.unexpected(e).message);
     } finally {
       if (mounted) setState(() => _busy = false);
       await _load();
@@ -117,11 +121,15 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
       ) ??
       false;
 
-  /// Asks for a reason, and optionally a station. Null when cancelled.
+  /// Asks for a reason, and optionally a station: required with [stations] (transfer),
+  /// optional with [moveTo] (pause). Null when cancelled.
   Future<({String reason, String? station})?> _askReason(
     String title, {
     required String yes,
     List<QueueStation>? stations,
+    List<QueueStation>? moveTo,
+    String? note,
+    String? reasonHint,
   }) async {
     final form = GlobalKey<FormState>();
     final reason = TextEditingController();
@@ -138,6 +146,7 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (note != null) ...[Text(note), const SizedBox(height: 16)],
                 if (stations != null) ...[
                   DropdownButtonFormField<String>(
                     decoration: const InputDecoration(labelText: 'To station'),
@@ -152,9 +161,23 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
                 ],
                 TextFormField(
                   controller: reason,
-                  decoration: const InputDecoration(labelText: 'Reason'),
+                  autofocus: true,
+                  decoration: InputDecoration(labelText: 'Reason', hintText: reasonHint),
                   validator: (v) => (v ?? '').trim().isEmpty ? 'A reason is required' : null,
                 ),
+                if (moveTo != null) ...[
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String?>(
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Waiting patients'),
+                    items: [
+                      const DropdownMenuItem(child: Text('Keep them here')),
+                      for (final s in moveTo)
+                        DropdownMenuItem(value: s.stationId, child: Text('Move them to ${s.stepOrder}. ${s.name}')),
+                    ],
+                    onChanged: (v) => station = v,
+                  ),
+                ],
               ],
             ),
           ),
@@ -172,6 +195,42 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
     );
     if (ok != true) return null;
     return (reason: reason.text.trim(), station: station);
+  }
+
+  Future<void> _pause(StationQueue queue, List<QueueStation> stations) async {
+    final name = queue.station.name;
+    final r = await _askReason(
+      'Pause $name',
+      yes: 'Pause station',
+      note: 'Calling stops here. Waiting patients keep their place, and the display shows Paused.',
+      reasonHint: 'For example: staff on break',
+      moveTo: _canMoveWaiting && queue.waiting.isNotEmpty
+          ? [
+              for (final s in stations)
+                if (s.stationId != queue.station.stationId) s,
+            ]
+          : null,
+    );
+    if (r == null) return;
+    final to = stations.where((s) => s.stationId == r.station).firstOrNull;
+    await _act(() async {
+      final moved = await widget.source.pause(queue.station.stationId, reason: r.reason, moveTo: r.station);
+      if (mounted) {
+        _toast(
+          to == null
+              ? '$name is paused'
+              : '$name is paused. $moved waiting ${moved == 1 ? 'patient' : 'patients'} moved to ${to.name}.',
+        );
+      }
+      return moved;
+    });
+  }
+
+  Future<void> _resume(StationQueue queue) async {
+    final name = queue.station.name;
+    if (await _confirm('Resume $name?', 'Resume station')) {
+      await _act(() => widget.source.resume(queue.station.stationId), done: '$name is open again');
+    }
   }
 
   @override
@@ -198,129 +257,154 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
     }
     final canAct = _canAct(queue.station.stationId);
     final filter = queue.services.any((s) => s.letter == _serviceFilter) ? _serviceFilter : null;
+    final scheme = Theme.of(context).colorScheme;
+    // Same top band and side space as the landing page.
+    final band = scheme.brightness == Brightness.dark ? Palette.night : Palette.line;
+    final gutter = MediaQuery.sizeOf(context).width >= 700 ? 24.0 : 20.0;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 16,
-                runSpacing: 8,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ColoredBox(
+            color: band,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Station queues', style: text.headlineMedium),
-                  _LiveChip(sample: widget.source.isSample, reconnecting: _error != null),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 16,
+                    runSpacing: 8,
+                    children: [
+                      Semantics(header: true, child: Text('Station queues', style: text.headlineLarge)),
+                      _LiveChip(sample: widget.source.isSample, reconnecting: _error != null),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'A station is where a patient waits. A service is what they came for. '
+                    'The queue number (its letter is the service) stays the same from station to station.',
+                    style: text.bodyLarge,
+                  ),
+                  const SizedBox(height: 20),
+                  _StationPicker(
+                    stations: stations,
+                    selectedId: queue.station.stationId,
+                    canAct: _canAct,
+                    onPick: (id) => context.go(Routes.station(id)),
+                  ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                'A station is where a patient waits. A service is what they came for. '
-                'The queue number (its letter is the service) stays the same from station to station.',
-                style: text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: 20),
-              _StationPicker(
-                stations: stations,
-                selectedId: queue.station.stationId,
-                canAct: _canAct,
-                onPick: (id) => context.go(Routes.station(id)),
-              ),
-              const SizedBox(height: 20),
-              _StationHeader(queue: queue, stationCount: stations.length),
-              if (queue.station.isPaused)
-                const _Banner(
-                  icon: Icons.pause_circle_outline,
-                  text: 'This station is paused. The display shows Paused and patients keep their place.',
-                ),
-              if (!canAct)
-                const _Banner(
-                  icon: Icons.visibility_outlined,
-                  text: 'View only. You are not assigned to this station, so you cannot call or change numbers here.',
-                ),
-              const SizedBox(height: 12),
-              LayoutBuilder(
-                builder: (context, size) {
-                  final left = _NowServing(
-                    queue: queue,
-                    canAct: canAct && !_busy,
-                    onCallNext: () => _act(() async {
-                      final called = await widget.source.callNext(queue.station.stationId);
-                      if (!called && mounted) _toast('No one is waiting.');
-                      return called;
-                    }),
-                    onStart: (e) =>
-                        _act(() => widget.source.startService(e.entryId), done: '${e.queueLabel}: service started'),
-                    onRecall: (e) =>
-                        _act(() => widget.source.recall(e.entryId), done: '${e.queueLabel} shown again on the display'),
-                    onSkip: (e) async {
-                      if (await _confirm('Skip ${e.queueLabel}?', 'Skip')) {
-                        await _act(() => widget.source.skip(e.entryId), done: '${e.queueLabel} skipped');
-                      }
-                    },
-                    onComplete: (e) =>
-                        _act(() => widget.source.completeStep(e.entryId), done: '${e.queueLabel}: step completed'),
-                    onTransfer: (e) async {
-                      final others = stations.where((s) => s.stationId != queue.station.stationId).toList();
-                      final r = await _askReason(
-                        'Transfer ${e.queueLabel} to the correct station',
-                        yes: 'Transfer',
-                        stations: others,
-                      );
-                      if (r != null) {
-                        await _act(
-                          () => widget.source.transfer(e.entryId, r.station!, reason: r.reason),
-                          done: '${e.queueLabel} transferred with the same queue number',
-                        );
-                      }
-                    },
-                    onOpenRecord: (e) => context.go(Routes.stationVisit(queue.station.stationId, '${e.visitId}')),
-                  );
-                  final right = Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _WaitingList(
-                        queue: queue,
-                        filter: filter,
-                        onFilter: (letter) => setState(() => _serviceFilter = letter),
-                      ),
-                      const SizedBox(height: 16),
-                      _SkippedList(
-                        entries: queue.skipped,
-                        canAct: canAct && !_busy,
-                        onPutBack: (e) async {
-                          final r = await _askReason('Put ${e.queueLabel} back in the queue', yes: 'Put back');
-                          if (r != null) {
-                            await _act(
-                              () => widget.source.putBack(e.entryId, reason: r.reason),
-                              done: '${e.queueLabel} is back in its original place',
-                            );
-                          }
-                        },
-                      ),
-                    ],
-                  );
-                  return size.maxWidth >= 900
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(flex: 5, child: left),
-                            const SizedBox(width: 16),
-                            Expanded(flex: 6, child: right),
-                          ],
-                        )
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [left, const SizedBox(height: 16), right],
-                        );
-                },
-              ),
-            ],
+            ),
           ),
-        ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(gutter, 24, gutter, 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _StationHeader(
+                  queue: queue,
+                  stationCount: stations.length,
+                  action: canAct && !queue.station.isPaused
+                      ? OutlinedButton.icon(
+                          onPressed: _busy ? null : () => _pause(queue, stations),
+                          icon: const Icon(Icons.pause_circle_outline),
+                          label: const Text('Pause station'),
+                        )
+                      : null,
+                ),
+                if (queue.station.isPaused)
+                  _PausedBanner(station: queue.station, onResume: canAct && !_busy ? () => _resume(queue) : null),
+                if (!canAct)
+                  const _Banner(
+                    icon: Icons.visibility_outlined,
+                    text: 'View only. You are not assigned to this station, so you cannot call or change numbers here.',
+                  ),
+                const SizedBox(height: 12),
+                LayoutBuilder(
+                  builder: (context, size) {
+                    final left = _NowServing(
+                      queue: queue,
+                      canAct: canAct && !_busy,
+                      onCallNext: () => _act(() async {
+                        final called = await widget.source.callNext(queue.station.stationId);
+                        if (!called && mounted) _toast('No one is waiting.');
+                        return called;
+                      }),
+                      onStart: (e) =>
+                          _act(() => widget.source.startService(e.entryId), done: '${e.queueLabel}: service started'),
+                      onRecall: (e) => _act(
+                        () => widget.source.recall(e.entryId),
+                        done: '${e.queueLabel} shown again on the display',
+                      ),
+                      onSkip: (e) async {
+                        if (await _confirm('Skip ${e.queueLabel}?', 'Skip')) {
+                          await _act(() => widget.source.skip(e.entryId), done: '${e.queueLabel} skipped');
+                        }
+                      },
+                      onComplete: (e) =>
+                          _act(() => widget.source.completeStep(e.entryId), done: '${e.queueLabel}: step completed'),
+                      onTransfer: (e) async {
+                        final others = stations.where((s) => s.stationId != queue.station.stationId).toList();
+                        final r = await _askReason(
+                          'Transfer ${e.queueLabel} to the correct station',
+                          yes: 'Transfer',
+                          stations: others,
+                        );
+                        if (r != null) {
+                          await _act(
+                            () => widget.source.transfer(e.entryId, r.station!, reason: r.reason),
+                            done: '${e.queueLabel} transferred with the same queue number',
+                          );
+                        }
+                      },
+                      onOpenRecord: (e) => context.go(Routes.stationVisit(queue.station.stationId, '${e.visitId}')),
+                    );
+                    final right = Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _WaitingList(
+                          queue: queue,
+                          filter: filter,
+                          onFilter: (letter) => setState(() => _serviceFilter = letter),
+                        ),
+                        const SizedBox(height: 16),
+                        _SkippedList(
+                          entries: queue.skipped,
+                          canAct: canAct && !_busy,
+                          onPutBack: (e) async {
+                            final r = await _askReason('Put ${e.queueLabel} back in the queue', yes: 'Put back');
+                            if (r != null) {
+                              await _act(
+                                () => widget.source.putBack(e.entryId, reason: r.reason),
+                                done: '${e.queueLabel} is back in its original place',
+                              );
+                            }
+                          },
+                        ),
+                      ],
+                    );
+                    return size.maxWidth >= 900
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 5, child: left),
+                              const SizedBox(width: 16),
+                              Expanded(flex: 6, child: right),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [left, const SizedBox(height: 16), right],
+                          );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -468,10 +552,13 @@ class _StationPicker extends StatelessWidget {
 }
 
 class _StationHeader extends StatelessWidget {
-  const _StationHeader({required this.queue, required this.stationCount});
+  const _StationHeader({required this.queue, required this.stationCount, this.action});
 
   final StationQueue queue;
   final int stationCount;
+
+  /// Pause station, when this person may pause it.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -480,7 +567,22 @@ class _StationHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Step ${queue.station.stepOrder} of $stationCount · ${queue.station.name}', style: text.headlineSmall),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          runSpacing: 8,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                'Step ${queue.station.stepOrder} of $stationCount · ${queue.station.name}',
+                style: text.headlineMedium,
+              ),
+            ),
+            ?action,
+          ],
+        ),
         if (queue.services.isNotEmpty)
           Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -507,7 +609,81 @@ class _StationHeader extends StatelessWidget {
   }
 }
 
-/// The patient being called or served, or the Call next button.
+/// The station is paused: why, since when, and Resume.
+class _PausedBanner extends StatelessWidget {
+  const _PausedBanner({required this.station, required this.onResume});
+
+  final QueueStation station;
+  final VoidCallback? onResume;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final amber = Theme.of(context).extension<QueueStatusColors>()!.called;
+    final since = station.pausedAt == null ? 'Paused' : 'Paused since ${Fmt.time(station.pausedAt!)}';
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        margin: const EdgeInsets.only(top: 12),
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        decoration: BoxDecoration(
+          color: amber.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: amber),
+        ),
+        child: LayoutBuilder(
+          builder: (context, size) {
+            final words = Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(child: Icon(Icons.pause_circle_outline, color: amber)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        [since, ?station.pauseReason].join(' · '),
+                        style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const Text('Calling is off. Waiting patients keep their place, and the display shows Paused.'),
+                    ],
+                  ),
+                ),
+              ],
+            );
+            final resume = onResume == null
+                ? null
+                : FilledButton.icon(
+                    onPressed: onResume,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Resume station'),
+                  );
+            // Button beside the words when there is room, under them on a phone.
+            if (size.maxWidth >= 640) {
+              return Row(
+                children: [
+                  Expanded(child: words),
+                  if (resume != null) ...[const SizedBox(width: 16), resume],
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                words,
+                if (resume != null) ...[const SizedBox(height: 12), resume],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// The patients being called or served, each on the staff "door" panel of the landing page,
+/// then Call next while the station has room ([QueueStation.servers]).
 class _NowServing extends StatelessWidget {
   const _NowServing({
     required this.queue,
@@ -528,126 +704,186 @@ class _NowServing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    final c = Theme.of(context).extension<QueueStatusColors>()!;
-    final e = queue.current;
+    final active = queue.active;
     final waiting = queue.waiting;
-    if (e == null) {
-      final canCall = canAct && !queue.station.isPaused && waiting.isNotEmpty;
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Now serving', style: text.titleMedium?.copyWith(color: scheme.onSurfaceVariant)),
-              const SizedBox(height: 8),
-              Text('No one yet', style: text.headlineMedium),
-              const SizedBox(height: 4),
-              Text(
-                waiting.isEmpty
-                    ? 'No one is waiting at this station.'
-                    : 'Next in line: ${waiting.first.queueLabel} · ${waiting.first.serviceName}',
-                style: text.bodyLarge,
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: canCall ? onCallNext : null,
-                icon: const Icon(Icons.campaign_outlined),
-                label: Text(waiting.isEmpty ? 'No one is waiting' : 'Call next'),
-              ),
-              if (queue.station.isPaused)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('Calling is off while the station is paused.'),
-                ),
-            ],
-          ),
+    final next = waiting.firstOrNull;
+    // Why Call next is off, if it is. The database does not stop a second call, so the screen does.
+    final String? blocked = !canAct
+        ? null
+        : queue.station.isPaused
+        ? 'Calling is off while the station is paused.'
+        : next == null
+        ? null
+        : !queue.hasRoom
+        ? (active.length == 1
+              ? 'Finish or skip ${active.first.queueLabel} before calling the next number.'
+              : 'Finish or skip a current number before calling the next one.')
+        : null;
+    final call = FilledButton.icon(
+      onPressed: canAct && blocked == null && next != null ? onCallNext : null,
+      icon: const Icon(Icons.campaign_outlined),
+      label: Text(next == null ? 'No one is waiting' : 'Call next'),
+    );
+    final nextLine = next == null
+        ? 'No one is waiting at this station.'
+        : 'Next in line: ${next.queueLabel} · ${next.serviceName}';
+
+    if (active.isEmpty) {
+      return _Door(
+        child: Builder(
+          builder: (context) {
+            final text = Theme.of(context).textTheme;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Now serving', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text('No one yet', style: text.displaySmall),
+                const SizedBox(height: 8),
+                Text(nextLine, style: text.bodyLarge),
+                const SizedBox(height: 20),
+                Align(alignment: Alignment.centerLeft, child: call),
+                if (blocked != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(blocked)),
+              ],
+            );
+          },
         ),
       );
     }
+
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final e in active) ...[_current(e), const SizedBox(height: 12)],
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              runSpacing: 10,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(nextLine, style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700)),
+                    if (blocked != null) Text(blocked, style: text.bodyMedium),
+                  ],
+                ),
+                call,
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// One number being called or served, with the actions its status allows.
+  Widget _current(QueueEntry e) => _Door(child: Builder(builder: (context) => _currentBody(context, e)));
+
+  Widget _currentBody(BuildContext context, QueueEntry e) {
+    final text = Theme.of(context).textTheme;
+    final c = Theme.of(context).extension<QueueStatusColors>()!;
     final calling = e.status == 'called';
     final color = c.forStatus(e.status);
     final limit = queue.recallLimit;
     final atLimit = limit != null && e.recallCount >= limit;
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: color, width: 2),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
+            Expanded(
+              child: Row(
+                children: [
+                  ExcludeSemantics(child: Icon(Icons.circle, size: 12, color: color)),
+                  const SizedBox(width: 8),
+                  Text(
                     calling ? 'Now calling' : 'In service',
                     style: text.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w800),
                   ),
-                ),
-                if (e.isPriority) _Tag('Priority', c.priority),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(e.queueLabel, style: text.displayMedium?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            _ServiceChip(e.serviceLetter, e.serviceName),
-            const SizedBox(height: 12),
-            Text(
-              [
-                e.patientName ?? 'Name not available',
-                if (e.ageSex != null && e.ageSex!.isNotEmpty) e.ageSex!,
-              ].join(' · '),
-              style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            Text('Check the number and name privately. Never call out the name.', style: text.bodySmall),
-            const SizedBox(height: 16),
-            if (calling)
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilledButton(
-                    onPressed: canAct ? () => onStart(e) : null,
-                    child: const Text('Patient is here: start service'),
-                  ),
-                  OutlinedButton(
-                    onPressed: canAct && !atLimit ? () => onRecall(e) : null,
-                    child: Text(limit == null ? 'Recall (${e.recallCount})' : 'Recall (${e.recallCount} of $limit)'),
-                  ),
-                  OutlinedButton(onPressed: canAct ? () => onSkip(e) : null, child: const Text('Skip')),
-                  TextButton(
-                    onPressed: canAct ? () => onTransfer(e) : null,
-                    child: const Text('Wrong station: transfer'),
-                  ),
-                ],
-              )
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilledButton(onPressed: canAct ? () => onComplete(e) : null, child: const Text('Complete this step')),
-                  OutlinedButton(onPressed: () => onOpenRecord(e), child: const Text('Open service record')),
-                  TextButton(
-                    onPressed: canAct ? () => onTransfer(e) : null,
-                    child: const Text('Wrong station: transfer'),
-                  ),
                 ],
               ),
-            if (calling && atLimit)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'Recall limit reached. Skip this number; it can be put back later.',
-                  style: text.bodySmall?.copyWith(color: c.skipped),
-                ),
-              ),
+            ),
+            if (e.isPriority) _Tag('Priority', c.priority),
           ],
+        ),
+        const SizedBox(height: 4),
+        Text(e.queueLabel, style: text.displayMedium?.copyWith(height: 1.1)),
+        const SizedBox(height: 8),
+        _ServiceChip(e.serviceLetter, e.serviceName),
+        const SizedBox(height: 12),
+        Text(
+          [e.patientName ?? 'Name not available', if (e.ageSex != null && e.ageSex!.isNotEmpty) e.ageSex!].join(' · '),
+          style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        Text('Check the number and name privately. Never call out the name.', style: text.bodySmall),
+        const SizedBox(height: 16),
+        if (calling)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton(
+                onPressed: canAct ? () => onStart(e) : null,
+                child: const Text('Patient is here: start service'),
+              ),
+              OutlinedButton(
+                onPressed: canAct && !atLimit ? () => onRecall(e) : null,
+                child: Text(limit == null ? 'Recall (${e.recallCount})' : 'Recall (${e.recallCount} of $limit)'),
+              ),
+              OutlinedButton(onPressed: canAct ? () => onSkip(e) : null, child: const Text('Skip')),
+              TextButton(onPressed: canAct ? () => onTransfer(e) : null, child: const Text('Wrong station: transfer')),
+            ],
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton(onPressed: canAct ? () => onComplete(e) : null, child: const Text('Complete this step')),
+              OutlinedButton(onPressed: () => onOpenRecord(e), child: const Text('Open service record')),
+              TextButton(onPressed: canAct ? () => onTransfer(e) : null, child: const Text('Wrong station: transfer')),
+            ],
+          ),
+        if (calling && atLimit)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'Recall limit reached. Skip this number; it can be put back later.',
+              style: text.bodySmall?.copyWith(color: c.skipped),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The staff door of the landing page: an ink panel (with a sky edge in dark mode) whose
+/// contents use the dark theme, so buttons are sky with night text, as on the landing page.
+class _Door extends StatelessWidget {
+  const _Door({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Theme(
+      data: AppTheme.dark,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 22),
+        decoration: BoxDecoration(
+          color: Palette.ink,
+          borderRadius: BorderRadius.circular(18),
+          border: dark ? Border.all(color: Palette.sky.withValues(alpha: 0.5)) : null,
+        ),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(color: Palette.mist),
+          child: child,
         ),
       ),
     );

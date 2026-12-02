@@ -35,7 +35,9 @@ class SampleStationQueueSource implements StationQueueSource {
 
   final _entries = <_Row>[];
   final _changes = StreamController<void>.broadcast();
-  final _paused = <String>{};
+
+  /// Open pauses: station id -> reason and start time.
+  final _paused = <String, ({String reason, DateTime at})>{};
   var _nextId = 1;
   var _clock = 0;
 
@@ -111,7 +113,9 @@ class SampleStationQueueSource implements StationQueueSource {
       stationId: s.id,
       name: s.name,
       stepOrder: index + 1,
-      isPaused: _paused.contains(s.id),
+      isPaused: _paused.containsKey(s.id),
+      pauseReason: _paused[s.id]?.reason,
+      pausedAt: _paused[s.id]?.at,
       waitingCount: rows.where((r) => r.status == 'waiting').length,
       nowServing: active?.label,
     );
@@ -154,7 +158,7 @@ class SampleStationQueueSource implements StationQueueSource {
 
   @override
   Future<bool> callNext(String stationId) async {
-    if (_paused.contains(stationId)) throw const QueueActionException('This station is paused.');
+    if (_paused.containsKey(stationId)) throw const QueueActionException('This station is paused.');
     final waiting = _at(stationId).where((r) => r.status == 'waiting').toList()
       ..sort((a, b) {
         if (a.priority != b.priority) return a.priority ? -1 : 1;
@@ -218,6 +222,28 @@ class SampleStationQueueSource implements StationQueueSource {
       ..status = 'waiting'
       ..recalls = 0
       ..line = _clock++;
+    _done();
+  }
+
+  @override
+  Future<int> pause(String stationId, {required String reason, String? moveTo}) async {
+    if (_paused.containsKey(stationId)) throw const QueueActionException('This station is already paused.');
+    _paused[stationId] = (reason: reason, at: DateTime.now());
+    var moved = 0;
+    if (moveTo != null) {
+      // Like move_waiting_patients: order kept, same numbers.
+      for (final r in _at(stationId).where((r) => r.status == 'waiting')) {
+        r.stationId = moveTo;
+        moved++;
+      }
+    }
+    _done();
+    return moved;
+  }
+
+  @override
+  Future<void> resume(String stationId) async {
+    _paused.remove(stationId);
     _done();
   }
 }
