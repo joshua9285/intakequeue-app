@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/app_dropdown.dart';
-import 'luisiana_shapes.dart';
+import '../../../core/luisiana_shapes.dart';
 
 /// Which door of the landing page the pointer is on.
 enum LandingSide { patient, staff }
@@ -99,42 +99,41 @@ class _LandingMapState extends State<LandingMap> with TickerProviderStateMixin {
     );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Semantics(
           image: true,
           label: 'Map of the 23 barangays of Luisiana. Use the barangay list below to choose one.',
-          child: widget.height == null ? map : SizedBox(height: widget.height, child: Center(child: map)),
+          child: widget.height == null
+              ? map
+              : SizedBox(
+                  height: widget.height,
+                  child: Center(child: map),
+                ),
         ),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 16,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SizedBox(
-              width: 230,
-              child: AppDropdown<int>(
-                key: ValueKey(_selected),
-                label: 'Find your barangay',
-                value: _selected,
-                items: [for (final (i, b) in luisianaBarangays.indexed) (i, b.name)],
-                onChanged: _select,
-              ),
-            ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(switch (chosen) {
-                  null => 'Choose a barangay on the map or in the list.',
-                  BarangayShape(inTown: true) => '${chosen.name} is in the town center.',
-                  _ => 'Coming from ${chosen.name}? Book before you travel to town.',
-                }, textAlign: TextAlign.justify, style: text.bodyMedium),
-              ),
-            ),
-          ],
+        SizedBox(
+          width: 300,
+          child: AppDropdown<int>(
+            key: ValueKey(_selected),
+            label: 'Find your barangay',
+            value: _selected,
+            items: [for (final (i, b) in luisianaBarangays.indexed) (i, b.name)],
+            onChanged: _select,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            switch (chosen) {
+              null => 'Choose a barangay on the map or in the list.',
+              BarangayShape(inTown: true) => '${chosen.name} is in the town center.',
+              _ => 'Coming from ${chosen.name}? Book before you travel to town.',
+            },
+            textAlign: TextAlign.center,
+            style: text.bodyMedium,
+          ),
         ),
       ],
     );
@@ -256,22 +255,21 @@ class _MapPainter extends CustomPainter {
       ..quadraticBezierTo((from.dx + to.dx) / 2, math.max(8, top), to.dx, to.dy);
   }
 
-  void _name(Canvas canvas, Size size, BarangayShape b, double s) =>
-      _pill(canvas, size, b.name, Offset(b.x, b.y) * s);
+  void _name(Canvas canvas, Size size, BarangayShape b, double s) => _pill(canvas, size, b.name, Offset(b.x, b.y) * s);
 
   void _pill(Canvas canvas, Size size, String value, Offset at) {
     final tp = TextPainter(
-      text: TextSpan(text: value, style: label.copyWith(color: scheme.onInverseSurface)),
+      text: TextSpan(
+        text: value,
+        style: label.copyWith(color: scheme.onInverseSurface),
+      ),
       textDirection: TextDirection.ltr,
     )..layout();
     final w = tp.width + 20, h = tp.height + 8;
     final double left = (at.dx - w / 2).clamp(0.0, math.max(0.0, size.width - w));
     final top = at.dy - h - 14 < 0 ? at.dy + 14 : at.dy - h - 14;
     final box = Rect.fromLTWH(left, top, w, h);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(box, const Radius.circular(8)),
-      Paint()..color = scheme.inverseSurface,
-    );
+    canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(8)), Paint()..color = scheme.inverseSurface);
     tp.paint(canvas, box.topLeft + const Offset(10, 4));
   }
 

@@ -4,7 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import '../../app/session.dart';
 import '../utils/validators.dart';
 import 'app_notice.dart';
-import 'public_bar.dart';
 
 /// Log in form (email, mobile number or username) used by the patient login (Fig. 2) and the staff login (Fig. 7).
 /// After a successful sign-in the role guard sends the user to the right home page.
@@ -60,7 +59,10 @@ class _LoginFormState extends State<LoginForm> {
             TextFormField(
               key: const Key('login-email'),
               controller: _email,
-              decoration: const InputDecoration(labelText: 'Email, mobile number or username'),
+              decoration: const InputDecoration(
+                labelText: 'Email, mobile number or username',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.username],
               textInputAction: TextInputAction.next,
@@ -72,9 +74,10 @@ class _LoginFormState extends State<LoginForm> {
               controller: _password,
               decoration: InputDecoration(
                 labelText: 'Password',
+                prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: IconButton(
                   tooltip: _showPassword ? 'Hide password' : 'Show password',
-                  icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
+                  icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                   onPressed: () => setState(() => _showPassword = !_showPassword),
                 ),
               ),
@@ -83,10 +86,7 @@ class _LoginFormState extends State<LoginForm> {
               onFieldSubmitted: (_) => _submit(),
               validator: (v) => Validators.required(v, label: 'Password'),
             ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              AppNotice(_error!),
-            ],
+            if (_error != null) ...[const SizedBox(height: 12), AppNotice(_error!)],
             const SizedBox(height: 20),
             FilledButton(
               onPressed: _busy ? null : _submit,
@@ -113,47 +113,5 @@ String authMessage(AuthException e) => switch (e.code) {
   'weak_password' => 'Choose a stronger password.',
   'unavailable' => 'Mobile number and username log in is not available right now. Use your email.',
   _ =>
-    e.message.contains('Database error')
-        ? 'Not saved. The username or mobile number may already be used.'
-        : e.message,
+    e.message.contains('Database error') ? 'Not saved. The username or mobile number may already be used.' : e.message,
 };
-
-/// Centered card used by the login and sign-up pages.
-class AuthCard extends StatelessWidget {
-  const AuthCard({super.key, required this.title, required this.subtitle, required this.children});
-
-  final String title;
-  final String subtitle;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: const PublicBar(),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(title, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 6),
-                    Text(subtitle, textAlign: TextAlign.justify, style: text.bodyLarge),
-                    const SizedBox(height: 22),
-                    ...children,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}

@@ -27,14 +27,11 @@ class _LandingVisitState extends State<LandingVisit> {
       children: [
         Text('One number for the whole visit', style: text.headlineLarge),
         const SizedBox(height: 12),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Text(
-            'You keep the same queue number from station to station. Choose a station to see the ticket move. '
-            'Your stations may differ by service.',
-            textAlign: TextAlign.justify,
-            style: text.bodyLarge,
-          ),
+        Text(
+          'You keep the same queue number from station to station. Choose a station to see the ticket move. '
+          'Your stations may differ by service.',
+          textAlign: TextAlign.justify,
+          style: text.bodyLarge,
         ),
       ],
     );
@@ -110,8 +107,7 @@ class _Ticket extends StatelessWidget {
                 child: AnimatedSwitcher(
                   duration: Duration(milliseconds: still ? 0 : 260),
                   switchInCurve: Curves.easeOutQuart,
-                  layoutBuilder: (child, old) =>
-                      Stack(alignment: Alignment.centerLeft, children: [...old, ?child]),
+                  layoutBuilder: (child, old) => Stack(alignment: Alignment.centerLeft, children: [...old, ?child]),
                   transitionBuilder: (child, a) => FadeTransition(
                     opacity: a,
                     child: SlideTransition(
@@ -248,12 +244,14 @@ class _Station extends StatelessWidget {
                       children: [
                         Text(
                           state == 0 ? '$name · now' : name,
-                          style: text.titleLarge?.copyWith(
-                            fontWeight: state == 0 ? FontWeight.w700 : FontWeight.w400,
-                          ),
+                          style: text.titleLarge?.copyWith(fontWeight: state == 0 ? FontWeight.w700 : FontWeight.w400),
                         ),
                         const SizedBox(height: 2),
-                        Text(detail, textAlign: TextAlign.justify, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                        Text(
+                          detail,
+                          textAlign: TextAlign.justify,
+                          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
                       ],
                     ),
                   ),

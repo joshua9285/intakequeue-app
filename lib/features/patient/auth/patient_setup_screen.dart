@@ -6,7 +6,7 @@ import '../../../core/constants.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/app_notice.dart';
-import '../../../core/widgets/login_form.dart';
+import '../../../core/widgets/auth_page.dart';
 import '../../../data/models/new_account.dart';
 import '../../../data/repositories/patient_repository.dart';
 import '../../../data/supabase_client.dart';
@@ -142,7 +142,11 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => AuthCard(
+  Widget build(BuildContext context) => AuthPage(
+    side: AuthSide.patient,
+    step: 2,
+    showOther: false,
+    formWidth: 760,
     title: 'Your basic information',
     subtitle: 'Asked once and used on every visit. No medical questions here.',
     children: [
@@ -151,44 +155,49 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _field('last_name', 'Last name', required: true),
-            _field('first_name', 'First name', required: true),
-            _field('middle_name', 'Middle name (optional)'),
-            _field('suffix', 'Suffix (optional)'),
-            _pad(
-              TextFormField(
-                controller: _birthdateText,
-                decoration: InputDecoration(
-                  labelText: 'Birthdate (YYYY-MM-DD)',
-                  suffixIcon: IconButton(
-                    tooltip: 'Choose a date',
-                    icon: const Icon(Icons.calendar_today),
-                    onPressed: _pickDate,
+            FieldPair(
+              _field('last_name', 'Last name', required: true),
+              _field('first_name', 'First name', required: true),
+            ),
+            FieldPair(_field('middle_name', 'Middle name (optional)'), _field('suffix', 'Suffix (optional)')),
+            FieldPair(
+              _pad(
+                TextFormField(
+                  controller: _birthdateText,
+                  decoration: InputDecoration(
+                    labelText: 'Birthdate (YYYY-MM-DD)',
+                    suffixIcon: IconButton(
+                      tooltip: 'Choose a date',
+                      icon: const Icon(Icons.calendar_today),
+                      onPressed: _pickDate,
+                    ),
                   ),
+                  onChanged: (v) => setState(() => _birthdate = _parse(v)),
+                  validator: (v) => _parse(v) == null && (v ?? '').trim().isNotEmpty
+                      ? 'Use YYYY-MM-DD'
+                      : Validators.birthdate(_parse(v)),
                 ),
-                onChanged: (v) => setState(() => _birthdate = _parse(v)),
-                validator: (v) => _parse(v) == null && (v ?? '').trim().isNotEmpty
-                    ? 'Use YYYY-MM-DD'
-                    : Validators.birthdate(_parse(v)),
+              ),
+              _pad(
+                AppDropdown<String>(
+                  label: 'Sex',
+                  value: _sex,
+                  items: const [('F', 'Female'), ('M', 'Male')],
+                  onChanged: (v) => setState(() => _sex = v),
+                  validator: (v) => v == null ? 'Sex is required' : null,
+                ),
               ),
             ),
-            _pad(
-              AppDropdown<String>(
-                label: 'Sex',
-                value: _sex,
-                items: const [('F', 'Female'), ('M', 'Male')],
-                onChanged: (v) => setState(() => _sex = v),
-                validator: (v) => v == null ? 'Sex is required' : null,
-              ),
-            ),
-            _field('contact_number', 'Contact number', validator: Validators.contactNumber),
-            _pad(
-              AppDropdown<String>(
-                label: _barangays == null ? 'Barangay (loading...)' : 'Barangay',
-                value: _barangay,
-                items: [for (final b in _barangays ?? const <Barangay>[]) (b.code, b.name)],
-                onChanged: (v) => setState(() => _barangay = v),
-                validator: (v) => v == null ? 'Barangay is required' : null,
+            FieldPair(
+              _field('contact_number', 'Contact number', validator: Validators.contactNumber),
+              _pad(
+                AppDropdown<String>(
+                  label: _barangays == null ? 'Barangay (loading...)' : 'Barangay',
+                  value: _barangay,
+                  items: [for (final b in _barangays ?? const <Barangay>[]) (b.code, b.name)],
+                  onChanged: (v) => setState(() => _barangay = v),
+                  validator: (v) => v == null ? 'Barangay is required' : null,
+                ),
               ),
             ),
             if (_outside) _field('outside_address', 'Town or city', required: true),
