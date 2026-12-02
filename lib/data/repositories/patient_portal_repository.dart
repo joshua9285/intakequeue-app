@@ -43,6 +43,20 @@ abstract class PatientPortalSource {
   Future<Person> addFamilyMember(Map<String, dynamic> details, {required String consentBy});
   Future<void> updatePerson(int id, Map<String, dynamic> details);
 
+  /// Visits of the account holder and family, newest first.
+  Future<List<PastVisit>> pastVisits();
+
+  /// Data Privacy Act requests made under this login, newest first.
+  Future<List<PrivacyRequest>> privacyRequests();
+
+  /// Sends a request for [person]. The RHU admin verifies identity before anything is done.
+  Future<void> submitPrivacyRequest({
+    required Person person,
+    required String type,
+    String? note,
+    required Person holder,
+  });
+
   Future<AccountInfo> account();
   Future<void> updateLogin({String? username, String? mobileNumber});
   Future<void> changePassword(String newPassword);
@@ -253,6 +267,44 @@ class SupabasePatientPortalSource implements PatientPortalSource {
   @override
   Future<void> updatePerson(int id, Map<String, dynamic> details) => _run(() async {
     await _client.from('patients').update(details).eq('id', id);
+  });
+
+  @override
+  Future<List<PastVisit>> pastVisits() => _run(() async {
+    final data = await _client
+        .from('visits')
+        .select(
+          'id, visit_date, status, queue_label, patients(first_name, last_name), service:services!initial_service_id(name)',
+        )
+        .order('visit_date', ascending: false)
+        .limit(100);
+    return [for (final r in _rows(data)) PastVisit.fromRow(r)];
+  });
+
+  @override
+  Future<List<PrivacyRequest>> privacyRequests() => _run(() async {
+    final data = await _client
+        .from('data_privacy_requests')
+        .select('id, request_type, status, requested_at, notes, patients(first_name, last_name)')
+        .order('requested_at', ascending: false);
+    return [for (final r in _rows(data)) PrivacyRequest.fromRow(r)];
+  });
+
+  @override
+  Future<void> submitPrivacyRequest({
+    required Person person,
+    required String type,
+    String? note,
+    required Person holder,
+  }) => _run(() async {
+    await _client.from('data_privacy_requests').insert({
+      'patient_id': person.id,
+      'request_type': type,
+      'requested_by': _client.auth.currentUser!.id,
+      'requested_by_name': holder.fullName,
+      'requested_by_relationship': person.isHolder ? 'Self' : 'Parent or guardian',
+      if ((note ?? '').trim().isNotEmpty) 'notes': note!.trim(),
+    });
   });
 
   @override

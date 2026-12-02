@@ -106,6 +106,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     label: const Text('Family members'),
                   ),
                   OutlinedButton.icon(
+                    onPressed: () => context.go(Routes.patientVisits),
+                    icon: const Icon(Icons.history),
+                    label: const Text('Past visits'),
+                  ),
+                  OutlinedButton.icon(
                     onPressed: () => context.go(Routes.patientPrivacy),
                     icon: const Icon(Icons.privacy_tip_outlined),
                     label: const Text('Privacy requests'),
