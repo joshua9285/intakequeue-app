@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../../app/session.dart';
 import '../../../core/constants.dart';
 import '../../../core/utils/validators.dart';
+import '../../../core/widgets/app_dropdown.dart';
+import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/login_form.dart';
 import '../../../data/models/new_account.dart';
 import '../../../data/repositories/patient_repository.dart';
@@ -171,25 +173,20 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
               ),
             ),
             _pad(
-              DropdownButtonFormField<String>(
-                decoration: const InputDecoration(labelText: 'Sex'),
-                items: const [
-                  DropdownMenuItem(value: 'F', child: Text('Female')),
-                  DropdownMenuItem(value: 'M', child: Text('Male')),
-                ],
-                onChanged: (v) => _sex = v,
+              AppDropdown<String>(
+                label: 'Sex',
+                value: _sex,
+                items: const [('F', 'Female'), ('M', 'Male')],
+                onChanged: (v) => setState(() => _sex = v),
                 validator: (v) => v == null ? 'Sex is required' : null,
               ),
             ),
             _field('contact_number', 'Contact number', validator: Validators.contactNumber),
             _pad(
-              DropdownButtonFormField<String>(
-                decoration: InputDecoration(labelText: _barangays == null ? 'Barangay (loading...)' : 'Barangay'),
-                isExpanded: true,
-                items: [
-                  for (final b in _barangays ?? const <Barangay>[])
-                    DropdownMenuItem(value: b.code, child: Text(b.name)),
-                ],
+              AppDropdown<String>(
+                label: _barangays == null ? 'Barangay (loading...)' : 'Barangay',
+                value: _barangay,
+                items: [for (final b in _barangays ?? const <Barangay>[]) (b.code, b.name)],
                 onChanged: (v) => setState(() => _barangay = v),
                 validator: (v) => v == null ? 'Barangay is required' : null,
               ),
@@ -202,7 +199,7 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
               _field('guardian_contact_number', 'Guardian contact number', validator: Validators.contactNumber),
               _field('guardian_relationship', 'Guardian relationship (optional)'),
             ],
-            const Text(AppText.consentNotice),
+            const Text(AppText.consentNotice, textAlign: TextAlign.justify),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
@@ -210,7 +207,7 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
               onChanged: (v) => setState(() => _agreed = v ?? false),
               title: Text(_minor ? 'I am the parent or guardian and I agree' : 'I agree to the privacy notice'),
             ),
-            if (_error != null) _pad(Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+            if (_error != null) _pad(AppNotice(_error!)),
             FilledButton(
               onPressed: _agreed && !_busy ? _save : null,
               child: Text(_busy ? 'Saving...' : 'Save and continue'),

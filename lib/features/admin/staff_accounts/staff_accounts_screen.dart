@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/app_dropdown.dart';
+import '../../../core/widgets/app_notice.dart';
 import '../../../data/models/staff_role.dart';
 import '../../../data/repositories/staff_repository.dart';
 import '../../../data/supabase_client.dart';
@@ -58,23 +60,27 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
+          icon: const Icon(Icons.how_to_reg_outlined),
           title: Text('Approve ${a.name}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<StaffRole>(
-                initialValue: role,
-                decoration: const InputDecoration(labelText: 'Role'),
-                items: [for (final r in StaffRole.values) DropdownMenuItem(value: r, child: Text(r.label))],
-                onChanged: (v) => set(() => role = v!),
-              ),
-              if (role == StaffRole.healthWorker)
-                CheckboxListTile(
-                  value: diagnosis,
-                  onChanged: (v) => set(() => diagnosis = v ?? false),
-                  title: const Text('May enter diagnosis categories'),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppDropdown<StaffRole>(
+                  label: 'Role',
+                  value: role,
+                  items: [for (final r in StaffRole.values) (r, r.label)],
+                  onChanged: (v) => set(() => role = v!),
                 ),
-            ],
+                if (role == StaffRole.healthWorker)
+                  CheckboxListTile(
+                    value: diagnosis,
+                    onChanged: (v) => set(() => diagnosis = v ?? false),
+                    title: const Text('May enter diagnosis categories'),
+                  ),
+              ],
+            ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Back')),
@@ -92,6 +98,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
+          icon: const Icon(Icons.person_off_outlined),
           title: Text('Reject ${a.name}'),
           content: TextField(
             decoration: const InputDecoration(labelText: 'Reason'),
@@ -119,7 +126,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       children: [
         Text('Staff accounts', style: text.headlineMedium),
         const SizedBox(height: 16),
-        if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        if (_error != null) AppNotice(_error!),
         if (accounts == null && _error == null) const Center(child: CircularProgressIndicator()),
         for (final a in accounts ?? const <StaffAccount>[])
           Card(

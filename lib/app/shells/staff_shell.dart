@@ -1,10 +1,11 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/constants.dart';
+import '../../core/widgets/app_logo.dart';
 import '../role_guard.dart';
 import '../routes.dart';
 import '../session.dart';
+import '../theme_mode.dart';
 import 'nav_item.dart';
 
 /// Every staff menu entry. Items the user's role cannot open are hidden (role_guard.canOpen).
@@ -50,13 +51,14 @@ class StaffShell extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('${AppText.appName} · Admin / Staff'),
+        title: const AppLogo(suffix: 'Admin / Staff'),
         actions: [
           if (session.staff != null)
             Padding(
               padding: const EdgeInsets.only(right: 4),
               child: Center(child: Text('${session.staff!.fullName} · ${session.staff!.role?.label ?? 'No role yet'}')),
             ),
+          const ThemeButton(),
           IconButton(
             tooltip: 'Log out',
             icon: const Icon(Icons.logout),

@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/widgets/message_page.dart';
+import '../core/widgets/public_bar.dart';
 import '../features/admin/audit_log/audit_log_screen.dart';
 import '../features/admin/data_requests/data_requests_screen.dart';
 import '../features/admin/duplicates/duplicates_screen.dart';
@@ -72,11 +73,11 @@ GoRouter buildRouter(SessionController session) {
       page(Routes.landing, (_) => const LandingScreen()),
       page(Routes.login, (_) => const LoginScreen()),
       page(Routes.register, (_) => const RegisterScreen()),
-      page(Routes.forgotPassword, (_) => const ForgotPasswordScreen()),
+      page(Routes.forgotPassword, (_) => const _Plain(bar: true, child: ForgotPasswordScreen())),
       page(Routes.staffLogin, (_) => const StaffLoginScreen()),
       page(Routes.staffRegister, (_) => const StaffRegisterScreen()),
       page(Routes.patientSetup, (_) => const PatientSetupScreen()),
-      page(Routes.display, (_) => const _Plain(child: DisplayPickerScreen())),
+      page(Routes.display, (_) => const _Plain(bar: true, child: DisplayPickerScreen())),
       GoRoute(
         path: '${Routes.display}/:stationCode',
         builder: (context, state) => Theme(
@@ -164,9 +165,15 @@ GoRouter buildRouter(SessionController session) {
 
 /// A bare page (no menu) for screens that are not inside a section frame.
 class _Plain extends StatelessWidget {
-  const _Plain({required this.child});
+  const _Plain({required this.child, this.bar = false});
   final Widget child;
 
+  /// The waiting-area TV has no bar.
+  final bool bar;
+
   @override
-  Widget build(BuildContext context) => Scaffold(body: SafeArea(child: child));
+  Widget build(BuildContext context) => Scaffold(
+    appBar: bar ? const PublicBar() : null,
+    body: SafeArea(child: child),
+  );
 }

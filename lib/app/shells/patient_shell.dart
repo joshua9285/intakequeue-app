@@ -1,9 +1,10 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/constants.dart';
+import '../../core/widgets/app_logo.dart';
 import '../routes.dart';
 import '../session.dart';
+import '../theme_mode.dart';
 import 'nav_item.dart';
 
 const _items = [
@@ -29,8 +30,9 @@ class PatientShell extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('${AppText.appName} · Patient'),
+        title: const AppLogo(suffix: 'Patient'),
         actions: [
+          const ThemeButton(),
           IconButton(
             tooltip: 'Log out',
             icon: const Icon(Icons.logout),

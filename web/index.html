@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="IntakeQueue: queue management and barangay health service mapping for the Rural Health Unit of Luisiana, Laguna. Thesis prototype.">
 
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
@@ -40,6 +40,13 @@
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <!-- Page colour while the app loads, so dark mode does not flash white. -->
+  <meta name="color-scheme" content="light dark">
+  <style>
+    body { margin: 0; background: #F5F7F8; }
+    @media (prefers-color-scheme: dark) { body { background: #0F2229; } }
+  </style>
 
   <title>IntakeQueue</title>
   <link rel="manifest" href="manifest.json">

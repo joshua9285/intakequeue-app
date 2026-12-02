@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import '../../app/session.dart';
 import '../../data/models/new_account.dart';
 import '../utils/validators.dart';
+import 'app_notice.dart';
 import 'login_form.dart';
 
 /// Create-account form for both sites. Staff also give a name, position and a required username.
@@ -111,7 +112,7 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
           hidden: true,
         ),
         if (_error != null) ...[
-          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          AppNotice(_error!),
           const SizedBox(height: 12),
         ],
         FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Creating account...' : 'Create account')),

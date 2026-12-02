@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../../app/session.dart';
 import '../utils/validators.dart';
+import 'app_notice.dart';
+import 'public_bar.dart';
 
 /// Log in form (email, mobile number or username) used by the patient login (Fig. 2) and the staff login (Fig. 7).
 /// After a successful sign-in the role guard sends the user to the right home page.
@@ -83,7 +85,7 @@ class _LoginFormState extends State<LoginForm> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              AppNotice(_error!),
             ],
             const SizedBox(height: 20),
             FilledButton(
@@ -128,6 +130,7 @@ class AuthCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Scaffold(
+      appBar: const PublicBar(),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -141,7 +144,7 @@ class AuthCard extends StatelessWidget {
                   children: [
                     Text(title, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 6),
-                    Text(subtitle, style: text.bodyLarge),
+                    Text(subtitle, textAlign: TextAlign.justify, style: text.bodyLarge),
                     const SizedBox(height: 22),
                     ...children,
                   ],
