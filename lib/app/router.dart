@@ -34,6 +34,7 @@ import '../features/patient/landing/landing_screen.dart';
 import '../features/patient/privacy/privacy_requests_screen.dart';
 import '../features/patient/profile/profile_screen.dart';
 import '../features/patient/queue_status/queue_status_screen.dart';
+import '../features/patient/visits/past_visits_screen.dart';
 import '../features/prediction/prediction_screen.dart';
 import '../features/reports/barangay_map/barangay_map_screen.dart';
 import '../features/reports/dashboard/dashboard_screen.dart';
@@ -148,7 +149,8 @@ GoRouter buildRouter(
             (s) => FamilyMemberScreen(source: portal, patientId: int.tryParse(s.pathParameters['patientId']!)),
           ),
           page(Routes.patientProfile, (_) => ProfileScreen(source: portal)),
-          page(Routes.patientPrivacy, (_) => const PrivacyRequestsScreen()),
+          page(Routes.patientVisits, (_) => PastVisitsScreen(source: portal)),
+          page(Routes.patientPrivacy, (_) => PrivacyRequestsScreen(source: portal)),
         ],
       ),
 

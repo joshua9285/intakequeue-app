@@ -28,6 +28,7 @@ class Routes {
   static String patientFamilyEdit(int patientId) => '/patient/family/$patientId';
   static const patientProfile = '/patient/profile';
   static const patientPrivacy = '/patient/privacy';
+  static const patientVisits = '/patient/visits';
 
   // Staff site
   static const staffLogin = '/staff/login';
