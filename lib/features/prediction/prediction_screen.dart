@@ -33,6 +33,14 @@ class _PredictionScreenState extends State<PredictionScreen> {
   bool _failed = false;
   int _request = 0;
 
+  /// The trained forecasts, so that changing the choices or the window size does not train again.
+  final _trained = <(String?, String), (List<WeekPoint>, Forecast?)>{};
+
+  (List<WeekPoint>, Forecast?) _train(String category) => _trained.putIfAbsent((_barangay, category), () {
+    final weeks = weeklySeries(_rows!, barangay: _barangay, category: category);
+    return (weeks, Forecast.of(weeks));
+  });
+
   @override
   void initState() {
     super.initState();
@@ -54,6 +62,7 @@ class _PredictionScreenState extends State<PredictionScreen> {
         _choices = choices;
         _data = data;
         _rows = rows;
+        _trained.clear();
       });
     } on Object {
       if (mounted && request == _request) setState(() => _failed = true);
@@ -70,6 +79,9 @@ class _PredictionScreenState extends State<PredictionScreen> {
       ['Barangay', _barangay ?? 'All barangays'],
       ['Diagnosis category', category],
       ['Method used', f.method.label],
+      ['Regression trained on (weeks)', f.model.examples],
+      ['Average cases a week', f.model.average.toStringAsFixed(2)],
+      for (final (i, name) in TrendModel.inputs.indexed) ['Weight: $name', f.model.weights[i].toStringAsFixed(4)],
       ['MAE, moving average', f.maeBaseline.toStringAsFixed(2)],
       ['MAE, linear regression', f.maeModel.toStringAsFixed(2)],
       [],
@@ -102,10 +114,7 @@ class _PredictionScreenState extends State<PredictionScreen> {
     final rows = _rows;
     final categories = _categories;
     final category = categories.contains(_category) ? _category : categories.firstOrNull;
-    final weeks = rows == null || category == null
-        ? const <WeekPoint>[]
-        : weeklySeries(rows, barangay: _barangay, category: category);
-    final forecast = Forecast.of([for (final w in weeks) w.cases]);
+    final (weeks, forecast) = rows == null || category == null ? (const <WeekPoint>[], null) : _train(category);
 
     return ReportPage(
       title: 'Possible disease trends',
@@ -168,9 +177,7 @@ class _PredictionScreenState extends State<PredictionScreen> {
         else ...[
           ReportRow(
             _Categories(
-              rows: rows,
-              barangay: _barangay,
-              categories: categories,
+              categories: {for (final c in categories) c: _train(c)},
               selected: category!,
               onSelect: (c) => setState(() => _category = c),
             ),
@@ -179,7 +186,12 @@ class _PredictionScreenState extends State<PredictionScreen> {
             breakAt: 1000,
           ),
           const SizedBox(height: 16),
-          ReportRow(_Comparison(forecast), _Steps(forecast), breakAt: 640),
+          ReportRow(
+            _Comparison(forecast),
+            ReportRow(_Learned(forecast.model), const _Steps(), breakAt: 560),
+            flex: const (1, 2),
+            breakAt: 1000,
+          ),
           const SizedBox(height: 16),
           _Weeks(weeks, forecast),
         ],
@@ -188,19 +200,16 @@ class _PredictionScreenState extends State<PredictionScreen> {
   }
 }
 
+/// Weeks drawn. The model is trained on all of them.
+const _shownWeeks = 52;
+
+List<WeekPoint> _recent(List<WeekPoint> weeks) => weeks.sublist(math.max(0, weeks.length - _shownWeeks));
+
 /// Every category at a glance; choose one to open it.
 class _Categories extends StatelessWidget {
-  const _Categories({
-    required this.rows,
-    required this.barangay,
-    required this.categories,
-    required this.selected,
-    required this.onSelect,
-  });
+  const _Categories({required this.categories, required this.selected, required this.onSelect});
 
-  final List<WeeklyCount> rows;
-  final String? barangay;
-  final List<String> categories;
+  final Map<String, (List<WeekPoint>, Forecast?)> categories;
   final String selected;
   final ValueChanged<String> onSelect;
 
@@ -210,17 +219,16 @@ class _Categories extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return ReportPanel(
       title: 'Categories',
-      note: 'Weekly cases, each on its own scale',
+      note: 'Last $_shownWeeks weeks, each on its own scale',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final c in categories)
+          for (final MapEntry(key: c, value: (weeks, forecast)) in categories.entries)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Builder(
                 builder: (context) {
-                  final weeks = weeklySeries(rows, barangay: barangay, category: c);
-                  final up = Forecast.of([for (final w in weeks) w.cases])?.isPossibleIncrease ?? false;
+                  final up = forecast?.isPossibleIncrease ?? false;
                   return Material(
                     color: c == selected ? scheme.primaryContainer : Colors.transparent,
                     borderRadius: BorderRadius.circular(10),
@@ -243,7 +251,7 @@ class _Categories extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              Sparkline([for (final w in weeks) w.cases]),
+                              Sparkline([for (final w in _recent(weeks)) w.cases]),
                               if (up) ...[
                                 const SizedBox(height: 4),
                                 Row(
@@ -289,7 +297,7 @@ class _Result extends StatelessWidget {
     final f = forecast, up = f.isPossibleIncrease, amber = forecastColor(context);
     return ReportPanel(
       title: category,
-      note: '${barangay ?? 'All barangays'}, simulated cases per week',
+      note: '${barangay ?? 'All barangays'}, simulated cases per week, last $_shownWeeks weeks',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -329,7 +337,12 @@ class _Result extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          TrendChart(key: ValueKey((category, barangay)), weeks: weeks, forecast: f),
+          TrendChart(
+            key: ValueKey((category, barangay)),
+            weeks: _recent(weeks),
+            forecast: f,
+            height: MediaQuery.sizeOf(context).width < 1250 ? 340 : 446,
+          ),
         ],
       ),
     );
@@ -368,7 +381,7 @@ class _Comparison extends StatelessWidget {
     );
     return ReportPanel(
       title: 'Which method was closer',
-      note: 'Mean absolute error (MAE) on the last ${ForecastRules.testWeeks} weeks, in cases. Shorter is better.',
+      note: 'Mean absolute error (MAE) on the last ${ForecastRules.testWeeks} weeks, in cases. Lower is better.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -390,11 +403,52 @@ class _Comparison extends StatelessWidget {
   }
 }
 
+/// The trained weights: how much each input moves the forecast.
+class _Learned extends StatelessWidget {
+  const _Learned(this.model);
+
+  final TrendModel model;
+
+  @override
+  Widget build(BuildContext context) {
+    final inputs = [
+      for (var i = 0; i < 3; i++) (TrendModel.inputs[i], model.weights[i]),
+      ('Time of year', model.seasonWeight),
+    ];
+    final most = math.max(0.01, inputs.map((i) => i.$2.abs()).reduce(math.max));
+    String amount(String name, double v) =>
+        '${name == 'Time of year' ? '±' : (v < 0 ? '−' : '+')}${v.abs().toStringAsFixed(1)}';
+    return ReportPanel(
+      title: 'What the model learned',
+      note:
+          'Linear regression trained on ${model.examples} weeks. Change in cases a week when the input is above its average (by one standard deviation).',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (name, v) in inputs)
+            BarRow(
+              name: name,
+              value: amount(name, v),
+              share: v.abs() / most,
+              color: v < 0 ? Theme.of(context).colorScheme.outline : null,
+            ),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              'It starts from the average of ${model.average.toStringAsFixed(1)} cases a week, then adds these.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// How the forecast is made, in order.
 class _Steps extends StatelessWidget {
-  const _Steps(this.forecast);
-
-  final Forecast forecast;
+  const _Steps();
 
   @override
   Widget build(BuildContext context) {
@@ -402,9 +456,9 @@ class _Steps extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final steps = [
       'Keep the last ${ForecastRules.testWeeks} weeks aside as a test.',
-      'Forecast them by the average of ${ForecastRules.averageWeeks} weeks, and by a straight line through ${ForecastRules.lineWeeks} weeks.',
-      'Use the method with the lower error.',
-      'Refit it on all weeks and forecast the next ${ForecastRules.horizon}.',
+      'Train the linear regression on the weeks before them. It learns from the recent weeks and the time of year.',
+      'Test it and the ${ForecastRules.averageWeeks}-week moving average: ${ForecastRules.testRounds} rounds of ${ForecastRules.horizon} weeks each.',
+      'Use the method with the lower error, trained again on all weeks, to forecast the next ${ForecastRules.horizon}.',
     ];
     return ReportPanel(
       title: 'How it was computed',
@@ -448,7 +502,7 @@ class _Weeks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final test = weeks.length - ForecastRules.testWeeks;
-    final from = math.max(0, weeks.length - ForecastRules.lineWeeks);
+    final from = math.max(0, weeks.length - 2 * ForecastRules.testWeeks);
     return Card(
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
