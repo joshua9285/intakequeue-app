@@ -24,6 +24,8 @@ class Routes {
   static const patientAppointments = '/patient/appointments';
   static const patientQueue = '/patient/queue';
   static const patientFamily = '/patient/family';
+  static const patientFamilyNew = '/patient/family/new';
+  static String patientFamilyEdit(int patientId) => '/patient/family/$patientId';
   static const patientProfile = '/patient/profile';
   static const patientPrivacy = '/patient/privacy';
 

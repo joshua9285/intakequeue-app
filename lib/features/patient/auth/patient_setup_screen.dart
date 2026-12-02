@@ -230,9 +230,4 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
 }
 
 /// A real calendar date written YYYY-MM-DD, or null.
-DateTime? _parse(String? text) {
-  final t = (text ?? '').trim();
-  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(t)) return null;
-  final d = DateTime.tryParse(t);
-  return d != null && d.toIso8601String().startsWith(t) ? d : null;
-}
+DateTime? _parse(String? text) => Validators.parseDate(text);

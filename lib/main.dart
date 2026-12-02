@@ -6,6 +6,8 @@ import 'app/session.dart';
 import 'app/theme_mode.dart';
 import 'config/supabase_config.dart';
 import 'data/repositories/auth_repository.dart';
+import 'data/repositories/my_queue_repository.dart';
+import 'data/repositories/patient_portal_repository.dart';
 import 'data/repositories/station_queue_repository.dart';
 
 /// Start: connect to Supabase, restore the saved login, then show the app.
@@ -20,6 +22,8 @@ Future<void> main() async {
     IntakeQueueApp(
       session: session,
       theme: await ThemeController.load(),
+      myQueue: SupabaseMyQueueSource(Supabase.instance.client),
+      portal: SupabasePatientPortalSource(Supabase.instance.client),
       queue: SupabaseStationQueueSource(Supabase.instance.client),
     ),
   );

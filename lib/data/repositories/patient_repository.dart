@@ -49,22 +49,33 @@ class PatientRepository {
           .single();
       id = row['id'] as int;
     }
-    final notices = await _client
-        .from('consent_notices')
-        .select('id')
-        .eq('consent_type', 'data_privacy')
-        .eq('language', 'en')
-        .isFilter('effective_to', null)
-        .order('effective_from', ascending: false)
-        .limit(1);
-    await _client.from('patient_consents').insert({
-      'patient_id': id,
-      'notice_id': notices.isEmpty ? null : notices.first['id'],
-      'consent_type': 'data_privacy',
-      'is_granted': true,
-      'granted_by_name': consentBy,
-      'granted_by_relationship': isGuardian ? 'guardian' : 'self',
-      'channel': 'online',
-    });
+    await grantPrivacyConsent(_client, id, consentBy: consentBy, isGuardian: isGuardian);
   }
+}
+
+/// Records the data privacy consent for [patientId] (the patient, or the guardian for a minor).
+/// Kept outside the class so the screens' test fakes of PatientRepository stay valid.
+Future<void> grantPrivacyConsent(
+  SupabaseClient client,
+  int patientId, {
+  required String consentBy,
+  required bool isGuardian,
+}) async {
+  final notices = await client
+      .from('consent_notices')
+      .select('id')
+      .eq('consent_type', 'data_privacy')
+      .eq('language', 'en')
+      .isFilter('effective_to', null)
+      .order('effective_from', ascending: false)
+      .limit(1);
+  await client.from('patient_consents').insert({
+    'patient_id': patientId,
+    'notice_id': notices.isEmpty ? null : notices.first['id'],
+    'consent_type': 'data_privacy',
+    'is_granted': true,
+    'granted_by_name': consentBy,
+    'granted_by_relationship': isGuardian ? 'guardian' : 'self',
+    'channel': 'online',
+  });
 }

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intakequeue_app/app/app.dart';
 import 'package:intakequeue_app/app/routes.dart';
+import 'package:intakequeue_app/app/session.dart';
 import 'package:intakequeue_app/data/models/staff_role.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -55,6 +56,14 @@ void main() {
     expect(find.text('Station queues'), findsOneWidget);
     expect(find.text('Step 3 of 4 · Consultation'), findsOneWidget);
     expect(find.text('Pharmacy'), findsWidgets);
+  });
+
+  testWidgets('a patient opens My queue from the bottom menu and sees the live queue page', (tester) async {
+    await open(tester, FakeSession(const SessionSnapshot.patient()), Routes.patient);
+    await tester.tap(find.text('My queue').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Go to Vital Signs'), findsOneWidget);
+    expect(find.textContaining('Sample numbers'), findsOneWidget);
   });
 
   testWidgets('a health worker does not see the desk or admin menus', (tester) async {
