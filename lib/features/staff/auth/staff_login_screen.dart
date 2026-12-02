@@ -24,7 +24,7 @@ class StaffLoginScreen extends StatelessWidget {
         Text(
           'Forgot your password? Ask the RHU admin to reset it.',
           style: Theme.of(context).textTheme.bodyMedium,
-          textAlign: TextAlign.center,
+          textAlign: TextAlign.justify,
         ),
         const SizedBox(height: 8),
         TextButton(onPressed: () => context.go(Routes.landing), child: const Text('Back to home')),

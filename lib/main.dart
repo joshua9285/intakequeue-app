@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
 import 'app/session.dart';
+import 'app/theme_mode.dart';
 import 'config/supabase_config.dart';
 import 'data/repositories/auth_repository.dart';
 
@@ -14,5 +15,5 @@ Future<void> main() async {
   await Supabase.initialize(url: SupabaseConfig.url, publishableKey: SupabaseConfig.publishableKey);
   final session = SupabaseSessionController(AuthRepository(Supabase.instance.client));
   await session.start();
-  runApp(IntakeQueueApp(session: session));
+  runApp(IntakeQueueApp(session: session, theme: await ThemeController.load()));
 }

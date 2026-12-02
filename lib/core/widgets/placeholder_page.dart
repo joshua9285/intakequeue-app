@@ -87,7 +87,7 @@ class PlaceholderPage extends StatelessWidget {
               const SizedBox(height: 14),
               Text(spec.title, style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
-              Text(spec.purpose, style: text.titleMedium?.copyWith(height: 1.4)),
+              Text(spec.purpose, textAlign: TextAlign.justify, style: text.titleMedium?.copyWith(height: 1.4)),
               if (spec.note != null) ...[
                 const SizedBox(height: 14),
                 Container(
@@ -99,6 +99,7 @@ class PlaceholderPage extends StatelessWidget {
                   ),
                   child: Text(
                     spec.note!,
+                    textAlign: TextAlign.justify,
                     style: text.bodyLarge?.copyWith(color: theme.colorScheme.onTertiaryContainer),
                   ),
                 ),
@@ -198,7 +199,9 @@ class _Bullet extends StatelessWidget {
       children: [
         Icon(Icons.check_box_outline_blank, size: 20, color: Theme.of(context).colorScheme.outline),
         const SizedBox(width: 10),
-        Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyLarge)),
+        Expanded(
+          child: Text(text, textAlign: TextAlign.justify, style: Theme.of(context).textTheme.bodyLarge),
+        ),
       ],
     ),
   );

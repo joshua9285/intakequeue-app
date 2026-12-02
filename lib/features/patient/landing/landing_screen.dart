@@ -1,101 +1,344 @@
+import 'dart:math' as math;
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
+import '../../../app/theme.dart';
 import '../../../core/constants.dart';
+import '../../../core/widgets/public_bar.dart';
+import 'landing_map.dart';
+import 'landing_visit.dart';
 
 /// Public landing page (Fig. 1). Owner: Jane Arianne A. Gaela.
-/// The first thing shown is the choice between the two sites of the system: patient, or admin and staff.
-class LandingScreen extends StatelessWidget {
+/// First screen: the choice between the patient site and the admin and staff site.
+/// Below it: the visit, what each side can do, and help for people without a phone.
+class LandingScreen extends StatefulWidget {
   const LandingScreen({super.key});
+
+  @override
+  State<LandingScreen> createState() => _LandingScreenState();
+}
+
+class _LandingScreenState extends State<LandingScreen> {
+  final _side = ValueNotifier<LandingSide?>(null);
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _side.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _toTop() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(0);
+    } else {
+      _scroll.animateTo(0, duration: const Duration(milliseconds: 500), curve: Curves.easeOutQuart);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final hero = scheme.brightness == Brightness.dark ? Palette.night : Palette.line;
+    return Scaffold(
+      appBar: PublicBar(color: hero, edge: _edge(context), onHome: _toTop),
+      body: SingleChildScrollView(
+        controller: _scroll,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Band(color: hero, padding: const EdgeInsets.only(top: 8, bottom: 40), child: _Hero(side: _side)),
+            const _Band(child: LandingVisit()),
+            _Band(color: scheme.surfaceContainer, child: const _TwoSides()),
+            const _Band(child: _Help()),
+            const _Footer(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Side space: 20 on phones, growing with the window.
+double _gutter(BuildContext context) => (MediaQuery.sizeOf(context).width * 0.05).clamp(20.0, 96.0);
+
+/// Where the content starts: the side space, or more when the window is wider than the content.
+double _edge(BuildContext context) =>
+    math.max(_gutter(context), (MediaQuery.sizeOf(context).width - _maxContent) / 2);
+
+const _maxContent = 1480.0;
+
+/// A full-width strip whose content stays readable on very wide screens.
+class _Band extends StatelessWidget {
+  const _Band({required this.child, this.color, this.padding});
+
+  final Widget child;
+  final Color? color;
+  final EdgeInsets? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final y = (MediaQuery.sizeOf(context).width * 0.06).clamp(48.0, 96.0);
+    return ColoredBox(
+      color: color ?? Colors.transparent,
+      child: Padding(
+        padding: (padding ?? EdgeInsets.symmetric(vertical: y)).add(
+          EdgeInsets.symmetric(horizontal: _gutter(context)),
+        ),
+        child: Center(
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: _maxContent), child: child),
+        ),
+      ),
+    );
+  }
+}
+
+class _Hero extends StatelessWidget {
+  const _Hero({required this.side});
+
+  final ValueNotifier<LandingSide?> side;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final wide = size.width >= 1000;
+
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppText.siteName,
+          style: text.titleMedium?.copyWith(color: scheme.secondary, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 10),
+        Semantics(
+          header: true,
+          child: Text(
+            'Know your place\nin line.',
+            style: text.displayLarge?.copyWith(
+              fontSize: (size.width * 0.056).clamp(42.0, 88.0),
+              height: 1.0,
+              letterSpacing: -1.5,
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Text(
+            'Book a visit and follow your queue number online. '
+            'No phone? Register at the RHU desk and watch the queue display.',
+            textAlign: TextAlign.justify,
+            style: text.bodyLarge,
+          ),
+        ),
+      ],
+    );
+
+    final patient = _Door(
+      side: LandingSide.patient,
+      hovered: side,
+      title: 'Patient',
+      description: 'Book a visit, get a queue number and follow it.',
+      icon: Icons.person_outline,
+      background: Palette.teal,
+      foreground: Colors.white,
+      button: Colors.white,
+      onButton: Palette.ink,
+      enterLabel: 'Enter as patient',
+      enter: Routes.login,
+      createLabel: 'Create patient account',
+      create: Routes.register,
+    );
+    final staff = _Door(
+      side: LandingSide.staff,
+      hovered: side,
+      title: 'Admin / Staff',
+      description: 'Run the queue and view the barangay map. Authorized RHU personnel only.',
+      icon: Icons.badge_outlined,
+      background: Palette.ink,
+      foreground: Palette.mist,
+      button: Palette.sky,
+      onButton: Palette.night,
+      enterLabel: 'Enter as admin or staff',
+      enter: Routes.staffLogin,
+      createLabel: 'Create staff account',
+      create: Routes.staffRegister,
+    );
+
+    final choose = Semantics(
+      header: true,
+      child: Text(
+        'Choose how you will use IntakeQueue',
+        style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+      ),
+    );
+
+    if (!wide) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          words,
+          const SizedBox(height: 24),
+          choose,
+          const SizedBox(height: 12),
+          // Two doors side by side on tablets, one above the other on phones.
+          if (size.width >= 680)
+            _Doors(patient: patient, staff: staff)
+          else ...[
+            patient,
+            const SizedBox(height: 12),
+            staff,
+          ],
+          const SizedBox(height: 32),
+          LandingMap(side: side),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(flex: 10, child: words),
+            const SizedBox(width: 40),
+            Expanded(
+              flex: 11,
+              child: LandingMap(side: side, height: (size.height - 420).clamp(200.0, 480.0)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        choose,
+        const SizedBox(height: 12),
+        _Doors(patient: patient, staff: staff),
+      ],
+    );
+  }
+}
+
+class _Doors extends StatelessWidget {
+  const _Doors({required this.patient, required this.staff});
+
+  final Widget patient, staff;
+
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: patient),
+        const SizedBox(width: 16),
+        Expanded(child: staff),
+      ],
+    ),
+  );
+}
+
+/// One of the two ways into the system.
+class _Door extends StatelessWidget {
+  const _Door({
+    required this.side,
+    required this.hovered,
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.background,
+    required this.foreground,
+    required this.button,
+    required this.onButton,
+    required this.enterLabel,
+    required this.enter,
+    required this.createLabel,
+    required this.create,
+  });
+
+  final LandingSide side;
+  final ValueNotifier<LandingSide?> hovered;
+  final String title, description, enterLabel, enter, createLabel, create;
+  final IconData icon;
+  final Color background, foreground, button, onButton;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    final wide = MediaQuery.sizeOf(context).width >= 800;
-
-    final patient = _ModeCard(
-      title: 'Patient',
-      description: 'For patients and families of RHU Luisiana.',
-      icon: Icons.person,
-      background: scheme.primary,
-      foreground: scheme.onPrimary,
-      features: const ['Book an appointment', 'Get a queue number and follow it', 'Manage family members'],
-      enterLabel: 'Enter as patient',
-      onEnter: () => context.go(Routes.login),
-      createLabel: 'Create patient account',
-      onCreate: () => context.go(Routes.register),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final still = MediaQuery.disableAnimationsOf(context);
+    // White focus ring: the normal one is hard to see on these colours.
+    final focus = WidgetStateProperty.resolveWith<BorderSide?>(
+      (s) => s.contains(WidgetState.focused) ? BorderSide(color: foreground, width: 3) : null,
     );
-    final staff = _ModeCard(
-      title: 'Admin / Staff',
-      description: 'For authorized RHU personnel only.',
-      icon: Icons.admin_panel_settings,
-      background: scheme.inverseSurface,
-      foreground: scheme.onInverseSurface,
-      features: const [
-        'Manage the patient queue',
-        'View the barangay health service map',
-        'Manage records and settings',
-      ],
-      enterLabel: 'Enter as admin or staff',
-      onEnter: () => context.go(Routes.staffLogin),
-      createLabel: 'Create staff account',
-      onCreate: () => context.go(Routes.staffRegister),
-    );
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppText.appName),
-        actions: [
-          TextButton(onPressed: () => context.go(Routes.display), child: const Text('Queue display')),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 28, 20, 40),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
-            child: Column(
-              children: [
-                Text(
-                  AppText.siteName,
-                  textAlign: TextAlign.center,
-                  style: text.titleMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Choose how you will use IntakeQueue',
-                  textAlign: TextAlign.center,
-                  style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 24),
-                if (wide)
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(child: patient),
-                        const SizedBox(width: 24),
-                        Expanded(child: staff),
-                      ],
-                    ),
-                  )
-                else ...[
-                  patient,
-                  const SizedBox(height: 16),
-                  staff,
+    return MouseRegion(
+      onEnter: (_) => hovered.value = side,
+      onExit: (_) => hovered.value = null,
+      child: ValueListenableBuilder(
+        valueListenable: hovered,
+        builder: (context, now, child) => AnimatedSlide(
+          duration: Duration(milliseconds: still ? 0 : 220),
+          curve: Curves.easeOutQuart,
+          offset: Offset(0, now == side && !still ? -0.025 : 0),
+          child: child,
+        ),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 18),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(18),
+            border: dark ? Border.all(color: Palette.sky.withValues(alpha: 0.5)) : null,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      ExcludeSemantics(child: Icon(icon, color: foreground, size: 30)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(title, style: text.headlineMedium?.copyWith(color: foreground)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(description, textAlign: TextAlign.justify, style: text.bodyLarge?.copyWith(color: foreground)),
                 ],
-                const SizedBox(height: 32),
-                Text(
-                  '${AppText.fullTitle} · Thesis prototype for pilot testing. '
-                  'Your information is protected under the Data Privacy Act of 2012.',
-                  style: text.bodySmall?.copyWith(color: scheme.outline),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 24,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: button,
+                      foregroundColor: onButton,
+                    ).copyWith(side: focus),
+                    onPressed: () => context.go(enter),
+                    child: Text(enterLabel),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: foreground,
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                    ).copyWith(side: focus),
+                    onPressed: () => context.go(create),
+                    child: Text(
+                      createLabel,
+                      style: TextStyle(decoration: TextDecoration.underline, decorationColor: foreground),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -103,85 +346,163 @@ class LandingScreen extends StatelessWidget {
   }
 }
 
-/// One of the two ways into the system. Narrow screens hide the feature list so both choices fit.
-class _ModeCard extends StatelessWidget {
-  const _ModeCard({
-    required this.title,
-    required this.description,
-    required this.icon,
-    required this.background,
-    required this.foreground,
-    required this.features,
-    required this.enterLabel,
-    required this.onEnter,
-    required this.createLabel,
-    required this.onCreate,
-  });
+/// The two modules and the two sites in one system (Objectives 1 to 3).
+class _TwoSides extends StatelessWidget {
+  const _TwoSides();
 
-  final String title, description, enterLabel, createLabel;
-  final IconData icon;
-  final Color background, foreground;
-  final List<String> features;
-  final VoidCallback onEnter, onCreate;
+  static const _rows = [
+    (
+      'Queue management',
+      'See your own queue number and your place in line.',
+      'Check in patients, call the next number, recall, skip or transfer.',
+    ),
+    (
+      'Barangay health service map',
+      'Give your barangay once, when you register.',
+      'View patients by barangay and by the health service they availed.',
+    ),
+    (
+      'Records',
+      'Keep basic information for you and your family.',
+      'Open only the records your role allows.',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            color: background,
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Icon(icon, size: 36, color: foreground),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: text.headlineSmall?.copyWith(color: foreground, fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ],
-            ),
-          ),
+    final scheme = Theme.of(context).colorScheme;
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final bold = text.bodyLarge?.copyWith(fontWeight: FontWeight.w700, color: scheme.secondary);
+
+    Widget side(String label, String value) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: bold),
+        Text(value, textAlign: TextAlign.justify, style: text.bodyLarge),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('One system, two sides', style: text.headlineLarge),
+        const SizedBox(height: 12),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Text('Patients and staff work from the same records, so both sides agree.', textAlign: TextAlign.justify, style: text.bodyLarge),
+        ),
+        const SizedBox(height: 24),
+        for (final (name, patient, staff) in _rows) ...[
+          Divider(color: scheme.outlineVariant, height: 1),
           Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(description, style: text.bodyLarge),
-                if (MediaQuery.sizeOf(context).width >= 800)
-                  for (final f in features)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Row(
-                        children: [
-                          Icon(Icons.check, size: 20, color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(f, style: text.bodyLarge)),
-                        ],
-                      ),
-                    ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: background,
-                    foregroundColor: foreground,
-                    minimumSize: const Size(64, 48),
+            padding: const EdgeInsets.symmetric(vertical: 22),
+            child: wide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 4, child: Text(name, style: text.headlineSmall)),
+                      Expanded(flex: 4, child: side('Patient', patient)),
+                      const SizedBox(width: 32),
+                      Expanded(flex: 4, child: side('Admin / Staff', staff)),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: text.headlineSmall),
+                      const SizedBox(height: 10),
+                      side('Patient', patient),
+                      const SizedBox(height: 10),
+                      side('Admin / Staff', staff),
+                    ],
                   ),
-                  onPressed: onEnter,
-                  child: Text(enterLabel),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(onPressed: onCreate, child: Text(createLabel)),
-              ],
-            ),
           ),
         ],
+      ],
+    );
+  }
+}
+
+class _Help extends StatelessWidget {
+  const _Help();
+
+  static const _questions = [
+    (
+      'What if I have no phone or account?',
+      'Go to the RHU desk. Staff will register you and give you a queue number. '
+          'Watch for it on the queue display.',
+    ),
+    (
+      'Will other people see my name?',
+      'No. The queue display shows queue numbers and stations only.',
+    ),
+    ('What happens to my information?', AppText.consentNotice),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Questions before you start', style: text.headlineLarge),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: () => context.go(Routes.display),
+          icon: const Icon(Icons.tv_outlined),
+          label: const Text('Open the queue display'),
+        ),
+      ],
+    );
+    final list = Column(
+      children: [
+        for (final (question, answer) in _questions)
+          ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            childrenPadding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+            expandedAlignment: Alignment.centerLeft,
+            shape: const Border(),
+            title: Text(question, style: text.titleLarge),
+            children: [Text(answer, textAlign: TextAlign.justify, style: text.bodyLarge)],
+          ),
+      ],
+    );
+    return wide
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 4, child: heading),
+              const SizedBox(width: 48),
+              Expanded(flex: 7, child: Material(type: MaterialType.transparency, child: list)),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [heading, const SizedBox(height: 16), Material(type: MaterialType.transparency, child: list)],
+          );
+  }
+}
+
+class _Footer extends StatelessWidget {
+  const _Footer();
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: Palette.mist);
+    return _Band(
+      color: Palette.ink,
+      padding: const EdgeInsets.symmetric(vertical: 32),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          '${AppText.fullTitle}\n'
+          'Undergraduate thesis prototype for pilot testing, Southern Luzon State University, College of Engineering.\n'
+          'Patient information is protected under the Data Privacy Act of 2012 (RA 10173).',
+          textAlign: TextAlign.justify,
+          style: style,
+        ),
       ),
     );
   }

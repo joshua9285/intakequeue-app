@@ -1,12 +1,12 @@
 {
-    "name": "intakequeue_app",
-    "short_name": "intakequeue_app",
+    "name": "IntakeQueue",
+    "short_name": "IntakeQueue",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#F5F7F8",
+    "theme_color": "#1B3A44",
+    "description": "Queue management and barangay health service mapping for RHU Luisiana. Thesis prototype.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
