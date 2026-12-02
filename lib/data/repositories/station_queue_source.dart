@@ -18,7 +18,7 @@ abstract class StationQueueSource {
 
   Future<StationQueue> queue(String stationId);
 
-  /// Fires when any queue changes, so the screen reloads (Realtime).
+  /// Fires when any queue, station (paused or not) or visit (priority) changes, so the screen reloads (Realtime).
   Stream<void> changes();
 
   /// `call_next_patient(station_id)`: priority first, then place in line. Returns false when no one is waiting.
@@ -41,4 +41,11 @@ abstract class StationQueueSource {
 
   /// `transfer_patient(entry_id, to_station_id, reason)`: same queue number, correct station.
   Future<void> transfer(int entryId, String toStationId, {required String reason});
+
+  /// Opens a `station_pauses` row; a database trigger marks the station paused. With [moveTo],
+  /// also `move_waiting_patients(from, to, reason)` (front desk and admin only). Returns how many moved.
+  Future<int> pause(String stationId, {required String reason, String? moveTo});
+
+  /// Closes the open `station_pauses` row of the station.
+  Future<void> resume(String stationId);
 }

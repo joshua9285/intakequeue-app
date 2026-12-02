@@ -6,13 +6,18 @@
 /// One queue number follows the patient through every station of their service's route.
 library;
 
+import 'dart:async';
+
 /// One station, in RHU order.
 class QueueStation {
   const QueueStation({
     required this.stationId,
     required this.name,
     required this.stepOrder,
+    this.servers = 1,
     this.isPaused = false,
+    this.pauseReason,
+    this.pausedAt,
     this.waitingCount = 0,
     this.nowServing,
   });
@@ -20,7 +25,14 @@ class QueueStation {
   final String stationId;
   final String name;
   final int stepOrder;
+
+  /// How many patients the station serves at once (`stations.servers`).
+  final int servers;
   final bool isPaused;
+
+  /// From the open `station_pauses` row, when the station is paused.
+  final String? pauseReason;
+  final DateTime? pausedAt;
 
   /// Patients waiting here right now.
   final int waitingCount;
@@ -92,12 +104,15 @@ class StationQueue {
   /// `system_settings.recall_limit`; null when the setting is not readable.
   final int? recallLimit;
 
-  /// The patient being called or served. At most one per station in the sample; with several
-  /// servers the first called one comes first.
-  QueueEntry? get current {
-    final active = entries.where((e) => e.isActive).toList();
-    return active.isEmpty ? null : active.first;
-  }
+  /// Every patient being called or served. The database lets two staff call at the same moment,
+  /// so this can hold more than [QueueStation.servers]; the screen shows them all.
+  List<QueueEntry> get active => entries.where((e) => e.isActive).toList();
+
+  /// The first patient being called or served, if any.
+  QueueEntry? get current => active.firstOrNull;
+
+  /// False while the station already serves as many patients as it has [QueueStation.servers].
+  bool get hasRoom => active.length < station.servers;
 
   /// Waiting patients in call order: priority lane first, then place in line.
   List<QueueEntry> get waiting => entries.where((e) => e.status == 'waiting').toList();
@@ -108,6 +123,23 @@ class StationQueue {
 /// A failed action with words the staff member can read ("This station is paused").
 class QueueActionException implements Exception {
   const QueueActionException(this.message);
+
+  /// Any error that is not already a [QueueActionException], in plain words. Never the raw text.
+  factory QueueActionException.unexpected(Object error) {
+    if (error is QueueActionException) return error;
+    // The browser reports a lost connection as a ClientException ("Failed to fetch").
+    final text = '$error';
+    if (error is TimeoutException || text.contains('ClientException') || text.contains('Failed to fetch')) {
+      return const QueueActionException(offline);
+    }
+    return const QueueActionException(unknown);
+  }
+
+  static const offline = 'Could not reach the server. Check the connection and try again.';
+  static const unknown = 'Something went wrong. Try again.';
+  static const notAllowed = 'Your account cannot do this at this station. Ask the RHU admin.';
+  static const changed = 'Someone else already changed this number. The list is refreshed.';
+  static const duplicate = 'That was already saved. The list is refreshed.';
 
   final String message;
 
