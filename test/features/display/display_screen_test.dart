@@ -2,30 +2,46 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intakequeue_app/app/theme.dart';
+import 'package:intakequeue_app/features/display/board_display_screen.dart';
 import 'package:intakequeue_app/features/display/display_board.dart';
-import 'package:intakequeue_app/features/display/display_screen.dart';
+import 'package:intakequeue_app/features/display/station_display_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A source the test controls: push boards or errors by hand.
+/// A source the test controls: push snapshots or errors by hand.
 class _ManualSource implements DisplaySource {
-  final controller = StreamController<DisplayBoard>.broadcast();
-  final watched = <String>[];
+  final controller = StreamController<DisplaySnapshot>.broadcast();
 
   @override
   bool get isSample => false;
 
   @override
-  Future<List<DisplayStation>> stations() async => const [];
-
-  @override
-  Stream<DisplayBoard> watch(String stationId) {
-    watched.add(stationId);
-    return controller.stream;
-  }
+  Stream<DisplaySnapshot> watch() => controller.stream;
 }
 
+const _snapshot = DisplaySnapshot(
+  boards: [
+    DisplayBoard(
+      stationId: 'ST1',
+      stationName: 'Vital Signs',
+      calling: [BoardNumber('A-020')],
+      next: [BoardNumber('A-021')],
+      waitingCount: 1,
+    ),
+    DisplayBoard(
+      stationId: 'ST3',
+      stationName: 'Consultation',
+      calling: [BoardNumber('A-012')],
+      inService: [BoardNumber('A-011')],
+      next: [BoardNumber('A-013'), BoardNumber('A-020', isPriority: true)],
+      waitingCount: 9,
+    ),
+    DisplayBoard(stationId: 'ST4', stationName: 'Pharmacy', isPaused: true),
+  ],
+  notices: [DisplayNotice('Pharmacy on break until 1:00 PM.', stationId: 'ST4')],
+);
+
 void main() {
-  Future<_ManualSource> show(WidgetTester tester) async {
+  Future<_ManualSource> show(WidgetTester tester, Widget Function(_ManualSource) screen) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -33,71 +49,75 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.display,
-        home: Scaffold(
-          body: DisplayScreen(stationId: 'ST3', source: source),
-        ),
+        home: Scaffold(body: screen(source)),
       ),
     );
     return source;
   }
 
-  const board = DisplayBoard(
-    stationName: 'Consultation',
-    calling: [BoardNumber('A-012')],
-    inService: [BoardNumber('A-011')],
-    next: [BoardNumber('A-013'), BoardNumber('A-020', isPriority: true)],
-    waitingCount: 9,
-  );
+  group('all stations', () {
+    testWidgets('shows every station with its number now serving and the next numbers', (tester) async {
+      final source = await show(tester, (s) => BoardDisplayScreen(source: s));
+      source.controller.add(_snapshot);
+      await tester.pump();
 
-  testWidgets('shows the called number, the next numbers and how many more are waiting', (tester) async {
-    final source = await show(tester);
-    source.controller.add(board);
-    await tester.pump();
+      expect(find.text('RHU Luisiana: Now serving'), findsOneWidget);
+      expect(find.text('Vital Signs'), findsOneWidget);
+      expect(find.text('A-012'), findsOneWidget);
+      expect(find.text('A-013   A-020 (P)'), findsOneWidget);
+      expect(find.text('Paused'), findsOneWidget);
+      expect(find.text('Pharmacy on break until 1:00 PM.'), findsOneWidget);
+      expect(find.textContaining('Live · last update'), findsOneWidget);
+    });
 
-    expect(find.text('Consultation'), findsOneWidget);
-    expect(find.text('A-012'), findsOneWidget);
-    expect(find.text('A-011'), findsOneWidget);
-    expect(find.text('A-013'), findsOneWidget);
-    expect(find.text('Priority'), findsOneWidget);
-    expect(find.text('+ 7 more waiting'), findsOneWidget);
-    expect(find.text('Sample numbers'), findsNothing);
+    testWidgets('a dropped connection says Reconnecting and keeps the last numbers', (tester) async {
+      final source = await show(tester, (s) => BoardDisplayScreen(source: s));
+      source.controller.add(_snapshot);
+      await tester.pump();
+      source.controller.addError(Exception('connection lost'));
+      await tester.pump();
+
+      expect(find.textContaining('Reconnecting · last update'), findsOneWidget);
+      expect(find.text('A-012'), findsOneWidget);
+
+      source.controller.add(_snapshot);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Reconnecting'), findsNothing);
+    });
   });
 
-  testWidgets('a paused station says so', (tester) async {
-    final source = await show(tester);
-    source.controller.add(const DisplayBoard(stationName: 'Consultation', isPaused: true));
-    await tester.pump();
+  group('one station', () {
+    testWidgets('shows the called number, in service, next and how many more are waiting', (tester) async {
+      final source = await show(tester, (s) => StationDisplayScreen(stationId: 'ST3', source: s));
+      source.controller.add(_snapshot);
+      await tester.pump();
 
-    expect(find.textContaining('paused'), findsOneWidget);
-    expect(find.text('No number called yet'), findsOneWidget);
-    expect(find.text('No one waiting'), findsOneWidget);
-  });
+      expect(find.text('Consultation'), findsOneWidget);
+      expect(find.text('A-012'), findsOneWidget);
+      expect(find.text('A-011'), findsOneWidget);
+      expect(find.text('A-013'), findsOneWidget);
+      expect(find.text('Priority'), findsOneWidget);
+      expect(find.text('+ 7 more waiting'), findsOneWidget);
+      // Another station's notice is not shown here.
+      expect(find.text('Pharmacy on break until 1:00 PM.'), findsNothing);
+    });
 
-  testWidgets('a dropped connection shows Offline but keeps the last numbers', (tester) async {
-    final source = await show(tester);
-    source.controller.add(board);
-    await tester.pump();
-    source.controller.addError(Exception('connection lost'));
-    await tester.pump();
+    testWidgets('a paused station says so, with its own notice', (tester) async {
+      final source = await show(tester, (s) => StationDisplayScreen(stationId: 'ST4', source: s));
+      source.controller.add(_snapshot);
+      await tester.pump();
 
-    expect(find.text('Offline'), findsOneWidget);
-    expect(find.text('A-012'), findsOneWidget);
+      expect(find.textContaining('paused'), findsOneWidget);
+      expect(find.text('Pharmacy on break until 1:00 PM.'), findsOneWidget);
+      expect(find.text('No number called yet'), findsOneWidget);
+      expect(find.text('No one waiting'), findsOneWidget);
+    });
 
-    source.controller.add(board);
-    await tester.pumpAndSettle();
-    expect(find.text('Offline'), findsNothing);
-  });
-
-  testWidgets('switching to another station listens to that station', (tester) async {
-    final source = await show(tester);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.display,
-        home: Scaffold(
-          body: DisplayScreen(stationId: 'ST1', source: source),
-        ),
-      ),
-    );
-    expect(source.watched, ['ST3', 'ST1']);
+    testWidgets('an unknown station says so instead of showing another station', (tester) async {
+      final source = await show(tester, (s) => StationDisplayScreen(stationId: 'ST9', source: s));
+      source.controller.add(_snapshot);
+      await tester.pump();
+      expect(find.text('Station ST9 is not on the queue board.'), findsOneWidget);
+    });
   });
 }

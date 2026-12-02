@@ -72,8 +72,12 @@ void main() {
   });
 
   testWidgets('the public display opens without logging in', (tester) async {
-    await open(tester, FakeSession(), Routes.displayFor('ST1'));
-    expect(find.text('Vital Signs'), findsOneWidget);
+    await open(tester, FakeSession(), Routes.display);
+    expect(find.text('RHU Luisiana: Now serving'), findsOneWidget);
+    expect(find.text('Sample numbers', findRichText: true), findsNothing);
+    expect(find.textContaining('Sample numbers'), findsOneWidget);
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go(Routes.displayFor('ST1'));
+    await tester.pumpAndSettle();
     expect(find.text('Now calling'), findsOneWidget);
   });
 

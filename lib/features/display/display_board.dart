@@ -1,15 +1,17 @@
 /// What the public display shows, and where it gets it from (Fig. 15). Owner: Jane Arianne A. Gaela.
 ///
-/// The display only ever sees queue numbers. The rows come from the `queue_board` view, which has
-/// no names, no patient IDs and no priority group: queue_label, is_priority, station_name, status,
-/// called_at, is_paused, sort_key.
+/// The display only ever sees queue numbers. Its data, all readable without login:
+/// - `stations`: station_id, name, step_order, is_paused
+/// - `queue_board` view (today only): queue_label, is_priority, station_name, status, called_at, sort_key.
+///   No names, no patient IDs, no priority group.
+/// - `service_disruptions`: public_message of the ones still open (ended_at is null)
 library;
 
-/// How many waiting numbers the "Next" column shows. The admin setting `display_next_count` lives in
+/// How many waiting numbers a station shows as "Next". The admin setting `display_next_count` lives in
 /// `system_settings`, which only staff can read, so the display uses this fixed number for now.
 const defaultNextCount = 6;
 
-/// One station the display can show, from the `stations` table (readable without login).
+/// One station, from the `stations` table.
 class DisplayStation {
   const DisplayStation({required this.stationId, required this.name, this.isPaused = false});
 
@@ -26,9 +28,10 @@ class BoardNumber {
   final bool isPriority;
 }
 
-/// Everything one station's display shows at one moment.
+/// One station's numbers at one moment.
 class DisplayBoard {
   const DisplayBoard({
+    required this.stationId,
     required this.stationName,
     this.isPaused = false,
     this.calling = const [],
@@ -37,14 +40,13 @@ class DisplayBoard {
     this.waitingCount = 0,
   });
 
-  /// Builds the board from `queue_board` rows of ONE station (today only; the view filters the date).
+  /// Builds one station's board from its `queue_board` rows.
   ///
   /// - calling: status 'called', most recently called first (the big number is `calling.first`)
   /// - inService: status 'in_service'
-  /// - next: status 'waiting' in queue order (sort_key; priority lane already sorts first)
+  /// - next: status 'waiting' in queue order (sort_key; the database already puts the priority lane first)
   factory DisplayBoard.fromRows({
-    required String stationName,
-    required bool isPaused,
+    required DisplayStation station,
     required List<Map<String, dynamic>> rows,
     int nextCount = defaultNextCount,
   }) {
@@ -59,8 +61,9 @@ class DisplayBoard {
       ..sort((a, b) => (a['sort_key'] as num).compareTo(b['sort_key'] as num));
 
     return DisplayBoard(
-      stationName: stationName,
-      isPaused: isPaused,
+      stationId: station.stationId,
+      stationName: station.name,
+      isPaused: station.isPaused,
       calling: called.map(number).toList(),
       inService: rows.where((r) => r['status'] == 'in_service').map(number).toList(),
       next: waiting.take(nextCount).map(number).toList(),
@@ -68,6 +71,7 @@ class DisplayBoard {
     );
   }
 
+  final String stationId;
   final String stationName;
   final bool isPaused;
   final List<BoardNumber> calling;
@@ -78,18 +82,63 @@ class DisplayBoard {
   final int waitingCount;
 }
 
-/// Where the display gets its data. The live version (Supabase `stations` + `queue_board` with
-/// Realtime) belongs in lib/data/ (Daniel, roadmap D6) and is plugged in with J10.
-/// Until then the app uses [SampleDisplaySource] with made-up numbers.
+/// A disruption message for the waiting area. [stationId] null means the whole RHU.
+class DisplayNotice {
+  const DisplayNotice(this.message, {this.stationId});
+
+  final String message;
+  final String? stationId;
+}
+
+/// Everything the display shows at one moment: every station's board plus open notices.
+class DisplaySnapshot {
+  const DisplaySnapshot({required this.boards, this.notices = const []});
+
+  /// Builds the snapshot from the three readable sources (see the top of this file).
+  /// [stations] must already be in step order and active only.
+  factory DisplaySnapshot.fromRows({
+    required List<DisplayStation> stations,
+    required List<Map<String, dynamic>> boardRows,
+    List<Map<String, dynamic>> disruptionRows = const [],
+    int nextCount = defaultNextCount,
+  }) => DisplaySnapshot(
+    boards: [
+      for (final s in stations)
+        DisplayBoard.fromRows(
+          station: s,
+          rows: boardRows.where((r) => r['station_name'] == s.name).toList(),
+          nextCount: nextCount,
+        ),
+    ],
+    notices: [
+      for (final d in disruptionRows)
+        if (d['ended_at'] == null) DisplayNotice(d['public_message'] as String, stationId: d['station_id'] as String?),
+    ],
+  );
+
+  final List<DisplayBoard> boards;
+  final List<DisplayNotice> notices;
+
+  DisplayBoard? board(String stationId) => boards.where((b) => b.stationId == stationId).firstOrNull;
+
+  /// Notices for one station's screen: its own plus those for the whole RHU.
+  /// With no station, every notice (the all-stations board).
+  List<String> noticesFor([String? stationId]) => [
+    for (final n in notices)
+      if (stationId == null || n.stationId == null || n.stationId == stationId) n.message,
+  ];
+}
+
+/// Where the display gets its data. The live version (Supabase `stations`, `queue_board` and
+/// `service_disruptions` with Realtime) belongs in lib/data/ (Daniel, roadmap D6) and is plugged in
+/// with J10, building each value with [DisplaySnapshot.fromRows].
+/// Until then the app uses SampleDisplaySource with made-up numbers.
 abstract class DisplaySource {
   /// True when the numbers are made up. The display then says "Sample numbers".
   bool get isSample;
 
-  /// Active stations, in step order.
-  Future<List<DisplayStation>> stations();
-
-  /// The board for one station: a new value whenever the queue changes.
-  /// An error on the stream means the connection dropped; the display shows "Offline"
-  /// and keeps the last numbers until a new value arrives.
-  Stream<DisplayBoard> watch(String stationId);
+  /// A new snapshot whenever the queue, a station or a notice changes.
+  /// An error on the stream means the connection dropped; the display shows "Reconnecting" with the
+  /// time of the last update and keeps the last numbers until a new snapshot arrives.
+  Stream<DisplaySnapshot> watch();
 }
