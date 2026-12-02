@@ -1,0 +1,39 @@
+/// Formatting shared across screens. No package needed; keeps output the same on every device.
+class Fmt {
+  const Fmt._();
+
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  /// Queue numbers always show three digits: 7 -> "007". Priority lane gets a "P" in front.
+  static String queueNumber(int number, {bool priority = false}) =>
+      '${priority ? 'P-' : ''}${number.toString().padLeft(3, '0')}';
+
+  /// "2 Dec 2026"
+  static String date(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+
+  /// "8:05 AM"
+  static String time(DateTime d) {
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    final m = d.minute.toString().padLeft(2, '0');
+    return '$h:$m ${d.hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  /// "45 min" or "1 h 5 min", for waiting and service times.
+  static String minutes(int totalMinutes) {
+    if (totalMinutes < 60) return '$totalMinutes min';
+    final h = totalMinutes ~/ 60, m = totalMinutes % 60;
+    return m == 0 ? '$h h' : '$h h $m min';
+  }
+
+  /// Database step_status value -> words on screen.
+  static String stepStatus(String status) => switch (status) {
+    'waiting' => 'Waiting',
+    'called' => 'Called',
+    'in_service' => 'In service',
+    'completed' => 'Completed',
+    'skipped' => 'Skipped',
+    'not_served' => 'Not served',
+    'cancelled' => 'Cancelled',
+    _ => status,
+  };
+}

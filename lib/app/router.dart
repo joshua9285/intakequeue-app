@@ -1,0 +1,168 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/widgets/message_page.dart';
+import '../features/admin/audit_log/audit_log_screen.dart';
+import '../features/admin/data_requests/data_requests_screen.dart';
+import '../features/admin/duplicates/duplicates_screen.dart';
+import '../features/admin/home/admin_home_screen.dart';
+import '../features/admin/lists/lists_screen.dart';
+import '../features/admin/patients/patient_records_screen.dart';
+import '../features/admin/schedules/schedules_screen.dart';
+import '../features/admin/services/services_screen.dart';
+import '../features/admin/settings/settings_screen.dart';
+import '../features/admin/simulated_data/simulated_data_screen.dart';
+import '../features/admin/staff_accounts/staff_accounts_screen.dart';
+import '../features/admin/stations/stations_screen.dart';
+import '../features/display/display_picker_screen.dart';
+import '../features/display/display_screen.dart';
+import '../features/patient/appointments/appointments_screen.dart';
+import '../features/patient/auth/forgot_password_screen.dart';
+import '../features/patient/auth/login_screen.dart';
+import '../features/patient/auth/register_screen.dart';
+import '../features/patient/booking/book_appointment_screen.dart';
+import '../features/patient/dashboard/patient_dashboard_screen.dart';
+import '../features/patient/family/family_screen.dart';
+import '../features/patient/landing/landing_screen.dart';
+import '../features/patient/privacy/privacy_requests_screen.dart';
+import '../features/patient/profile/profile_screen.dart';
+import '../features/patient/queue_status/queue_status_screen.dart';
+import '../features/prediction/prediction_screen.dart';
+import '../features/reports/barangay_map/barangay_map_screen.dart';
+import '../features/reports/dashboard/dashboard_screen.dart';
+import '../features/staff/auth/change_password_screen.dart';
+import '../features/staff/auth/staff_login_screen.dart';
+import '../features/staff/corrections/corrections_screen.dart';
+import '../features/staff/desk/check_in_screen.dart';
+import '../features/staff/desk/close_day_screen.dart';
+import '../features/staff/desk/desk_screen.dart';
+import '../features/staff/exceptions/exceptions_screen.dart';
+import '../features/staff/home/staff_home_screen.dart';
+import '../features/staff/outage/outage_screen.dart';
+import '../features/staff/queue/station_queue_screen.dart';
+import '../features/staff/service/service_screen.dart';
+import '../features/staff/walk_in/walk_in_screen.dart';
+import 'role_guard.dart';
+import 'routes.dart';
+import 'session.dart';
+import 'shells/patient_shell.dart';
+import 'shells/staff_shell.dart';
+import 'theme.dart';
+
+/// Builds the app's router. Every navigation passes through [guardRedirect] (role_guard.dart),
+/// and the router re-checks whenever the session changes (log in, log out, role change).
+GoRouter buildRouter(SessionController session) {
+  GoRoute page(String path, Widget Function(GoRouterState s) build) =>
+      GoRoute(path: path, builder: (context, state) => build(state));
+
+  return GoRouter(
+    initialLocation: Routes.landing,
+    refreshListenable: session,
+    redirect: (context, state) => guardRedirect(state.uri, session.snapshot),
+    errorBuilder: (context, state) => const MessagePage(
+      icon: Icons.search_off,
+      title: 'Page not found',
+      message: 'This address does not exist in IntakeQueue.',
+      actionLabel: 'Go to home',
+    ),
+    routes: [
+      // ---------------------------------------------------------- public
+      page(Routes.landing, (_) => const LandingScreen()),
+      page(Routes.login, (_) => const LoginScreen()),
+      page(Routes.register, (_) => const RegisterScreen()),
+      page(Routes.forgotPassword, (_) => const ForgotPasswordScreen()),
+      page(Routes.staffLogin, (_) => const StaffLoginScreen()),
+      page(Routes.display, (_) => const _Plain(child: DisplayPickerScreen())),
+      GoRoute(
+        path: '${Routes.display}/:stationCode',
+        builder: (context, state) => Theme(
+          data: AppTheme.display,
+          child: _Plain(child: DisplayScreen(stationCode: state.pathParameters['stationCode']!)),
+        ),
+      ),
+      page(
+        Routes.forbidden,
+        (_) => const MessagePage(
+          icon: Icons.lock_outline,
+          title: 'Not available for your account',
+          message: 'Your account role cannot open this page. Ask the RHU admin if you need access.',
+          actionLabel: 'Go to my home',
+        ),
+      ),
+      GoRoute(
+        path: Routes.accountDisabled,
+        builder: (context, state) => MessagePage(
+          icon: Icons.person_off_outlined,
+          title: 'Account not active',
+          message: 'This staff account is waiting for admin approval, was not approved, or was deactivated. Ask the RHU admin.',
+          actionLabel: 'Log out',
+          onAction: () => session.signOut(),
+        ),
+      ),
+
+      // ---------------------------------------------------------- patient site (Jane)
+      ShellRoute(
+        builder: (context, state, child) => PatientShell(location: state.uri.path, child: child),
+        routes: [
+          page(Routes.patient, (_) => const PatientDashboardScreen()),
+          page(Routes.patientBook, (_) => const BookAppointmentScreen()),
+          page(Routes.patientAppointments, (_) => const AppointmentsScreen()),
+          page(Routes.patientQueue, (_) => const QueueStatusScreen()),
+          page(Routes.patientFamily, (_) => const FamilyScreen()),
+          page(Routes.patientProfile, (_) => const ProfileScreen()),
+          page(Routes.patientPrivacy, (_) => const PrivacyRequestsScreen()),
+        ],
+      ),
+
+      // ---------------------------------------------------------- staff, reports, admin
+      page(Routes.staffChangePassword, (_) => const _Plain(child: ChangePasswordScreen())),
+      ShellRoute(
+        builder: (context, state, child) => StaffShell(location: state.uri.path, child: child),
+        routes: [
+          // Mark Joshua: desk and stations
+          page(Routes.staff, (_) => const StaffHomeScreen()),
+          page(Routes.desk, (_) => const DeskScreen()),
+          page(Routes.deskCheckIn, (_) => const CheckInScreen()),
+          page(Routes.deskWalkIn, (_) => const WalkInScreen()),
+          page(Routes.deskCloseDay, (_) => const CloseDayScreen()),
+          page('/staff/station/:stationId', (s) => StationQueueScreen(stationId: s.pathParameters['stationId']!)),
+          page(
+            '/staff/station/:stationId/visit/:visitId',
+            (s) => ServiceScreen(stationId: s.pathParameters['stationId']!, visitId: s.pathParameters['visitId']!),
+          ),
+          page(Routes.exceptions, (_) => const ExceptionsScreen()),
+          page(Routes.corrections, (_) => const CorrectionsScreen()),
+          page(Routes.outage, (_) => const OutageScreen()),
+
+          // Daniel: reports, map, prediction
+          page(Routes.reports, (_) => const DashboardScreen()),
+          page(Routes.reportsMap, (_) => const BarangayMapScreen()),
+          page(Routes.reportsPrediction, (_) => const PredictionScreen()),
+
+          // Jane: admin
+          page(Routes.admin, (_) => const AdminHomeScreen()),
+          page(Routes.adminStaff, (_) => const StaffAccountsScreen()),
+          page(Routes.adminServices, (_) => const ServicesScreen()),
+          page(Routes.adminStations, (_) => const StationsScreen()),
+          page(Routes.adminSchedules, (_) => const SchedulesScreen()),
+          page(Routes.adminLists, (_) => const ListsScreen()),
+          page(Routes.adminSettings, (_) => const SettingsScreen()),
+          page(Routes.adminPatients, (_) => const PatientRecordsScreen()),
+          page(Routes.adminDuplicates, (_) => const DuplicatesScreen()),
+          page(Routes.adminDataRequests, (_) => const DataRequestsScreen()),
+          page(Routes.adminSimulatedData, (_) => const SimulatedDataScreen()),
+          page(Routes.adminAuditLog, (_) => const AuditLogScreen()),
+        ],
+      ),
+    ],
+  );
+}
+
+/// A bare page (no menu) for screens that are not inside a section frame.
+class _Plain extends StatelessWidget {
+  const _Plain({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(body: SafeArea(child: child));
+}

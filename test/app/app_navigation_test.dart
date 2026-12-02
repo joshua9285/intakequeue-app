@@ -1,0 +1,82 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intakequeue_app/app/app.dart';
+import 'package:intakequeue_app/app/routes.dart';
+import 'package:intakequeue_app/data/models/staff_role.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../helpers/fake_session.dart';
+
+/// Builds the real app with a fake session and opens [location].
+Future<void> open(WidgetTester tester, FakeSession session, String location) async {
+  tester.view.physicalSize = const Size(1280, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(IntakeQueueApp(session: session));
+  GoRouter.of(tester.element(find.byType(Scaffold).first)).go(location);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('landing page shows the two ways in', (tester) async {
+    await open(tester, FakeSession(), Routes.landing);
+    expect(find.text('Create an account'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Staff'), findsOneWidget);
+  });
+
+  testWidgets('a guest opening a patient page gets the log in, then lands on the page after logging in', (
+    tester,
+  ) async {
+    final session = FakeSession();
+    await open(tester, session, Routes.patientBook);
+    expect(find.text('Log in'), findsWidgets);
+
+    await tester.enterText(find.byKey(const Key('login-email')), 'patient@example.com');
+    await tester.enterText(find.byKey(const Key('login-password')), 'secret-pass');
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
+    await tester.pumpAndSettle();
+
+    expect(session.lastEmail, 'patient@example.com');
+    expect(find.text('Book an appointment'), findsWidgets);
+  });
+
+  testWidgets('every placeholder shows its owner and flowchart figure', (tester) async {
+    await open(tester, FakeSession(staffSession(StaffRole.healthWorker)), Routes.station('CONSULT'));
+    expect(find.text('Station CONSULT queue'), findsOneWidget);
+    expect(find.text('Mark Joshua B. Cajayon'), findsOneWidget);
+    expect(find.text('Fig. 10, 11'), findsOneWidget);
+  });
+
+  testWidgets('a health worker does not see the desk or admin menus', (tester) async {
+    await open(tester, FakeSession(staffSession(StaffRole.healthWorker)), Routes.staff);
+    expect(find.text('My station'), findsOneWidget);
+    expect(find.text('Possible trends'), findsOneWidget);
+    expect(find.text('Front desk'), findsNothing);
+    expect(find.text('Staff accounts'), findsNothing);
+  });
+
+  testWidgets('front desk staff are stopped at admin pages', (tester) async {
+    await open(tester, FakeSession(staffSession(StaffRole.desk)), Routes.adminSettings);
+    expect(find.text('Not available for your account'), findsOneWidget);
+  });
+
+  testWidgets('logging out returns to the public pages', (tester) async {
+    final session = FakeSession(staffSession(StaffRole.admin));
+    await open(tester, session, Routes.admin);
+    expect(find.text('Admin'), findsWidgets);
+    await tester.tap(find.byTooltip('Log out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Staff log in'), findsOneWidget);
+  });
+
+  testWidgets('the public display opens without logging in', (tester) async {
+    await open(tester, FakeSession(), Routes.displayFor('VITALS'));
+    expect(find.text('Now serving · VITALS'), findsOneWidget);
+  });
+
+  testWidgets('the prediction screen carries the simulated-data label', (tester) async {
+    await open(tester, FakeSession(staffSession(StaffRole.healthWorker)), Routes.reportsPrediction);
+    expect(find.text('Simulated data · possible trend for staff review · not a diagnosis'), findsOneWidget);
+  });
+}

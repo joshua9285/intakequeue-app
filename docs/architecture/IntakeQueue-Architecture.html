@@ -1,0 +1,311 @@
+<title>IntakeQueue Architecture and Team Split</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a team reference document for three student developers
+   IDEA an architect's drawing set: one exact system drawing, then schedules (tables) keyed to it
+   PICTURE the layered system drawing, every box coloured by the researcher who owns it
+   COLOUR white ground, black ink, concrete planes; owner hues blue, green, orange
+   TYPE Hanken Grotesk throughout
+   LAYOUT title + conclusion across the top, drawing full width beneath; tables in one column below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#141414,#ececea);--mute:light-dark(#5b5b58,#a9a9a4);--line:light-dark(#d8d8d4,#3a3a37);--plane:light-dark(#f1f1ee,#242422);--j:light-dark(#1f5fd6,#7aa6ff);--m:light-dark(#0a7f53,#4fd39b);--d:light-dark(#c2410c,#ff9a62);--jt:light-dark(#e6eefc,#1d2a44);--mt:light-dark(#e2f4ec,#16322a);--dt:light-dark(#fbeadf,#3a2418)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",Arial,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;font-weight:800;max-width:20ch}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 10px;font-weight:800}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+.lead{font-size:18px;max-width:68ch}
+.note{color:var(--mute);font-size:14px}
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:end;margin-bottom:22px}
+.who{display:grid;gap:8px}
+.who div{display:flex;gap:10px;align-items:baseline;font-size:15px}
+.sw{width:14px;height:14px;border-radius:3px;flex:none;transform:translateY(2px)}
+.J{background:var(--j)}.M{background:var(--m)}.D{background:var(--d)}
+.scroll{overflow-x:auto}
+figure{margin:0}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px}
+svg.arch{display:block;width:100%;min-width:760px;height:auto}
+svg .h{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+svg text{font-family:"Hanken Grotesk",Arial,sans-serif;fill:var(--ink)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.card{border-top:5px solid;padding:16px 16px 6px;background:var(--plane)}
+.card.J{border-color:var(--j);background:var(--jt)}.card.M{border-color:var(--m);background:var(--mt)}.card.D{border-color:var(--d);background:var(--dt)}
+.card h3{font-size:20px}
+.card .role{font-weight:700;margin-bottom:8px}
+.card ul{margin:0 0 12px;padding-left:18px}
+.card li{margin-bottom:4px}
+.figs{font-size:14px;color:var(--mute);margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:8px 10px 6px 0;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;vertical-align:top}
+td code,p code,li code{font-size:14px;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:13px;font-weight:700;color:#fff;border-radius:3px;padding:1px 7px;white-space:nowrap}
+.tag.J{background:var(--j)}.tag.M{background:var(--m)}.tag.D{background:var(--d)}
+:root[data-theme=dark] .tag,.tag{color:var(--bg)}
+pre.tree{background:var(--plane);padding:16px;font:14px/1.6 ui-monospace,Consolas,monospace;margin:0;overflow-x:auto}
+.tree b{font-weight:700}
+.tree .J{color:var(--j);background:none}.tree .M{color:var(--m);background:none}.tree .D{color:var(--d);background:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+.phase{display:grid;grid-template-columns:110px minmax(0,1fr);gap:16px;border-top:1px solid var(--line);padding:12px 0}
+.phase .wk{font-weight:800;white-space:nowrap}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;font-size:15px}
+.lanes div{border-left:4px solid;padding-left:10px}
+.lanes .J{border-color:var(--j);background:none}.lanes .M{border-color:var(--m);background:none}.lanes .D{border-color:var(--d);background:none}
+.all{font-size:15px;margin-bottom:6px}
+ol,ul{padding-left:20px}
+li{margin-bottom:6px}
+.shade{background:var(--plane)}
+@media(max-width:860px){.top,.cols,.two{grid-template-columns:minmax(0,1fr)}.lanes{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px 6px 0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mute);flex:none}.phase{grid-template-columns:minmax(0,1fr)}}
+@media print{.band{padding:18px 0}.scroll{overflow:visible}svg.arch{min-width:0}.card,.phase,tr,figure{break-inside:avoid}}
+</style>
+
+<section class="band">
+<div class="wrap">
+<div class="top">
+<div>
+<h1>One web app, one database, three owners</h1>
+<p class="lead">IntakeQueue is a single Flutter web build talking to a single Supabase project. Each researcher owns a set of screens and folders traced to the 22 flowchart figures. Daniel owns the database, so every screen calls the same functions and nobody edits someone else's folder.</p>
+</div>
+<div class="who">
+<div><span class="sw J"></span><span><b>Jane Arianne A. Gaela</b>: patient site, public display, admin screens</span></div>
+<div><span class="sw M"></span><span><b>Mark Joshua B. Cajayon</b>: staff queue and station operations</span></div>
+<div><span class="sw D"></span><span><b>Daniel Alexander M. Virtusio</b>: database, reports, barangay map, prediction</span></div>
+<p class="note" style="margin-top:6px">This split is a proposal. Swap the names if skills fit better; the boundaries stay the same.</p>
+</div>
+</div>
+
+<figure>
+<div class="scroll">
+<svg class="arch" viewBox="0 0 1080 600" role="img" aria-label="System architecture: five kinds of users reach six sections of one Flutter web app, which share a core layer and a data layer that talk to Supabase Auth, database functions, Realtime and staff log-ins approved by an admin, all over Postgres tables protected by Row Level Security. Boxes are coloured by owner.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<g style="color:var(--mute)" stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ar)">
+<line x1="120" y1="78" x2="110" y2="148"/><line x1="330" y1="78" x2="280" y2="148"/><line x1="540" y1="78" x2="450" y2="148"/><line x1="750" y1="78" x2="620" y2="148"/><line x1="750" y1="78" x2="790" y2="148"/><line x1="540" y1="78" x2="770" y2="148"/><line x1="960" y1="78" x2="960" y2="148"/>
+<line x1="180" y1="322" x2="180" y2="428"/><line x1="440" y1="322" x2="440" y2="428"/><line x1="660" y1="322" x2="660" y2="428"/><line x1="900" y1="322" x2="900" y2="428"/>
+</g>
+<g class="h" font-size="13" text-anchor="middle">
+<text x="180" y="372">sign in, sign out</text>
+<text x="440" y="372">call functions (every write)</text>
+<text x="660" y="372">subscribe to queue changes</text>
+<text x="900" y="372">admin approves staff</text>
+</g>
+<g font-size="14" text-anchor="middle">
+<rect x="30" y="20" width="180" height="58" rx="6" fill="var(--plane)" stroke="var(--line)"/><text x="120" y="45" font-weight="700">Patient or family</text><text x="120" y="64" font-size="13">own phone or PC</text>
+<rect x="240" y="20" width="180" height="58" rx="6" fill="var(--plane)" stroke="var(--line)"/><text x="330" y="45" font-weight="700">Front desk staff</text><text x="330" y="64" font-size="13">check-in, walk-ins</text>
+<rect x="450" y="20" width="180" height="58" rx="6" fill="var(--plane)" stroke="var(--line)"/><text x="540" y="45" font-weight="700">Health workers</text><text x="540" y="64" font-size="13">stations 1 to 4</text>
+<rect x="660" y="20" width="180" height="58" rx="6" fill="var(--plane)" stroke="var(--line)"/><text x="750" y="45" font-weight="700">Admin</text><text x="750" y="64" font-size="13">RHU-assigned</text>
+<rect x="870" y="20" width="180" height="58" rx="6" fill="var(--plane)" stroke="var(--line)"/><text x="960" y="45" font-weight="700">Waiting-area TV</text><text x="960" y="64" font-size="13">no login, no names</text>
+</g>
+<rect x="18" y="112" width="1044" height="216" rx="8" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
+<text class="h" x="32" y="136" font-size="15" font-weight="800">Flutter web app · one build · routes guarded by role</text>
+<g font-size="14" text-anchor="middle">
+<rect x="30" y="150" width="160" height="70" rx="6" fill="var(--jt)" stroke="var(--j)" stroke-width="2"/><text x="110" y="180" font-weight="700">Patient site</text><text x="110" y="199" font-size="13">/patient · Fig. 2–6</text>
+<rect x="200" y="150" width="160" height="70" rx="6" fill="var(--mt)" stroke="var(--m)" stroke-width="2"/><text x="280" y="180" font-weight="700">Front desk</text><text x="280" y="199" font-size="13">/staff/desk · Fig. 7–9</text>
+<rect x="370" y="150" width="160" height="70" rx="6" fill="var(--mt)" stroke="var(--m)" stroke-width="2"/><text x="450" y="180" font-weight="700">Station screens</text><text x="450" y="199" font-size="13">/staff/station · 10–14</text>
+<rect x="540" y="150" width="160" height="70" rx="6" fill="var(--jt)" stroke="var(--j)" stroke-width="2"/><text x="620" y="180" font-weight="700">Admin</text><text x="620" y="199" font-size="13">/admin · Fig. 16–17</text>
+<rect x="710" y="150" width="160" height="70" rx="6" fill="var(--dt)" stroke="var(--d)" stroke-width="2"/><text x="790" y="174" font-weight="700">Reports, map,</text><text x="790" y="192" font-weight="700">prediction</text><text x="790" y="210" font-size="13">/reports · Fig. 18–19</text>
+<rect x="880" y="150" width="160" height="70" rx="6" fill="var(--jt)" stroke="var(--j)" stroke-width="2"/><text x="960" y="180" font-weight="700">Public display</text><text x="960" y="199" font-size="13">/display · Fig. 15</text>
+<rect x="30" y="236" width="500" height="80" rx="6" fill="var(--jt)" stroke="var(--j)" stroke-width="2"/><text x="280" y="268" font-weight="700">app/ and core/</text><text x="280" y="290" font-size="13">router, role guard, theme, shared widgets, validators</text>
+<rect x="540" y="236" width="500" height="80" rx="6" fill="var(--dt)" stroke="var(--d)" stroke-width="2"/><text x="790" y="268" font-weight="700">data/</text><text x="790" y="290" font-size="13">Supabase client, models, one repository per area</text>
+</g>
+<rect x="18" y="400" width="1044" height="188" rx="8" fill="none" stroke="var(--d)" stroke-width="1.5"/>
+<text class="h" x="32" y="420" font-size="15" font-weight="800">Supabase project · dev and pilot copies · owned by Daniel</text>
+<g font-size="14" text-anchor="middle">
+<rect x="30" y="430" width="300" height="70" rx="6" fill="var(--dt)" stroke="var(--d)"/><text x="180" y="460" font-weight="700">Auth</text><text x="180" y="480" font-size="13">patient accounts, staff accounts, roles</text>
+<rect x="340" y="430" width="200" height="70" rx="6" fill="var(--dt)" stroke="var(--d)"/><text x="440" y="460" font-weight="700">Database functions</text><text x="440" y="480" font-size="13">book, check in, call next…</text>
+<rect x="550" y="430" width="220" height="70" rx="6" fill="var(--dt)" stroke="var(--d)"/><text x="660" y="460" font-weight="700">Realtime</text><text x="660" y="480" font-size="13">visit steps, queue_board</text>
+<rect x="780" y="430" width="270" height="70" rx="6" fill="var(--dt)" stroke="var(--d)"/><text x="915" y="460" font-weight="700">Staff log-ins</text><text x="915" y="480" font-size="13">approved by an admin, no key in the app</text>
+<rect x="30" y="512" width="1020" height="64" rx="6" fill="var(--plane)" stroke="var(--line)"/><text x="540" y="540" font-weight="700">Postgres tables, Row Level Security on every one</text><text x="540" y="560" font-size="13">patients see their own rows · staff see what their role needs · queue_board exposes number, station and status only</text>
+</g>
+</svg>
+</div>
+<figcaption>Every box is coloured by its owner. The app never holds a secret: it ships only the Supabase URL and the publishable key, and every write goes through a database function that checks the role.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band shade">
+<div class="wrap">
+<h2>Each researcher owns whole flowchart figures</h2>
+<p>Ownership follows the flowchart so each person can test their part from start to finish. Figure 1 (system overview) is shared. The step counts give a rough idea of the work: Jane has 121 flowchart steps, Mark Joshua 130, and Daniel 67 plus the whole database underneath everyone.</p>
+<div class="cols">
+<div class="card J">
+<h3>Jane Arianne A. Gaela</h3>
+<div class="role">Patient site, public display, admin screens</div>
+<div class="figs">Fig. 2, 3, 4, 5, 6, 15, 16, 17</div>
+<ul>
+<li>Landing page, patient sign-up with the Data Privacy consent notice, login, password reset</li>
+<li>Booking: service, date, slot; reference number; cancel and reschedule</li>
+<li>Own profile and family members (dependents under one account)</li>
+<li>Live queue card on the patient's phone (Realtime)</li>
+<li>Public display per station: numbers only, Now serving and Next</li>
+<li>Admin screens: staff accounts, services, stations, slots, settings, diagnosis categories, duplicate review, data requests</li>
+<li>Shared <code>app/</code> and <code>core/</code>: router, role guard, theme, widgets</li>
+</ul>
+</div>
+<div class="card M">
+<h3>Mark Joshua B. Cajayon</h3>
+<div class="role">Queue management (Objective 1)</div>
+<div class="figs">Fig. 7, 8, 9, 10, 11, 12, 13, 14, 21</div>
+<ul>
+<li>Staff login and station selection</li>
+<li>Front desk: check-in by reference number, walk-in registration, staff-confirmed priority</li>
+<li>Station queue: call next, recall, skip, re-queue, transfer to next station</li>
+<li>Service screen: start and finish a step, vitals, diagnosis category at consultation</li>
+<li>Exceptions: emergency, patient left, station paused, desk booking</li>
+<li>Staff corrections with a reason (audit logged)</li>
+<li>Outage: paper fallback and later encoding</li>
+<li>Calls Daniel's queue functions; asks Daniel for changes through migration PRs</li>
+</ul>
+</div>
+<div class="card D">
+<h3>Daniel Alexander M. Virtusio</h3>
+<div class="role">Database, mapping and prediction (Objective 2, integration)</div>
+<div class="figs">Fig. 18, 19, 20, 22 and every table</div>
+<ul>
+<li>Schema, Row Level Security, database functions, the <code>queue_board</code> view</li>
+<li>Seed data: 23 barangays plus Outside Luisiana, placeholder services and categories, made-up patients</li>
+<li><code>data/</code> layer: models and repositories everyone calls</li>
+<li>Dashboard: patient volume and waiting time</li>
+<li>Barangay heatmap by service availed (counts, CSV export)</li>
+<li>Prediction panel, built last, on simulated data</li>
+<li>Simulated dataset generator, backups, audit log, pilot data export</li>
+<li>Reference data (barangays, stations, services, schedules) and test staff log-ins</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap two">
+<div>
+<h2>Folders map one to one to owners</h2>
+<p>You edit only folders in your colour. To change someone else's folder, open an issue or ask them; they make the change. <code>main.dart</code>, <code>pubspec.yaml</code> and <code>AGENTS.md</code> need all three to agree.</p>
+<p>Each feature folder holds its own <code>screens/</code>, <code>widgets/</code> and a small controller. Screens never call Supabase directly; they call a repository in <code>data/</code>, so the database can change without touching screens.</p>
+<p class="note">Colours: <span class="tag J">Jane</span> <span class="tag M">Mark Joshua</span> <span class="tag D">Daniel</span></p>
+</div>
+<pre class="tree">lib/
+  main.dart                 <b>all three</b>
+  <span class="J">app/   router, role guard, theme</span>
+  <span class="J">core/  widgets, validators, formatting</span>
+  <span class="D">config/ supabase_config.dart</span>
+  <span class="D">data/  supabase_client, models/, repositories/</span>
+  features/
+    <span class="J">patient/   auth, register, booking,</span>
+    <span class="J">           appointments, family, queue_status</span>
+    <span class="J">display/   public queue screen</span>
+    <span class="J">admin/     staff, services, stations, settings</span>
+    <span class="M">staff/     login, desk, walk_in, queue,</span>
+    <span class="M">           station, service, exceptions,</span>
+    <span class="M">           corrections, outage</span>
+    <span class="D">reports/   dashboard, barangay_map</span>
+    <span class="D">prediction/ weekly counts, forecast</span>
+<span class="D">assets/luisiana_barangays.geojson (Daniel adds for the map)</span>
+supabase/
+  <span class="D">migrations/  (Daniel merges all)</span>
+  <span class="D">reference data and tests (to add)</span>
+test/
+  <span class="J">patient/, display/, admin/</span>
+  <span class="M">staff/  (queue rules: call, skip, transfer)</span>
+  <span class="D">reports/, prediction/ (forecast maths)</span></pre>
+</div>
+</section>
+
+<section class="band shade">
+<div class="wrap">
+<h2>The database functions are the contract between the three parts</h2>
+<p>Daniel's 14 migrations are live on the Supabase project. Screens call the <code>public</code> wrapper functions or write tables under RLS; the logic sits in the <code>private</code> schema. Jane and Mark Joshua build their screens against the stubs while the real logic is written, so nobody waits on anybody.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Function or view</th><th>What it does</th><th>Fig.</th><th>Screen owner</th></tr></thead>
+<tbody>
+<tr><td data-l="Function"><code>patients</code>, <code>patient_consents</code> (insert under RLS)</td><td data-l="Does">Own record and family members with consent; duplicates are flagged in <code>patient_duplicate_flags</code>, never merged</td><td data-l="Fig.">2, 6</td><td data-l="Screen"><span class="tag J">Jane</span></td></tr>
+<tr><td data-l="Function"><code>get_slot_availability</code>, <code>appointments</code></td><td data-l="Does">Free slots per service and date; booking and cancelling are writes to <code>appointments</code> checked by triggers</td><td data-l="Fig.">3, 4</td><td data-l="Screen"><span class="tag J">Jane</span></td></tr>
+<tr><td data-l="Function"><code>my_queue_status</code> (view), <code>my_queue_estimates</code></td><td data-l="Does">Today's visit, current station, patients ahead, estimated time</td><td data-l="Fig.">5</td><td data-l="Screen"><span class="tag J">Jane</span></td></tr>
+<tr><td data-l="Function"><code>queue_board</code> (view)</td><td data-l="Does">Queue label, station, status. No names, no patient IDs</td><td data-l="Fig.">15</td><td data-l="Screen"><span class="tag J">Jane</span></td></tr>
+<tr><td data-l="Function"><code>check_in_appointment</code>, <code>register_walk_in</code>, <code>set_visit_priority</code></td><td data-l="Does">Opens today's visit with one queue label and its station route</td><td data-l="Fig.">8, 9</td><td data-l="Screen"><span class="tag M">Mark Joshua</span></td></tr>
+<tr><td data-l="Function"><code>call_next_patient</code>, <code>recall_patient</code>, <code>skip_patient</code>, <code>requeue_patient</code></td><td data-l="Does">Moves a queue entry through waiting, called, skipped with timestamps and the recall limit</td><td data-l="Fig.">10, 11</td><td data-l="Screen"><span class="tag M">Mark Joshua</span></td></tr>
+<tr><td data-l="Function"><code>start_service</code>, <code>complete_step</code>, <code>transfer_patient</code>, <code>add_visit_service</code>, <code>refer_patient</code></td><td data-l="Does">In service and completed; completing queues the patient at the next station</td><td data-l="Fig.">11, 12</td><td data-l="Screen"><span class="tag M">Mark Joshua</span></td></tr>
+<tr><td data-l="Function"><code>vital_signs</code>, <code>consultations</code>, <code>consultation_diagnoses</code></td><td data-l="Does">Optional vitals and the diagnosis category (from <code>ref_morbidity_fhsis</code>); health staff only</td><td data-l="Fig.">12</td><td data-l="Screen"><span class="tag M">Mark Joshua</span></td></tr>
+<tr><td data-l="Function"><code>record_emergency</code>, <code>close_visit</code>, <code>reopen_step</code>, <code>move_waiting_patients</code>, <code>start_disruption</code>, <code>close_day</code>, <code>mark_no_shows</code>, <code>encode_outage_visit</code></td><td data-l="Does">Emergency, left, corrections with a reason, paused or disrupted stations, end of day, outage encoding; audit logged</td><td data-l="Fig.">13, 14, 21</td><td data-l="Screen"><span class="tag M">Mark Joshua</span></td></tr>
+<tr><td data-l="Function"><code>services</code>, <code>stations</code>, <code>service_schedules</code>, <code>schedule_slots</code>, <code>system_settings</code>, <code>staff_profiles</code> and other config tables, <code>complete_privacy_request</code></td><td data-l="Does">Admin edits config tables directly under admin-only RLS; approves staff and sets roles; closes privacy requests</td><td data-l="Fig.">16, 17</td><td data-l="Screen"><span class="tag J">Jane</span></td></tr>
+<tr><td data-l="Function"><code>daily_visit_metrics</code>, <code>barangay_service_counts</code></td><td data-l="Does">Counts by day, service, station and barangay for a date range; small counts suppressed</td><td data-l="Fig.">18</td><td data-l="Screen"><span class="tag D">Daniel</span></td></tr>
+<tr><td data-l="Function"><code>weekly_case_counts</code>, <code>prediction_runs</code></td><td data-l="Does">Weekly counts per barangay per diagnosis; forecasts saved with their method</td><td data-l="Fig.">19</td><td data-l="Screen"><span class="tag D">Daniel</span></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Tables follow the RHU flow: one visit, one number, many station steps</h2>
+<p>A patient books a service. On the day, check-in opens a <b>visit</b> with one queue number. The visit gets one <b>visit step</b> per station in that service's route, and each step keeps its own timestamps. That is what lets the dashboard measure waiting time per station and lets the patient keep one number from Vital Signs to Pharmacy.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Table</th><th>Holds</th><th>Who can read</th></tr></thead>
+<tbody>
+<tr><td data-l="Table"><code>user_profiles</code>, <code>staff_profiles</code>, <code>staff_station_assignments</code></td><td data-l="Holds">Every login (patient or staff); staff role, approval, stations</td><td data-l="Read">Own row; admin</td></tr>
+<tr><td data-l="Table"><code>patients</code>, <code>patient_consents</code>, <code>patient_duplicate_flags</code></td><td data-l="Holds">Basic information, family members under one login, consent records</td><td data-l="Read">Account holder; staff</td></tr>
+<tr><td data-l="Table"><code>ref_barangay</code>, <code>ref_facility</code>, <code>ref_morbidity_fhsis</code> and other <code>ref_*</code></td><td data-l="Holds">Barangays with PSGC codes, facilities, diagnosis list</td><td data-l="Read">Everyone or staff</td></tr>
+<tr><td data-l="Table"><code>services</code>, <code>stations</code>, <code>service_stations</code>, schedules and slots, <code>system_settings</code></td><td data-l="Holds">Programs, stations in order, routes, capacity, placeholders the RHU confirms</td><td data-l="Read">Everyone; admin edits</td></tr>
+<tr><td data-l="Table"><code>appointments</code></td><td data-l="Holds">Booking, reference number, status</td><td data-l="Read">Account holder; desk</td></tr>
+<tr><td data-l="Table"><code>visits</code>, <code>visit_services</code>, <code>queue_entries</code>, <code>queue_events</code></td><td data-l="Holds">One visit and one queue label per day; one entry per station with its own timestamps</td><td data-l="Read">Account holder (own); staff</td></tr>
+<tr><td data-l="Table"><code>public_queue_board</code> (read through <code>queue_board</code>)</td><td data-l="Holds">Number, station, status only</td><td data-l="Read">Everyone, no login</td></tr>
+<tr><td data-l="Table"><code>vital_signs</code>, <code>consultations</code>, <code>consultation_diagnoses</code> and other clinical tables</td><td data-l="Holds">Staff-entered clinical information</td><td data-l="Read">Health staff</td></tr>
+<tr><td data-l="Table"><code>simulated_*</code>, <code>prediction_*</code></td><td data-l="Holds">Simulated datasets and saved forecasts</td><td data-l="Read">Staff</td></tr>
+<tr><td data-l="Table"><code>station_pauses</code>, <code>service_disruptions</code>, <code>system_outages</code>, <code>audit_logs</code>, <code>data_privacy_requests</code></td><td data-l="Holds">Pauses, disruptions, outages, who changed what, privacy requests</td><td data-l="Read">Staff; admin</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note" style="margin-top:12px">About 75 tables in all. The ERD and full data dictionary are in <code>docs/database/</code>.</p>
+</div>
+</section>
+
+<section class="band shade">
+<div class="wrap">
+<h2>12 days to the adviser check on Dec 14, prediction last</h2>
+<div class="phase"><div class="wk">Done Dec 2</div><div><div class="all"><b>All:</b> repo, Supabase project with Daniel's 14 migrations, ERD and data dictionary; router, role guard, theme, a placeholder page for every screen.</div></div></div>
+<div class="phase"><div class="wk">Dec 2–3</div><div><div class="lanes"><div class="J">Push the code to GitHub; share the URL and publishable key</div><div class="M">Clone and run; staff login and station choice</div><div class="D">Reference data (barangays, stations, services, slots, settings), test staff, repositories</div></div></div></div>
+<div class="phase"><div class="wk">Dec 3–6</div><div><div class="lanes"><div class="J">Registration with consent, login, public display, booking</div><div class="M">Check-in, walk-in, station queue: call next, recall, skip</div><div class="D">Repositories for patient and queue screens</div></div></div></div>
+<div class="phase"><div class="wk">Dec 7–9</div><div><div class="lanes"><div class="J">Live queue status, family, profile, admin screens</div><div class="M">Service screen and transfer, exceptions, corrections, close day, outage</div><div class="D">Realtime, dashboard, barangay map</div></div></div></div>
+<div class="phase"><div class="wk">Dec 9–11</div><div><div class="lanes"><div class="J">Live display, end-to-end run</div><div class="M">Live updates across stations, end-to-end run</div><div class="D">Prediction panel with its label, database checks</div></div></div></div>
+<div class="phase"><div class="wk">Dec 12–14</div><div><div class="all"><b>All:</b> fix the bug list, host the build, freeze and rehearse; adviser check on Dec 14. Pilot, Likert surveys and Chapters 4–5 follow approval. Day-by-day plan: <code>docs/roadmap/</code>.</div></div></div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap two">
+<div>
+<h2>Working rules</h2>
+<ol>
+<li>One branch per task, named <code>jane/booking</code>, <code>mark/call-next</code>, <code>daniel/rls-visits</code>.</li>
+<li>Every pull request gets one review from another member. <code>flutter analyze</code> and <code>flutter test</code> pass before merging.</li>
+<li>Only Daniel merges files in <code>supabase/migrations/</code>. Others write migrations in their own PR for him to review.</li>
+<li>Keys live in <code>env.json</code>, never in git. Never put the service role key or database password in the app.</li>
+<li>Made-up patient data only. No real names from site photos or RHU documents.</li>
+<li>One AI agent per folder at a time; commit before switching tasks.</li>
+<li>Every Friday, merge to <code>main</code> and demo the whole flow together.</li>
+</ol>
+</div>
+<div>
+<h2>What changed from Draft 2</h2>
+<ul>
+<li><b>One queue number per visit</b>, kept from station to station. Draft 2 had one queue per service with A, B, C prefixes.</li>
+<li><b>No screening or red flags on the patient site.</b> Patients enter basic information only; clinical data is staff-entered.</li>
+<li><b>Prediction is in scope</b>, built last, on simulated data, with the label "Simulated data · possible trend for staff review · not a diagnosis".</li>
+<li><b>New pieces from the flowchart:</b> family members, station steps, exceptions, corrections, outage encoding, consent withdrawal.</li>
+<li><b>Owners renamed</b> from A, B, C to the three researchers, and admin screens moved to Jane to even out the load.</li>
+</ul>
+<h3 style="margin-top:18px">Still to confirm with RHU Luisiana</h3>
+<p class="note">Service list and routes, slot capacity, priority groups, recall limit, diagnosis categories, deletion rules with the DPO. All live in <code>settings</code> or admin tables, so confirming them changes data, not code.</p>
+</div>
+</div>
+</section>
