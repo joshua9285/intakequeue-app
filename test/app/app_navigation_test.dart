@@ -43,10 +43,16 @@ void main() {
   });
 
   testWidgets('every placeholder shows its owner and flowchart figure', (tester) async {
-    await open(tester, FakeSession(staffSession(StaffRole.healthWorker)), Routes.station('CONSULT'));
-    expect(find.text('Station CONSULT queue'), findsOneWidget);
+    await open(tester, FakeSession(staffSession(StaffRole.healthWorker)), Routes.exceptions);
     expect(find.text('Mark Joshua B. Cajayon'), findsOneWidget);
-    expect(find.text('Fig. 10, 11'), findsOneWidget);
+    expect(find.text('Fig. 13'), findsOneWidget);
+  });
+
+  testWidgets('the station queue opens at the station in the address, with every station listed', (tester) async {
+    await open(tester, FakeSession(staffSession(StaffRole.desk)), Routes.station('ST3'));
+    expect(find.text('Station queues'), findsOneWidget);
+    expect(find.text('Step 3 of 4 · Consultation'), findsOneWidget);
+    expect(find.text('Pharmacy'), findsWidgets);
   });
 
   testWidgets('a health worker does not see the desk or admin menus', (tester) async {
