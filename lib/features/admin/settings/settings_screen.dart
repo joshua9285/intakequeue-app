@@ -1,27 +1,169 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/widgets/placeholder_page.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../data/repositories/admin_repository.dart';
+import '../widgets/admin_page.dart';
+import '../widgets/record_editor.dart';
 
 /// Settings (Fig. 16). Owner: Jane Arianne A. Gaela.
-/// PLACEHOLDER: replace the PlaceholderPage with the real screen; keep the checklist until it is done.
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+///
+/// The RHU rules that are placeholders until RHU Luisiana confirms them: booking window, no-show cutoff,
+/// recall limit, and so on. They are rows in `system_settings`, so changing one needs no new version of the app.
+/// Each change is written to the audit log by the database.
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key, required this.source});
+
+  final AdminSource source;
 
   @override
-  Widget build(BuildContext context) => PlaceholderPage(
-    const ScreenSpec(
-      title: 'Settings',
-      figures: 'Fig. 16',
-      owner: Owner.jane,
-      purpose: 'Rules that are placeholders until the RHU confirms them, editable without changing code.',
-      checklist: [
-        'booking_window_days, no_show_cutoff_minutes, recall_limit, requeue_position',
-        'require_diagnosis_at_consult, small_count_threshold, display_next_count, outage_wait_minutes',
-        'prediction_holdout_weeks, prediction_moving_average_weeks, consent_version',
-        'Each change is audit-logged',
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  List<DbRow>? _rows;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final rows = await widget.source.rows('system_settings', orderBy: const ['setting_key']);
+      if (mounted) {
+        setState(() {
+          _rows = rows;
+          _error = null;
+        });
+      }
+    } on AdminException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'The settings could not be loaded. Check your internet connection.');
+    }
+  }
+
+  Future<void> _edit(DbRow row) async {
+    final current = row['setting_value'];
+    final isFlag = current is bool;
+    final isNumber = current is num;
+    final saved = await showRecordForm(
+      context,
+      title: _readable(row['setting_key']),
+      editing: true,
+      initial: {
+        'value': isFlag ? (current ? 'yes' : 'no') : (current is String ? current : jsonEncode(current)),
+        'status': row['status'],
+      },
+      fields: [
+        if (isFlag)
+          const FieldSpec(
+            'value',
+            'Value',
+            kind: FieldKind.choice,
+            required: true,
+            choices: [('yes', 'Yes'), ('no', 'No')],
+          )
+        else
+          FieldSpec(
+            'value',
+            'Value',
+            kind: isNumber ? FieldKind.decimal : FieldKind.text,
+            required: true,
+            min: isNumber ? 0 : null,
+            helper: '${row['description']}',
+          ),
+        const FieldSpec(
+          'status',
+          'RHU confirmation',
+          kind: FieldKind.choice,
+          required: true,
+          choices: confirmationChoices,
+        ),
       ],
-      database: ['system_settings'],
-      links: [],
-    ),
-  );
+      onSave: (v) {
+        final raw = v['value'];
+        // Keep the type the setting already has: yes/no, a number, or words.
+        final Object? value = isFlag ? raw == 'yes' : (isNumber ? _number(raw) : raw);
+        return widget.source.update(
+          'system_settings',
+          {'setting_key': row['setting_key']},
+          {'setting_value': value, 'status': v['status']},
+        );
+      },
+    );
+    if (saved == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Setting saved.')));
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _rows;
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return AdminPage(
+      source: widget.source,
+      title: 'Settings',
+      subtitle: 'RHU rules that stay editable until RHU Luisiana confirms them. Each change is audit-logged.',
+      children: [
+        if (_error != null)
+          PageError(_error!, onRetry: _load)
+        else if (rows == null)
+          const PageLoading()
+        else if (rows.isEmpty)
+          const PageBanner(
+            'No settings yet. They are created when the RHU setup data is loaded.',
+            icon: Icons.info_outline,
+          )
+        else
+          SectionCard(
+            title: 'Rules',
+            children: [
+              for (final r in rows)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(_readable(r['setting_key']), style: text.titleMedium),
+                  subtitle: Text(
+                    '${r['description']}',
+                    style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                  trailing: Wrap(
+                    spacing: 12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(_show(r['setting_value']), style: text.titleMedium),
+                      Text(confirmationLabel(r['status']), style: text.bodyMedium),
+                      OutlinedButton(onPressed: () => _edit(r), child: const Text('Edit')),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// "booking_window_days" -> "Booking window days"
+String _readable(Object? key) {
+  final s = '$key'.replaceAll('_', ' ');
+  return s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+}
+
+String _show(Object? v) => switch (v) {
+  true => 'Yes',
+  false => 'No',
+  String s => s,
+  _ => jsonEncode(v),
+};
+
+Object? _number(Object? raw) {
+  final n = num.tryParse('$raw');
+  if (n == null) return raw;
+  return n == n.toInt() ? n.toInt() : n;
 }

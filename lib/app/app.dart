@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/constants.dart';
 import '../data/repositories/my_queue_repository.dart';
+import '../data/repositories/admin_repository.dart';
 import '../data/repositories/patient_portal_repository.dart';
+import '../data/repositories/sample_admin_source.dart';
 import '../data/repositories/sample_patient_portal_source.dart';
 import '../data/repositories/sample_my_queue_source.dart';
 import '../features/display/display_board.dart';
@@ -27,6 +29,7 @@ class IntakeQueueApp extends StatefulWidget {
     this.display = const SampleDisplaySource(),
     this.myQueue = const SampleMyQueueSource(),
     this.portal,
+    this.admin,
     this.queue,
     this.reports,
   });
@@ -44,6 +47,9 @@ class IntakeQueueApp extends StatefulWidget {
 
   /// Data for the patient's Home, Book, My appointments, Family and Account pages. Made-up unless given (main.dart).
   final PatientPortalSource? portal;
+
+  /// Data for the admin pages. Made-up data when not given (tests, previews).
+  final AdminSource? admin;
 
   /// Data for the staff station queue. Made-up numbers when not given (tests, previews).
   final StationQueueSource? queue;
@@ -64,6 +70,7 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
     portal: widget.portal ?? SamplePatientPortalSource(),
     queue: widget.queue ?? SampleStationQueueSource(),
     reports: widget.reports ?? const SampleReportsSource(),
+    admin: widget.admin ?? SampleAdminSource(),
   );
 
   @override

@@ -1,0 +1,154 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intakequeue_app/app/app.dart';
+import 'package:intakequeue_app/app/routes.dart';
+import 'package:intakequeue_app/data/models/staff_role.dart';
+import 'package:intakequeue_app/data/repositories/sample_admin_source.dart';
+import 'package:intakequeue_app/features/admin/simulated_data/simulated_data_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/fake_session.dart';
+
+Future<SampleAdminSource> open(WidgetTester t, String route) async {
+  t.view.physicalSize = const Size(1400, 1600);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  final source = SampleAdminSource();
+  await t.pumpWidget(
+    IntakeQueueApp(key: UniqueKey(), session: FakeSession(staffSession(StaffRole.admin)), admin: source),
+  );
+  await t.pumpAndSettle();
+  GoRouter.of(t.element(find.byType(Scaffold).first)).go(route);
+  await t.pumpAndSettle();
+  return source;
+}
+
+Future<void> tap(WidgetTester t, Finder f) async {
+  await t.ensureVisible(f.first);
+  await t.tap(f.first);
+  await t.pumpAndSettle();
+}
+
+Finder button(String label) => find.widgetWithText(FilledButton, label);
+
+void main() {
+  setUpAll(() async {
+    await (FontLoader('Familjen')..addFont(rootBundle.load('assets/fonts/FamiljenGrotesk.ttf'))).load();
+    await (FontLoader('Atkinson')
+          ..addFont(rootBundle.load('assets/fonts/AtkinsonHyperlegible-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/AtkinsonHyperlegible-Bold.ttf')))
+        .load();
+  });
+
+  testWidgets('Admin home counts what needs attention and links to the pages', (t) async {
+    await open(t, Routes.admin);
+    expect(find.text('Needs attention'), findsOneWidget);
+    expect(find.text('Possible duplicate patient records'), findsOneWidget);
+    expect(find.text('Simulated datasets'), findsWidgets);
+    expect(find.text('Audit log'), findsWidgets);
+  });
+
+  testWidgets('duplicates: two records side by side; "different people" clears the flag and keeps both', (t) async {
+    final source = await open(t, Routes.adminDuplicates);
+    expect(find.text('Patient no.'), findsNWidgets(2));
+    await tap(t, find.widgetWithText(OutlinedButton, 'Different people: clear the flag'));
+    await tap(t, button('Clear the flag'));
+    final flag = (await source.rows('patient_duplicate_flags')).single;
+    expect(flag['status'], 'different_people');
+    expect(flag['reviewed_by'], 'sample-admin');
+    expect((await source.rows('patients')).length, 3);
+    expect(find.text('No possible duplicates are waiting for review.'), findsOneWidget);
+  });
+
+  testWidgets('duplicates: linking keeps one record and links the other, nothing is deleted', (t) async {
+    final source = await open(t, Routes.adminDuplicates);
+    await tap(t, button('Same person: link under one patient ID'));
+    await tap(t, button('Keep P-0001'));
+    final patients = await source.rows('patients');
+    expect(patients.length, 3);
+    expect(patients.firstWhere((p) => p['id'] == 2)['merged_into_patient_id'], 1);
+    expect((await source.rows('patient_duplicate_flags')).single['status'], 'linked');
+  });
+
+  testWidgets('privacy request: identity is verified before it can be completed', (t) async {
+    final source = await open(t, Routes.adminDataRequests);
+    expect(find.text('Complete request'), findsNothing);
+    await tap(t, button('Verify identity'));
+    await tap(t, button('Identity verified'));
+    expect((await source.rows('data_privacy_requests')).single['status'], 'identity_verified');
+    await tap(t, button('Complete request'));
+    await tap(t, button('Complete request').last);
+    expect(source.calls.single.$1, 'complete_privacy_request');
+    expect(source.calls.single.$2['p_request_id'], 1);
+  });
+
+  testWidgets('audit log shows entries and hides clinical values', (t) async {
+    await open(t, Routes.adminAuditLog);
+    expect(find.textContaining('Changed · system_settings'), findsOneWidget);
+    await tap(t, find.textContaining('Changed · system_settings'));
+    expect(find.textContaining('"setting_value":45'), findsOneWidget);
+    await tap(t, find.textContaining('Added · consultations'));
+    expect(find.textContaining('not shown to the admin'), findsOneWidget);
+  });
+
+  testWidgets('patient records: search, see visits, correct basic information', (t) async {
+    final source = await open(t, Routes.adminPatients);
+    await t.enterText(find.widgetWithText(TextField, 'Name or patient number'), 'reyes');
+    await tap(t, find.widgetWithText(FilledButton, 'Search'));
+    expect(find.text('Ana Reyes'), findsOneWidget);
+    await tap(t, find.text('Ana Reyes'));
+    expect(find.text('Visit history'), findsOneWidget);
+    await tap(t, button('Correct information'));
+    await t.enterText(find.widgetWithText(TextFormField, 'First name *'), 'Anna');
+    await tap(t, button('Save'));
+    expect((await source.rows('patients')).firstWhere((p) => p['id'] == 3)['first_name'], 'Anna');
+  });
+
+  group('simulated data file check', () {
+    final barangays = {'Zone 1': '0403415001'};
+    final categories = {'Dengue': 'M02'};
+
+    test('good rows pass', () {
+      final c = checkWeeklyCsv(
+        'barangay,category,year,week,cases\nZone 1,Dengue,2026,12,3\n',
+        barangays: barangays,
+        categories: categories,
+      );
+      expect(c.problems, isEmpty);
+      expect(c.good.single['morbidity_id'], 'M02');
+      expect(c.good.single['cases'], 3);
+    });
+
+    test('bad rows are listed with their line number', () {
+      final c = checkWeeklyCsv(
+        'barangay,category,year,week,cases\nZone 9,Dengue,2026,12,3\nZone 1,Flu,2026,12,3\nZone 1,Dengue,2026,60,3\nZone 1,Dengue,2026,12,-1\n',
+        barangays: barangays,
+        categories: categories,
+      );
+      expect(c.good, isEmpty);
+      expect(c.problems.length, 4);
+      expect(c.problems.first, startsWith('Line 2'));
+    });
+
+    test('wrong columns are refused', () {
+      final c = checkWeeklyCsv('a,b,c\n1,2,3', barangays: barangays, categories: categories);
+      expect(c.problems.single, contains('barangay,category,year,week,cases'));
+    });
+
+    test('the same barangay, category and week twice is refused', () {
+      final c = checkWeeklyCsv(
+        'barangay,category,year,week,cases\nZone 1,Dengue,2026,12,3\nZone 1,Dengue,2026,12,4',
+        barangays: barangays,
+        categories: categories,
+      );
+      expect(c.problems.single, contains('already in the file'));
+    });
+  });
+
+  testWidgets('simulated data page labels datasets as simulated', (t) async {
+    await open(t, Routes.adminSimulatedData);
+    expect(find.text('Sample weeks 2026 (simulated)'), findsOneWidget);
+    expect(find.textContaining('not a diagnosis'), findsWidgets);
+  });
+}

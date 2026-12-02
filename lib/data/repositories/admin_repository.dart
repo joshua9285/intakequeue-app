@@ -1,0 +1,153 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// One database row as the admin screens handle it: column name -> value.
+typedef DbRow = Map<String, dynamic>;
+
+/// Raised with a message the admin can read, never a raw database error.
+class AdminException implements Exception {
+  const AdminException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// What the admin screens (Fig. 16, 17) read and write. Owner: Jane Arianne A. Gaela.
+///
+/// The configuration tables (services, stations, schedules, lists, settings) are edited
+/// directly: Row Level Security lets only the `admin` role insert, update or delete them.
+/// [SampleAdminSource] keeps the same data in memory for tests and previews.
+abstract class AdminSource {
+  /// True when the data is made up (tests, previews); screens then say "Sample data".
+  bool get isSample;
+
+  /// The signed-in admin's id, written as "reviewed by" on decisions.
+  String? get userId;
+
+  /// Rows of [table], ordered by the given columns. Optional narrowing:
+  /// [equals] keeps rows whose columns have those values, [oneOf] keeps rows whose column is in a list,
+  /// [search] keeps rows where any of the columns contains the text, [limit] caps the number of rows.
+  Future<List<DbRow>> rows(
+    String table, {
+    List<String> orderBy = const [],
+    bool descending = false,
+    int? limit,
+    DbRow equals = const {},
+    (String, List<Object>)? oneOf,
+    (List<String>, String)? search,
+  });
+
+  /// Calls a `public` database function, such as `complete_privacy_request`.
+  Future<void> rpc(String name, DbRow params);
+
+  Future<void> insert(String table, DbRow values);
+
+  /// Inserts one row and returns it as stored (with its new id).
+  Future<DbRow> insertReturning(String table, DbRow values);
+
+  /// Inserts many rows, in batches.
+  Future<void> insertAll(String table, List<DbRow> values);
+
+  /// Updates the row that matches every column in [key].
+  Future<void> update(String table, DbRow key, DbRow values);
+
+  Future<void> delete(String table, DbRow key);
+}
+
+/// The real source: Supabase tables under admin-only RLS.
+class SupabaseAdminSource implements AdminSource {
+  SupabaseAdminSource(this._client);
+  final SupabaseClient _client;
+
+  @override
+  bool get isSample => false;
+
+  @override
+  String? get userId => _client.auth.currentUser?.id;
+
+  @override
+  Future<List<DbRow>> rows(
+    String table, {
+    List<String> orderBy = const [],
+    bool descending = false,
+    int? limit,
+    DbRow equals = const {},
+    (String, List<Object>)? oneOf,
+    (List<String>, String)? search,
+  }) => _run(() async {
+    var filter = _client.from(table).select();
+    for (final e in equals.entries) {
+      filter = filter.eq(e.key, e.value as Object);
+    }
+    if (oneOf != null) filter = filter.inFilter(oneOf.$1, oneOf.$2);
+    if (search != null && search.$2.trim().isNotEmpty) {
+      // Characters that mean something inside a PostgREST filter are dropped from the search text.
+      final text = search.$2.trim().replaceAll(RegExp(r'[%,()*]'), ' ');
+      filter = filter.or([for (final c in search.$1) '$c.ilike.%$text%'].join(','));
+    }
+    PostgrestTransformBuilder<PostgrestList> ordered = filter;
+    for (final c in orderBy) {
+      ordered = ordered.order(c, ascending: !descending);
+    }
+    if (limit != null) ordered = ordered.limit(limit);
+    final list = await ordered;
+    return [for (final r in list) DbRow.from(r)];
+  });
+
+  @override
+  Future<void> rpc(String name, DbRow params) => _run(() => _client.rpc(name, params: params));
+
+  @override
+  Future<void> insert(String table, DbRow values) => _run(() => _client.from(table).insert(values));
+
+  @override
+  Future<DbRow> insertReturning(String table, DbRow values) =>
+      _run(() async => DbRow.from(await _client.from(table).insert(values).select().single()));
+
+  @override
+  Future<void> insertAll(String table, List<DbRow> values) => _run(() async {
+    for (var i = 0; i < values.length; i += 500) {
+      await _client.from(table).insert(values.sublist(i, i + 500 > values.length ? values.length : i + 500));
+    }
+  });
+
+  @override
+  Future<void> update(String table, DbRow key, DbRow values) => _run(() async {
+    var query = _client.from(table).update(values);
+    for (final e in key.entries) {
+      query = query.eq(e.key, e.value as Object);
+    }
+    // select() makes a row that RLS hid show up as an error instead of "saved".
+    final changed = await query.select();
+    if (changed.isEmpty) throw const AdminException('Nothing was changed. Is this account an admin?');
+  });
+
+  @override
+  Future<void> delete(String table, DbRow key) => _run(() async {
+    var query = _client.from(table).delete();
+    for (final e in key.entries) {
+      query = query.eq(e.key, e.value as Object);
+    }
+    await query;
+  });
+
+  Future<T> _run<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } on AdminException {
+      rethrow;
+    } on PostgrestException catch (e) {
+      throw AdminException(_explain(e));
+    } catch (_) {
+      throw const AdminException('The change could not be saved. Check your internet connection and try again.');
+    }
+  }
+
+  /// Plain words for the errors an admin can actually cause.
+  String _explain(PostgrestException e) => switch (e.code) {
+    '23505' => 'That code or name is already used. Choose a different one.',
+    '23503' => 'It is still used by other records. Deactivate it instead of deleting it.',
+    '23514' => 'One of the values is not allowed. Check the numbers and times.',
+    '42501' => 'This account is not allowed to change that. Only an admin can.',
+    _ => 'The change could not be saved. Please try again.',
+  };
+}

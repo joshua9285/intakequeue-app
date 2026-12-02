@@ -1,0 +1,477 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/widgets/app_dropdown.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../data/repositories/admin_repository.dart';
+
+/// The kinds of input an admin form can ask for.
+enum FieldKind { text, multiline, integer, decimal, flag, choice, time, date }
+
+/// One input of an admin form, tied to one database column. The same description
+/// draws the form, checks it and turns the answers into the values saved.
+class FieldSpec {
+  const FieldSpec(
+    this.key,
+    this.label, {
+    this.kind = FieldKind.text,
+    this.required = false,
+    this.choices = const [],
+    this.helper,
+    this.pattern,
+    this.patternMessage,
+    this.min,
+    this.max,
+    this.initial,
+    this.lockedWhenEditing = false,
+    this.numericChoice = false,
+  });
+
+  /// Column name.
+  final String key;
+  final String label;
+  final FieldKind kind;
+  final bool required;
+
+  /// For [FieldKind.choice]: (database value, words on screen).
+  final List<(String, String)> choices;
+  final String? helper;
+  final RegExp? pattern;
+  final String? patternMessage;
+  final num? min, max;
+
+  /// Starting value when adding a new record.
+  final Object? initial;
+
+  /// Codes and other keys cannot change once the record exists.
+  final bool lockedWhenEditing;
+
+  /// For [FieldKind.choice] whose database column is a number (a weekday, an id).
+  final bool numericChoice;
+}
+
+/// "08:00:00" -> "08:00", so a database time fits a time input.
+String shortTime(Object? value) => value == null ? '' : value.toString().split(':').take(2).join(':');
+
+/// Opens the form for one record. Returns the values to save, or null when cancelled.
+/// [initial] is null when adding.
+Future<DbRow?> showRecordForm(
+  BuildContext context, {
+  required String title,
+  required List<FieldSpec> fields,
+  DbRow? initial,
+  bool editing = false,
+  String saveLabel = 'Save',
+  Future<void> Function(DbRow values)? onSave,
+}) => showDialog<DbRow>(
+  context: context,
+  builder: (_) => _RecordDialog(
+    title: title,
+    fields: fields,
+    initial: initial,
+    editing: editing,
+    saveLabel: saveLabel,
+    onSave: onSave,
+  ),
+);
+
+class _RecordDialog extends StatefulWidget {
+  const _RecordDialog({
+    required this.title,
+    required this.fields,
+    required this.initial,
+    required this.editing,
+    required this.saveLabel,
+    required this.onSave,
+  });
+  final String title, saveLabel;
+  final List<FieldSpec> fields;
+  final DbRow? initial;
+
+  /// True when changing an existing record: its codes are then locked.
+  final bool editing;
+  final Future<void> Function(DbRow values)? onSave;
+
+  @override
+  State<_RecordDialog> createState() => _RecordDialogState();
+}
+
+class _RecordDialogState extends State<_RecordDialog> {
+  final _form = GlobalKey<FormState>();
+  late final Map<String, TextEditingController> _text = {};
+  late final Map<String, Object?> _picked = {};
+  String? _error;
+  bool _saving = false;
+
+  bool get _editing => widget.editing;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final f in widget.fields) {
+      final start = widget.initial != null && widget.initial!.containsKey(f.key) ? widget.initial![f.key] : f.initial;
+      switch (f.kind) {
+        case FieldKind.flag:
+          _picked[f.key] = start == true;
+        case FieldKind.choice:
+          _picked[f.key] = start?.toString();
+        case FieldKind.time:
+          _text[f.key] = TextEditingController(text: shortTime(start));
+        default:
+          _text[f.key] = TextEditingController(text: start?.toString() ?? '');
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in _text.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String? _check(FieldSpec f, String? raw) {
+    final v = (raw ?? '').trim();
+    if (v.isEmpty) return f.required ? 'Required' : null;
+    if (f.pattern != null && !f.pattern!.hasMatch(v)) return f.patternMessage ?? 'Check this value';
+    switch (f.kind) {
+      case FieldKind.integer:
+      case FieldKind.decimal:
+        final n = f.kind == FieldKind.integer ? int.tryParse(v) : double.tryParse(v);
+        if (n == null) return f.kind == FieldKind.integer ? 'Whole number only' : 'Numbers only';
+        if (f.min != null && n < f.min!) return 'At least ${f.min}';
+        if (f.max != null && n > f.max!) return 'At most ${f.max}';
+      case FieldKind.time:
+        final m = RegExp(r'^([01]?\d|2[0-3]):([0-5]\d)$').firstMatch(v);
+        if (m == null) return 'Use 24-hour time like 08:00 or 13:30';
+      case FieldKind.date:
+        if (DateTime.tryParse(v) == null) return 'Use YYYY-MM-DD, like 2026-12-25';
+      default:
+    }
+    return null;
+  }
+
+  DbRow _values() {
+    final out = <String, dynamic>{};
+    for (final f in widget.fields) {
+      if (_editing && f.lockedWhenEditing) continue;
+      switch (f.kind) {
+        case FieldKind.flag:
+          out[f.key] = _picked[f.key] == true;
+        case FieldKind.choice:
+          final v = _picked[f.key] as String?;
+          out[f.key] = v != null && f.numericChoice ? int.parse(v) : v;
+        default:
+          final v = _text[f.key]!.text.trim();
+          out[f.key] = v.isEmpty
+              ? null
+              : switch (f.kind) {
+                  FieldKind.integer => int.parse(v),
+                  FieldKind.decimal => double.parse(v),
+                  FieldKind.time => v.length == 4 ? '0$v' : v,
+                  _ => v,
+                };
+      }
+    }
+    return out;
+  }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    final values = _values();
+    if (widget.onSave == null) {
+      Navigator.pop(context, values);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave!(values);
+      if (mounted) Navigator.pop(context, values);
+    } on AdminException catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 460,
+        child: SingleChildScrollView(
+          child: Form(
+            key: _form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final f in widget.fields) ...[_field(f), const SizedBox(height: 14)],
+                if (_error != null)
+                  Text(
+                    _error!,
+                    style: TextStyle(color: scheme.error, fontWeight: FontWeight.w600),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving…' : widget.saveLabel)),
+      ],
+    );
+  }
+
+  Widget _field(FieldSpec f) {
+    final locked = _editing && f.lockedWhenEditing;
+    switch (f.kind) {
+      case FieldKind.flag:
+        return CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _picked[f.key] == true,
+          onChanged: (v) => setState(() => _picked[f.key] = v ?? false),
+          title: Text(f.label),
+          subtitle: f.helper == null ? null : Text(f.helper!),
+        );
+      case FieldKind.choice:
+        return AppDropdown<String>(
+          label: f.required ? '${f.label} *' : f.label,
+          value: _picked[f.key] as String?,
+          items: f.choices,
+          onChanged: (v) => _picked[f.key] = v,
+          validator: (v) => f.required && v == null ? 'Required' : null,
+        );
+      default:
+        return TextFormField(
+          controller: _text[f.key],
+          enabled: !locked,
+          minLines: f.kind == FieldKind.multiline ? 2 : 1,
+          maxLines: f.kind == FieldKind.multiline ? 4 : 1,
+          keyboardType: switch (f.kind) {
+            FieldKind.integer => TextInputType.number,
+            FieldKind.decimal => const TextInputType.numberWithOptions(decimal: true),
+            _ => TextInputType.text,
+          },
+          decoration: InputDecoration(
+            labelText: f.required ? '${f.label} *' : f.label,
+            helperText:
+                f.helper ??
+                switch (f.kind) {
+                  FieldKind.time => 'HH:MM, 24-hour',
+                  FieldKind.date => 'YYYY-MM-DD',
+                  _ => null,
+                },
+          ),
+          validator: (v) => _check(f, v),
+        );
+    }
+  }
+}
+
+/// A short yes/no confirmation. True when the admin agrees.
+Future<bool> confirmAction(BuildContext context, String title, String message, {String yes = 'Yes'}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
+        ],
+      ),
+    ) ??
+    false;
+
+/// One column of a [RecordSection].
+class RecordColumn {
+  const RecordColumn(this.label, this.cell);
+  final String label;
+  final String Function(DbRow row) cell;
+}
+
+/// A titled table of one configuration table with Add, Edit and (optionally) Delete.
+/// It loads its own rows, reloads after every change and shows plain-language errors.
+class RecordSection extends StatefulWidget {
+  const RecordSection({
+    super.key,
+    required this.source,
+    required this.title,
+    required this.table,
+    required this.columns,
+    required this.fields,
+    required this.keyColumns,
+    this.orderBy = const [],
+    this.note,
+    this.addLabel = 'Add',
+    this.emptyText = 'Nothing here yet.',
+    this.canDelete = false,
+    this.canAdd = true,
+    this.rowFilter,
+    this.initialForAdd,
+    this.onChanged,
+    this.extraActions,
+  });
+
+  final AdminSource source;
+  final String title;
+  final String table;
+  final List<RecordColumn> columns;
+
+  /// Evaluated each time the form opens, so lists loaded elsewhere are current.
+  final List<FieldSpec> Function() fields;
+
+  /// Columns that identify one row (the primary key).
+  final List<String> keyColumns;
+  final List<String> orderBy;
+  final String? note;
+  final String addLabel;
+  final String emptyText;
+  final bool canDelete;
+
+  /// False when records are made elsewhere and this table only edits them.
+  final bool canAdd;
+  final bool Function(DbRow row)? rowFilter;
+  final DbRow Function()? initialForAdd;
+
+  /// Called after a save or delete, e.g. so a neighbour section reloads.
+  final VoidCallback? onChanged;
+
+  /// Extra buttons per row.
+  final List<Widget> Function(DbRow row, Future<void> Function() reload)? extraActions;
+
+  @override
+  State<RecordSection> createState() => RecordSectionState();
+}
+
+class RecordSectionState extends State<RecordSection> {
+  List<DbRow>? _rows;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    reload();
+  }
+
+  Future<void> reload() async {
+    try {
+      final rows = await widget.source.rows(widget.table, orderBy: widget.orderBy);
+      if (!mounted) return;
+      setState(() {
+        _rows = widget.rowFilter == null ? rows : rows.where(widget.rowFilter!).toList();
+        _error = null;
+      });
+    } on AdminException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'This list could not be loaded. Check your internet connection.');
+    }
+  }
+
+  DbRow _key(DbRow r) => {for (final k in widget.keyColumns) k: r[k]};
+
+  Future<void> _edit(DbRow? row) async {
+    final saved = await showRecordForm(
+      context,
+      title: row == null ? widget.addLabel : 'Edit ${widget.title.toLowerCase()}',
+      fields: widget.fields(),
+      initial: row ?? widget.initialForAdd?.call(),
+      editing: row != null,
+      onSave: (values) => row == null
+          ? widget.source.insert(widget.table, values)
+          : widget.source.update(widget.table, _key(row), values),
+    );
+    if (saved == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(row == null ? 'Added.' : 'Changes saved.')));
+    await reload();
+    widget.onChanged?.call();
+  }
+
+  Future<void> _delete(DbRow row) async {
+    if (!await confirmAction(context, 'Delete this record?', 'It cannot be undone.', yes: 'Delete')) return;
+    try {
+      await widget.source.delete(widget.table, _key(row));
+      if (!mounted) return;
+      await reload();
+      widget.onChanged?.call();
+    } on AdminException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final rows = _rows;
+    return SectionCard(
+      title: widget.title,
+      action: widget.canAdd
+          ? FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: Text(widget.addLabel))
+          : null,
+      children: [
+        if (widget.note != null) ...[
+          Text(widget.note!, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 8),
+        ],
+        if (_error != null)
+          PageError(_error!, onRetry: reload)
+        else if (rows == null)
+          const PageLoading()
+        else if (rows.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(widget.emptyText, style: text.bodyLarge),
+          )
+        else
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
+              columns: [
+                for (final c in widget.columns) DataColumn(label: Text(c.label)),
+                const DataColumn(label: Text('Actions')),
+              ],
+              rows: [
+                for (final r in rows)
+                  DataRow(
+                    cells: [
+                      for (final c in widget.columns) DataCell(Text(c.cell(r))),
+                      DataCell(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(onPressed: () => _edit(r), child: const Text('Edit')),
+                            if (widget.canDelete) TextButton(onPressed: () => _delete(r), child: const Text('Delete')),
+                            ...?widget.extraActions?.call(r, reload),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// "Yes" / "" for a flag column, so tables stay quiet.
+String yesNo(Object? v) => v == true ? 'Yes' : '';
+
+/// "To confirm" or "Confirmed" for the RHU confirmation status.
+String confirmationLabel(Object? v) => v == 'confirmed' ? 'Confirmed' : 'To confirm';
+
+const confirmationChoices = [('to_confirm', 'To confirm'), ('confirmed', 'Confirmed')];
