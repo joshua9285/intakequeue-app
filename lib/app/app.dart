@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants.dart';
+import '../data/repositories/my_queue_repository.dart';
+import '../data/repositories/sample_my_queue_source.dart';
 import '../features/display/display_board.dart';
 import '../features/display/sample_display_source.dart';
 import 'router.dart';
@@ -12,7 +14,13 @@ import 'theme_mode.dart';
 /// The whole app: one Flutter web build serving the patient site, staff site,
 /// public display, reports and admin, separated by URL and guarded by role.
 class IntakeQueueApp extends StatefulWidget {
-  const IntakeQueueApp({super.key, required this.session, this.theme, this.display = const SampleDisplaySource()});
+  const IntakeQueueApp({
+    super.key,
+    required this.session,
+    this.theme,
+    this.display = const SampleDisplaySource(),
+    this.myQueue = const SampleMyQueueSource(),
+  });
 
   final SessionController session;
 
@@ -22,13 +30,16 @@ class IntakeQueueApp extends StatefulWidget {
   /// Data for the public display. Sample numbers until the live source is connected (roadmap J10).
   final DisplaySource display;
 
+  /// Data for the patient's My queue page. Made-up numbers unless the real source is given (main.dart).
+  final MyQueueSource myQueue;
+
   @override
   State<IntakeQueueApp> createState() => _IntakeQueueAppState();
 }
 
 class _IntakeQueueAppState extends State<IntakeQueueApp> {
   late final ThemeController _theme = widget.theme ?? ThemeController();
-  late final GoRouter _router = buildRouter(widget.session, display: widget.display);
+  late final GoRouter _router = buildRouter(widget.session, display: widget.display, myQueue: widget.myQueue);
 
   @override
   void dispose() {

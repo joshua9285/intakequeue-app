@@ -15,6 +15,7 @@ import '../features/admin/settings/settings_screen.dart';
 import '../features/admin/simulated_data/simulated_data_screen.dart';
 import '../features/admin/staff_accounts/staff_accounts_screen.dart';
 import '../features/admin/stations/stations_screen.dart';
+import '../data/repositories/my_queue_repository.dart';
 import '../features/display/display_board.dart';
 import '../features/display/board_display_screen.dart';
 import '../features/display/station_display_screen.dart';
@@ -55,8 +56,8 @@ import 'theme.dart';
 
 /// Builds the app's router. Every navigation passes through [guardRedirect] (role_guard.dart),
 /// and the router re-checks whenever the session changes (log in, log out, role change).
-/// [display] feeds the public queue display.
-GoRouter buildRouter(SessionController session, {required DisplaySource display}) {
+/// [display] feeds the public queue display; [myQueue] feeds the patient's My queue page.
+GoRouter buildRouter(SessionController session, {required DisplaySource display, required MyQueueSource myQueue}) {
   GoRoute page(String path, Widget Function(GoRouterState s) build) =>
       GoRoute(path: path, builder: (context, state) => build(state));
 
@@ -123,7 +124,7 @@ GoRouter buildRouter(SessionController session, {required DisplaySource display}
           page(Routes.patient, (_) => const PatientDashboardScreen()),
           page(Routes.patientBook, (_) => const BookAppointmentScreen()),
           page(Routes.patientAppointments, (_) => const AppointmentsScreen()),
-          page(Routes.patientQueue, (_) => const QueueStatusScreen()),
+          page(Routes.patientQueue, (_) => QueueStatusScreen(source: myQueue)),
           page(Routes.patientFamily, (_) => const FamilyScreen()),
           page(Routes.patientProfile, (_) => const ProfileScreen()),
           page(Routes.patientPrivacy, (_) => const PrivacyRequestsScreen()),
