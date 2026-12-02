@@ -1,0 +1,131 @@
+import 'dart:math' as math;
+
+import '../../core/luisiana_shapes.dart';
+import '../models/reports.dart';
+import 'reports_source.dart';
+
+/// Made-up numbers for tests and previews, and the built-in weekly counts shown until a simulated
+/// dataset is loaded. Always the same numbers, so screenshots and tests do not change.
+class SampleReportsSource implements ReportsSource {
+  const SampleReportsSource();
+
+  static const builtIn = ReportData(-1, 'Built-in simulated sample');
+
+  /// The same pseudo-random number from 0 to 1 for the same inputs, on every device.
+  static double _noise(int a, int b) {
+    final v = math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+    return v - v.floorToDouble();
+  }
+
+  @override
+  Future<List<ReportData>> visitData() async => const [ReportData.pilot, builtIn];
+
+  @override
+  Future<List<ReportData>> weeklyData() async => const [builtIn];
+
+  @override
+  Future<List<StationInfo>> stations() async => const [
+    StationInfo('ST1', 'Vital Signs'),
+    StationInfo('ST2', 'PhilHealth/Assessment'),
+    StationInfo('ST3', 'Consultation'),
+    StationInfo('ST4', 'Pharmacy'),
+  ];
+
+  /// Service, and the running share of patients who come for it.
+  static const _services = [
+    ('S01', 'General Medicine / Consultation', 0.5),
+    ('S02', 'NCD / Maintenance Meds', 0.68),
+    ('S05', 'Prenatal and Postnatal Check-up', 0.8),
+    ('S03', 'Immunization of Babies', 0.9),
+    ('S14', 'Family Planning', 1.0),
+  ];
+  static const _wait = [3.0, 6.0, 12.0, 4.0], _service = [3.0, 5.0, 8.0, 2.0];
+
+  @override
+  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data) async {
+    final out = <VisitRecord>[];
+    for (var d = from; !d.isAfter(to); d = DateTime(d.year, d.month, d.day + 1)) {
+      if (d.weekday > 5) continue;
+      final seed = d.year * 400 + d.month * 31 + d.day;
+      final n = 16 + (_noise(seed, 1) * 16).round();
+      for (var i = 0; i < n; i++) {
+        double r(int k) => _noise(seed + i * 7, k);
+        final service = _services.firstWhere((s) => r(2) <= s.$3);
+        final pharmacy = r(3) < 0.6;
+        final left = r(15) < 0.03;
+        final steps = [
+          for (var k = 0; k < 4; k++)
+            k == 3 && !pharmacy
+                ? const StepRecord(stationId: 'ST4', status: 'not_needed')
+                : StepRecord(
+                    stationId: 'ST${k + 1}',
+                    status: left && k > 1 ? 'not_served' : 'completed',
+                    waitMin: left && k > 1 ? null : _wait[k] * (0.4 + 1.2 * r(6 + k)),
+                    serviceMin: left && k > 1 ? null : _service[k] * (0.6 + 0.8 * r(10 + k)),
+                  ),
+        ];
+        out.add(
+          VisitRecord(
+            date: d,
+            serviceId: service.$1,
+            serviceName: service.$2,
+            isBooked: r(14) < 0.3,
+            status: left ? 'left' : 'completed',
+            isEmergency: r(16) < 0.01,
+            arrivedAt: DateTime(d.year, d.month, d.day, 7, 30 + (r(4) * r(5) * 480).round()),
+            steps: steps,
+            totalMin: left ? null : steps.fold<double>(0, (t, s) => t + (s.waitMin ?? 0) + (s.serviceMin ?? 0)),
+          ),
+        );
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<int?> noShows(DateTime from, DateTime to, ReportData data) async => data.isSimulated ? null : 3;
+
+  @override
+  Future<List<BarangayCount>> barangayCounts(DateTime from, DateTime to, ReportData data) async {
+    final n = (await visits(from, to, data)).length;
+    return [
+      if (n > 0)
+        for (final (s, service) in _services.indexed) ...[
+          for (final (i, b) in luisianaBarangays.indexed)
+            if ((_noise(i, s) * _noise(i, 3) * n / 24).round() case final count when count > 0)
+              BarangayCount(b.name, service.$2, count),
+          BarangayCount(outsideLuisiana, service.$2, (n / 90).ceil()),
+        ],
+    ];
+  }
+
+  /// Category, size, and where its yearly wave starts.
+  static const _categories = [
+    ('Acute Respiratory Infection (<5 years old)', 1.2, 0.5),
+    ('Acute Watery Diarrhea', 0.7, 2.6),
+    ('Hypertension', 1.6, 1.6),
+    ('Influenza-Like Illness', 1.0, -0.4),
+    ('Skin Diseases', 0.6, 4.0),
+  ];
+
+  @override
+  Future<List<WeeklyCount>> weeklyCounts(ReportData data) async => [
+    for (final (c, category) in _categories.indexed)
+      for (final (b, barangay) in luisianaBarangays.indexed)
+        for (var w = 1; w <= 48; w++)
+          WeeklyCount(
+            barangay.name,
+            category.$1,
+            2026,
+            w,
+            (category.$2 *
+                    (0.5 + 1.4 * _noise(b, 40)) *
+                    (1.1 + math.sin(w / 7 + category.$3)) *
+                    (0.5 + _noise(b * 53 + w, c)))
+                .round(),
+          ),
+  ];
+
+  @override
+  Future<void> logExport(String reportType, {DateTime? from, DateTime? to, required bool simulated}) async {}
+}
