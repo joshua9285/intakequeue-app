@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/constants.dart';
 import '../data/repositories/my_queue_repository.dart';
+import '../data/repositories/patient_portal_repository.dart';
+import '../data/repositories/sample_patient_portal_source.dart';
 import '../data/repositories/sample_my_queue_source.dart';
 import '../features/display/display_board.dart';
 import '../features/display/sample_display_source.dart';
@@ -20,6 +22,7 @@ class IntakeQueueApp extends StatefulWidget {
     this.theme,
     this.display = const SampleDisplaySource(),
     this.myQueue = const SampleMyQueueSource(),
+    this.portal,
   });
 
   final SessionController session;
@@ -33,13 +36,21 @@ class IntakeQueueApp extends StatefulWidget {
   /// Data for the patient's My queue page. Made-up numbers unless the real source is given (main.dart).
   final MyQueueSource myQueue;
 
+  /// Data for the patient's Home, Book, My appointments, Family and Account pages. Made-up unless given (main.dart).
+  final PatientPortalSource? portal;
+
   @override
   State<IntakeQueueApp> createState() => _IntakeQueueAppState();
 }
 
 class _IntakeQueueAppState extends State<IntakeQueueApp> {
   late final ThemeController _theme = widget.theme ?? ThemeController();
-  late final GoRouter _router = buildRouter(widget.session, display: widget.display, myQueue: widget.myQueue);
+  late final GoRouter _router = buildRouter(
+    widget.session,
+    display: widget.display,
+    myQueue: widget.myQueue,
+    portal: widget.portal ?? SamplePatientPortalSource(),
+  );
 
   @override
   void dispose() {

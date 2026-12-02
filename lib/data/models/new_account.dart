@@ -30,3 +30,9 @@ class NewAccount {
     if (isStaff) 'requested_position': position.trim(),
   };
 }
+
+/// The mobile number as stored for logins: +639XXXXXXXXX (`user_profiles.mobile_number`).
+String toLoginMobile(String value) {
+  final v = cleanNumber(value);
+  return v.startsWith('09') ? '+63${v.substring(1)}' : v;
+}

@@ -16,6 +16,7 @@ import '../features/admin/simulated_data/simulated_data_screen.dart';
 import '../features/admin/staff_accounts/staff_accounts_screen.dart';
 import '../features/admin/stations/stations_screen.dart';
 import '../data/repositories/my_queue_repository.dart';
+import '../data/repositories/patient_portal_repository.dart';
 import '../features/display/display_board.dart';
 import '../features/display/board_display_screen.dart';
 import '../features/display/station_display_screen.dart';
@@ -26,6 +27,7 @@ import '../features/patient/auth/patient_setup_screen.dart';
 import '../features/patient/auth/register_screen.dart';
 import '../features/patient/booking/book_appointment_screen.dart';
 import '../features/patient/dashboard/patient_dashboard_screen.dart';
+import '../features/patient/family/family_member_screen.dart';
 import '../features/patient/family/family_screen.dart';
 import '../features/patient/landing/landing_screen.dart';
 import '../features/patient/privacy/privacy_requests_screen.dart';
@@ -56,8 +58,14 @@ import 'theme.dart';
 
 /// Builds the app's router. Every navigation passes through [guardRedirect] (role_guard.dart),
 /// and the router re-checks whenever the session changes (log in, log out, role change).
-/// [display] feeds the public queue display; [myQueue] feeds the patient's My queue page.
-GoRouter buildRouter(SessionController session, {required DisplaySource display, required MyQueueSource myQueue}) {
+/// [display] feeds the public queue display; [myQueue] feeds the patient's My queue page;
+/// [portal] feeds the other patient pages (Home, Book, My appointments, Family, Account).
+GoRouter buildRouter(
+  SessionController session, {
+  required DisplaySource display,
+  required MyQueueSource myQueue,
+  required PatientPortalSource portal,
+}) {
   GoRoute page(String path, Widget Function(GoRouterState s) build) =>
       GoRoute(path: path, builder: (context, state) => build(state));
 
@@ -121,12 +129,17 @@ GoRouter buildRouter(SessionController session, {required DisplaySource display,
       ShellRoute(
         builder: (context, state, child) => PatientShell(location: state.uri.path, child: child),
         routes: [
-          page(Routes.patient, (_) => const PatientDashboardScreen()),
-          page(Routes.patientBook, (_) => const BookAppointmentScreen()),
-          page(Routes.patientAppointments, (_) => const AppointmentsScreen()),
+          page(Routes.patient, (_) => PatientDashboardScreen(portal: portal, myQueue: myQueue)),
+          page(Routes.patientBook, (_) => BookAppointmentScreen(source: portal)),
+          page(Routes.patientAppointments, (_) => AppointmentsScreen(source: portal)),
           page(Routes.patientQueue, (_) => QueueStatusScreen(source: myQueue)),
-          page(Routes.patientFamily, (_) => const FamilyScreen()),
-          page(Routes.patientProfile, (_) => const ProfileScreen()),
+          page(Routes.patientFamily, (_) => FamilyScreen(source: portal)),
+          page(Routes.patientFamilyNew, (_) => FamilyMemberScreen(source: portal)),
+          page(
+            '/patient/family/:patientId',
+            (s) => FamilyMemberScreen(source: portal, patientId: int.tryParse(s.pathParameters['patientId']!)),
+          ),
+          page(Routes.patientProfile, (_) => ProfileScreen(source: portal)),
           page(Routes.patientPrivacy, (_) => const PrivacyRequestsScreen()),
         ],
       ),

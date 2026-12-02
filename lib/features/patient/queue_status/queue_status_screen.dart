@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/routes.dart';
 import '../../../app/theme.dart';
 import '../../../core/utils/formatting.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../../../core/widgets/queue_ticket.dart';
 import '../../../data/models/my_queue.dart';
 import '../../../data/repositories/my_queue_repository.dart';
@@ -164,30 +165,30 @@ class _PersonCard extends StatelessWidget {
     final station = card.stationName ?? 'your station';
     return [
       switch (card.stage) {
-        QueueStage.booked => _Message(
+        QueueStage.booked => PageBanner(
           'Not checked in yet. Present ${card.referenceNo ?? 'your reference number'} at the front desk when you arrive.',
           icon: Icons.event_available_outlined,
         ),
-        QueueStage.called => _Message(
+        QueueStage.called => PageBanner(
           'Now serving: please proceed to $station.',
           icon: Icons.campaign_outlined,
           color: c.called,
           strong: true,
         ),
-        QueueStage.inService => const _Message('You are being served.', icon: Icons.medical_services_outlined),
-        QueueStage.skipped => _Message(
+        QueueStage.inService => const PageBanner('You are being served.', icon: Icons.medical_services_outlined),
+        QueueStage.skipped => PageBanner(
           'Your number was skipped. Please see the station staff.',
           icon: Icons.warning_amber_outlined,
           color: c.skipped,
           strong: true,
         ),
-        QueueStage.completed => const _Message('Visit completed. Thank you.', icon: Icons.check_circle_outline),
+        QueueStage.completed => const PageBanner('Visit completed. Thank you.', icon: Icons.check_circle_outline),
         QueueStage.waiting => const SizedBox.shrink(),
       },
       if (card.isDelayed && (card.stage == QueueStage.waiting || card.stage == QueueStage.booked))
-        _Message(card.message!, icon: Icons.schedule, color: c.called, strong: true),
+        PageBanner(card.message!, icon: Icons.schedule, color: c.called, strong: true),
       if (card.isPaused)
-        const _Message('This station is paused. You keep your place.', icon: Icons.pause_circle_outline),
+        const PageBanner('This station is paused. You keep your place.', icon: Icons.pause_circle_outline),
     ];
   }
 
@@ -225,11 +226,11 @@ class _PersonCard extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            _Pill(
+            StatusPill(
               card.stage == QueueStage.booked ? 'Booked' : Fmt.stepStatus(card.statusKey),
               c.forStatus(card.statusKey),
             ),
-            if (card.isPriority) _Pill('Priority (P)', c.priority),
+            if (card.isPriority) StatusPill('Priority (P)', c.priority),
           ],
         ),
         const SizedBox(height: 12),
@@ -294,46 +295,6 @@ class _PersonCard extends StatelessWidget {
   }
 }
 
-/// A message above the ticket. [strong] ones are full-width alerts that need the patient to act.
-class _Message extends StatelessWidget {
-  const _Message(this.message, {required this.icon, this.color, this.strong = false});
-
-  final String message;
-  final IconData icon;
-  final Color? color;
-  final bool strong;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final tone = color ?? scheme.secondary;
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: strong ? tone.withValues(alpha: .16) : scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: strong ? tone : scheme.outlineVariant, width: strong ? 2 : 1),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: tone),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(message, style: text.bodyLarge?.copyWith(fontWeight: strong ? FontWeight.w700 : null)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// A label and its value on the ticket.
 class _Detail extends StatelessWidget {
   const _Detail(this.label, this.value);
@@ -364,26 +325,4 @@ class _Detail extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A status chip. Surface-coloured so the status colour reads on the ticket in light and dark mode.
-class _Pill extends StatelessWidget {
-  const _Pill(this.label, this.color);
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surface,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: color, width: 2),
-    ),
-    child: Text(
-      label,
-      style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 16),
-    ),
-  );
 }
