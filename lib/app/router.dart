@@ -45,6 +45,7 @@ import '../features/staff/desk/close_day_screen.dart';
 import '../features/staff/desk/desk_screen.dart';
 import '../features/staff/exceptions/exceptions_screen.dart';
 import '../features/staff/outage/outage_screen.dart';
+import '../data/repositories/reports_source.dart';
 import '../data/repositories/station_queue_source.dart';
 import '../features/staff/queue/station_queue_screen.dart';
 import '../features/staff/service/service_screen.dart';
@@ -60,13 +61,15 @@ import 'theme.dart';
 /// and the router re-checks whenever the session changes (log in, log out, role change).
 /// [display] feeds the public queue display; [myQueue] feeds the patient's My queue page;
 /// [portal] feeds the other patient pages (Home, Book, My appointments, Family, Account);
-/// [queue] feeds the staff station queue.
+/// [queue] feeds the staff station queue;
+/// [reports] feeds the dashboard, the barangay map and the possible trends.
 GoRouter buildRouter(
   SessionController session, {
   required DisplaySource display,
   required MyQueueSource myQueue,
   required PatientPortalSource portal,
   required StationQueueSource queue,
+  required ReportsSource reports,
 }) {
   GoRoute page(String path, Widget Function(GoRouterState s) build) =>
       GoRoute(path: path, builder: (context, state) => build(state));
@@ -171,9 +174,9 @@ GoRouter buildRouter(
           page(Routes.outage, (_) => const OutageScreen()),
 
           // Daniel: reports, map, prediction
-          page(Routes.reports, (_) => const DashboardScreen()),
-          page(Routes.reportsMap, (_) => const BarangayMapScreen()),
-          page(Routes.reportsPrediction, (_) => const PredictionScreen()),
+          page(Routes.reports, (_) => DashboardScreen(source: reports)),
+          page(Routes.reportsMap, (_) => BarangayMapScreen(source: reports)),
+          page(Routes.reportsPrediction, (_) => PredictionScreen(source: reports)),
 
           // Jane: admin
           page(Routes.admin, (_) => const AdminHomeScreen()),

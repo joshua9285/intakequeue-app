@@ -1,35 +1,355 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/routes.dart';
-import '../../../core/widgets/placeholder_page.dart';
+import '../../../core/luisiana_shapes.dart';
+import '../../../core/widgets/app_dropdown.dart';
+import '../../../data/models/reports.dart';
+import '../../../data/repositories/reports_source.dart';
+import '../widgets/charts.dart';
+import '../widgets/report_page.dart';
+import '../widgets/save_csv.dart';
+import 'heat_map.dart';
 
-/// Barangay health service map (Fig. 18). Owner: Daniel Alexander M. Virtusio.
-/// PLACEHOLDER: replace the PlaceholderPage with the real screen; keep the checklist until it is done.
-class BarangayMapScreen extends StatelessWidget {
-  const BarangayMapScreen({super.key});
+/// Barangay health service map (Fig. 18, Objective 2). Descriptive only: where patients come from and
+/// which service they availed. Counts, not rates; no prediction here.
+class BarangayMapScreen extends StatefulWidget {
+  const BarangayMapScreen({super.key, required this.source});
+
+  final ReportsSource source;
 
   @override
-  Widget build(BuildContext context) => PlaceholderPage(
-    const ScreenSpec(
+  State<BarangayMapScreen> createState() => _BarangayMapScreenState();
+}
+
+class _BarangayMapScreenState extends State<BarangayMapScreen> {
+  DateSpan _span = DateSpan.of(Period.month);
+  ReportData _data = ReportData.pilot;
+  List<ReportData> _choices = const [ReportData.pilot];
+  List<BarangayCount>? _counts;
+  String? _service, _selected;
+  bool _table = false, _showAll = false, _failed = false;
+  int _request = 0;
+  final _hovered = ValueNotifier<String?>(null);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _hovered.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final request = ++_request;
+    setState(() {
+      _counts = null;
+      _failed = false;
+    });
+    try {
+      final (choices, counts) = await (
+        widget.source.visitData(),
+        widget.source.barangayCounts(_span.from, _span.to, _data),
+      ).wait;
+      if (!mounted || request != _request) return;
+      setState(() {
+        _choices = choices;
+        _counts = counts;
+        if (!counts.any((c) => c.service == _service)) _service = null;
+      });
+    } on Object {
+      if (mounted && request == _request) setState(() => _failed = true);
+    }
+  }
+
+  List<BarangayCount> get _kept => [
+    for (final c in _counts!)
+      if (_service == null || c.service == _service) c,
+  ];
+
+  List<String> get _services => {for (final c in _counts ?? const <BarangayCount>[]) c.service}.toList()..sort();
+
+  /// Every place of the table: the 23 barangays, then those that are not on the map.
+  static final _places = [for (final b in luisianaBarangays) b.name, outsideLuisiana, unknownBarangay];
+
+  (List<String>, List<List<String>>) get _rows {
+    final services = _service == null ? _services : [_service!];
+    final totals = BarangayTotal.of(_kept);
+    return (
+      ['Barangay', ...services, if (services.length > 1) 'All'],
+      [
+        for (final place in _places)
+          [
+            place,
+            for (final s in services) _cell(_kept.where((c) => c.barangay == place && c.service == s)),
+            if (services.length > 1) (totals[place] ?? const BarangayTotal()).label,
+          ],
+      ],
+    );
+  }
+
+  static String _cell(Iterable<BarangayCount> counts) =>
+      counts.isEmpty ? '0' : BarangayTotal.of(counts).values.first.label;
+
+  Future<void> _export() async {
+    final (columns, rows) = _rows;
+    final saved = saveCsv('intakequeue-barangay-map-${_span.from.toIso8601String().substring(0, 10)}.csv', [
+      ['IntakeQueue barangay health service map', _span.label],
+      ['Data', _data.isSimulated ? 'SIMULATED: ${_data.name}' : _data.name],
+      ['Counts of patients per service availed. Not rates.'],
+      [],
+      columns,
+      ...rows,
+    ]);
+    if (!saved) return;
+    try {
+      await widget.source.logExport('barangay_map', from: _span.from, to: _span.to, simulated: _data.isSimulated);
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Downloaded, but the export was not logged.')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = _counts;
+    return ReportPage(
       title: 'Barangay health service map',
-      figures: 'Fig. 18',
-      owner: Owner.daniel,
-      purpose: 'Objective 2: where patients come from, by barangay and service availed. Descriptive only.',
-      checklist: [
-        'Map of the 23 Luisiana barangays from assets/luisiana_barangays.geojson; colour by patient count',
-        'Filters: service, month or date range',
-        'Outside Luisiana shown as a separate count beside the map',
-        'Counts below system_settings (small_count_threshold) shown as \'<5\'',
-        'Table view of the same numbers and CSV export',
-        'No prediction on this map (prediction is its own panel)',
+      subtitle: 'Where patients come from and the service they availed. Counts, not rates.',
+      actions: [
+        IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: _load),
+        OutlinedButton.icon(
+          onPressed: counts == null || counts.isEmpty ? null : _export,
+          icon: const Icon(Icons.download_outlined),
+          label: const Text('Export CSV'),
+        ),
       ],
-      database: [
-        'barangay_service_counts(from, to)',
-        'ref_barangay',
-        'v_simulated_barangay_counts',
-        'system_settings (small_count_threshold)',
+      filters: [
+        PeriodFilter(
+          span: _span,
+          onChanged: (s) {
+            _span = s;
+            _load();
+          },
+        ),
+        AppDropdown<String>(
+          key: ValueKey((_service, _services.length)),
+          label: 'Service availed',
+          value: _service ?? '',
+          items: [('', 'All services'), for (final s in _services) (s, s)],
+          onChanged: (s) => setState(() => _service = s == '' ? null : s),
+        ),
+        DataFilter(
+          choices: _choices,
+          value: _data,
+          onChanged: (d) {
+            _data = d;
+            _load();
+          },
+        ),
       ],
-      links: [PageLink('Dashboard', Routes.reports)],
-    ),
-  );
+      children: [
+        if (_data.isSimulated) const SimulatedNotice(),
+        if (_failed)
+          ReportMessage(
+            icon: Icons.cloud_off_outlined,
+            title: 'Could not load the map',
+            message: 'Check the internet connection, then try again.',
+            action: FilledButton(onPressed: _load, child: const Text('Try again')),
+          )
+        else if (counts == null)
+          const ReportLoading()
+        else
+          ..._content(context),
+      ],
+    );
+  }
+
+  List<Widget> _content(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final totals = BarangayTotal.of(_kept);
+    final onMap = [for (final b in luisianaBarangays) totals[b.name]?.patients ?? 0];
+    final most = onMap.reduce(math.max);
+    final scale = HeatScale(most, Theme.of(context).brightness == Brightness.dark);
+    final total = totals.values.fold<int>(0, (n, t) => n + t.patients);
+    final reached = luisianaBarangays.where((b) => !(totals[b.name]?.isEmpty ?? true)).length;
+
+    final toggle = SegmentedButton<bool>(
+      segments: const [
+        ButtonSegment(value: false, label: Text('Map'), icon: Icon(Icons.map_outlined)),
+        ButtonSegment(value: true, label: Text('Table'), icon: Icon(Icons.table_rows_outlined)),
+      ],
+      selected: {_table},
+      showSelectedIcon: false,
+      onSelectionChanged: (s) => setState(() => _table = s.first),
+    );
+    final title = totals.isEmpty
+        ? 'No records for this period'
+        : total == 0
+        ? 'Patients from $reached of 23 barangays, too few to count'
+        : '${plural(total, 'patient')} from $reached of 23 barangays';
+    final note =
+        '${_service ?? 'All services'}, ${_span.label}. '
+        '${_service == null ? 'A patient who availed two services is counted once in each. ' : ''}'
+        '${totals.values.any((t) => t.hidden) ? 'Small counts are hidden: "few", or a + after the number.' : ''}';
+
+    if (_table) {
+      final (columns, rows) = _rows;
+      return [
+        ReportPanel(
+          title: title,
+          note: note,
+          trailing: toggle,
+          child: ReportTable(columns: columns, rows: rows),
+        ),
+      ];
+    }
+    return [
+      ReportRow(
+        ReportPanel(
+          title: title,
+          note: note,
+          trailing: toggle,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final map = HeatMap(
+                totals: totals,
+                scale: scale,
+                selected: _selected,
+                hovered: _hovered,
+                onSelect: (b) => setState(() => _selected = b),
+              );
+              // The empty corner of the map holds the legend when there is room.
+              return box.maxWidth >= 760
+                  ? Stack(
+                      children: [
+                        map,
+                        Positioned(
+                          left: 0,
+                          bottom: 0,
+                          width: box.maxWidth * 0.46,
+                          child: HeatLegend(scale: scale),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        map,
+                        const SizedBox(height: 12),
+                        HeatLegend(scale: scale),
+                      ],
+                    );
+            },
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_selected != null) ...[_details(_selected!), const SizedBox(height: 16)],
+            ReportPanel(
+              title: 'By barangay',
+              note: _selected == null ? 'Choose one to see its services' : 'Choose it again to clear',
+              child: _ranking(totals, scale, most),
+            ),
+            const SizedBox(height: 16),
+            ReportPanel(
+              title: 'Not on the map',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final place in const [outsideLuisiana, unknownBarangay])
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(place, style: text.bodyMedium)),
+                          Text(
+                            (totals[place] ?? const BarangayTotal()).label,
+                            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        flex: const (9, 4),
+        breakAt: 1000,
+      ),
+    ];
+  }
+
+  Widget _ranking(Map<String, BarangayTotal> totals, HeatScale scale, int most) {
+    final names = [for (final b in luisianaBarangays) b.name]
+      ..sort((a, b) {
+        final byCount = (totals[b]?.patients ?? 0).compareTo(totals[a]?.patients ?? 0);
+        return byCount != 0 ? byCount : luisianaOrder(a).compareTo(luisianaOrder(b));
+      });
+    final shown = _showAll ? names : names.take(8);
+    return ValueListenableBuilder(
+      valueListenable: _hovered,
+      builder: (context, hovered, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final name in shown)
+            BarRow(
+              key: ValueKey(name),
+              name: name,
+              value: (totals[name] ?? const BarangayTotal()).label,
+              share: most == 0 ? 0 : (totals[name]?.patients ?? 0) / most,
+              selected: name == _selected || name == hovered,
+              onHover: (on) => _hovered.value = on ? name : null,
+              onTap: () => setState(() => _selected = _selected == name ? null : name),
+            ),
+          TextButton(
+            onPressed: () => setState(() => _showAll = !_showAll),
+            child: Text(_showAll ? 'Show the top 8' : 'Show all 23 barangays'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static int luisianaOrder(String name) => luisianaBarangays.indexWhere((b) => b.name == name);
+
+  /// The services availed by the patients of one barangay, whatever the service filter is.
+  Widget _details(String barangay) {
+    final rows = [
+      for (final c in _counts!)
+        if (c.barangay == barangay) c,
+    ]..sort((a, b) => (b.patients ?? 0).compareTo(a.patients ?? 0));
+    final most = rows.fold<int>(0, (m, c) => math.max(m, c.patients ?? 0));
+    return ReportPanel(
+      title: barangay,
+      note: 'Patients by service availed',
+      trailing: IconButton(
+        tooltip: 'Clear',
+        icon: const Icon(Icons.close),
+        onPressed: () => setState(() => _selected = null),
+      ),
+      child: rows.isEmpty
+          ? const Text('No records in this period.')
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final c in rows)
+                  BarRow(
+                    name: c.service,
+                    value: c.patients == null ? 'few' : '${c.patients}',
+                    share: most == 0 ? 0 : (c.patients ?? 0) / most,
+                    selected: c.service == _service,
+                  ),
+              ],
+            ),
+    );
+  }
 }

@@ -1,36 +1,482 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/widgets/placeholder_page.dart';
+import '../../core/constants.dart';
+import '../../core/luisiana_shapes.dart';
+import '../../core/widgets/app_dropdown.dart';
+import '../../core/widgets/simulated_data_label.dart';
+import '../../data/models/forecast.dart';
+import '../../data/models/reports.dart';
+import '../../data/repositories/reports_source.dart';
+import '../reports/widgets/charts.dart';
+import '../reports/widgets/report_page.dart';
+import '../reports/widgets/save_csv.dart';
+import 'trend_chart.dart';
 
-/// Possible disease trends (Fig. 19). Owner: Daniel Alexander M. Virtusio.
-/// PLACEHOLDER: replace the PlaceholderPage with the real screen; keep the checklist until it is done.
-class PredictionScreen extends StatelessWidget {
-  const PredictionScreen({super.key});
+/// Possible disease trends (Fig. 19). Simulated data only, for staff to review.
+/// No outbreak declaration, no alert, no patient prioritization.
+class PredictionScreen extends StatefulWidget {
+  const PredictionScreen({super.key, required this.source});
+
+  final ReportsSource source;
 
   @override
-  Widget build(BuildContext context) => PlaceholderPage(
-    const ScreenSpec(
+  State<PredictionScreen> createState() => _PredictionScreenState();
+}
+
+class _PredictionScreenState extends State<PredictionScreen> {
+  List<ReportData> _choices = const [];
+  ReportData? _data;
+  List<WeeklyCount>? _rows;
+  String? _barangay, _category;
+  bool _failed = false;
+  int _request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final request = ++_request;
+    setState(() {
+      _rows = null;
+      _failed = false;
+    });
+    try {
+      final choices = await widget.source.weeklyData();
+      final data = choices.contains(_data) ? _data! : choices.first;
+      final rows = await widget.source.weeklyCounts(data);
+      if (!mounted || request != _request) return;
+      setState(() {
+        _choices = choices;
+        _data = data;
+        _rows = rows;
+      });
+    } on Object {
+      if (mounted && request == _request) setState(() => _failed = true);
+    }
+  }
+
+  List<String> get _categories => {for (final r in _rows ?? const <WeeklyCount>[]) r.category}.toList()..sort();
+
+  Future<void> _export(String category, List<WeekPoint> weeks, Forecast f) async {
+    final test = weeks.length - ForecastRules.testWeeks;
+    final saved = saveCsv('intakequeue-possible-trend.csv', [
+      [AppText.simulatedLabel],
+      ['Dataset', _data!.name],
+      ['Barangay', _barangay ?? 'All barangays'],
+      ['Diagnosis category', category],
+      ['Method used', f.method.label],
+      ['MAE, moving average', f.maeBaseline.toStringAsFixed(2)],
+      ['MAE, linear regression', f.maeModel.toStringAsFixed(2)],
+      [],
+      ['Year', 'Week', 'Part', 'Simulated cases', 'Moving average', 'Linear regression'],
+      for (final (i, w) in weeks.indexed)
+        [
+          w.year,
+          w.week,
+          i < test ? 'past' : 'test',
+          w.cases,
+          if (i >= test) ...[f.testBaseline[i - test].toStringAsFixed(2), f.testModel[i - test].toStringAsFixed(2)],
+        ],
+      [],
+      ['Weeks ahead', 'Forecast by ${f.method.label}'],
+      for (final (i, v) in f.next.indexed) [i + 1, v.toStringAsFixed(2)],
+    ]);
+    if (!saved) return;
+    try {
+      await widget.source.logExport('prediction', simulated: true);
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Downloaded, but the export was not logged.')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = _rows;
+    final categories = _categories;
+    final category = categories.contains(_category) ? _category : categories.firstOrNull;
+    final weeks = rows == null || category == null
+        ? const <WeekPoint>[]
+        : weeklySeries(rows, barangay: _barangay, category: category);
+    final forecast = Forecast.of([for (final w in weeks) w.cases]);
+
+    return ReportPage(
       title: 'Possible disease trends',
-      figures: 'Fig. 19',
-      owner: Owner.daniel,
-      purpose: 'Weekly counts per barangay and diagnosis category, with a simple forecast for staff to review.',
-      note: 'Simulated data · possible trend for staff review · not a diagnosis',
-      checklist: [
-        'Choose a simulated dataset, a barangay and a diagnosis category',
-        'Chart: weekly counts with the forecast for the next weeks',
-        'Method: moving-average baseline vs one simple model (e.g. linear regression); keep the one with the lower error (MAE) on the last settings.prediction_holdout_weeks weeks; show both errors',
-        'Name the method honestly on screen; never call it AI diagnosis',
-        'Counts, not rates; no outbreak declarations; no automatic patient prioritization',
-        'Every chart carries the simulated-data label',
-        'Staff review note: \'Reviewed by\' and date (optional)',
+      subtitle: 'Weekly cases by barangay and category, with a forecast for staff to review.',
+      actions: [
+        OutlinedButton.icon(
+          onPressed: forecast == null ? null : () => _export(category!, weeks, forecast),
+          icon: const Icon(Icons.download_outlined),
+          label: const Text('Export CSV'),
+        ),
       ],
-      database: [
-        'weekly_case_counts(from, to)',
-        'simulated_weekly_counts',
-        'prediction_runs, prediction_run_barangays, prediction_points',
-        'system_settings',
+      filters: [
+        AppDropdown<String>(
+          key: ValueKey(('barangay', _barangay)),
+          label: 'Barangay',
+          value: _barangay ?? '',
+          items: [
+            ('', 'All barangays'),
+            for (final b in luisianaBarangays) (b.name, b.name),
+            (outsideLuisiana, outsideLuisiana),
+          ],
+          onChanged: (b) => setState(() => _barangay = b == '' ? null : b),
+        ),
+        AppDropdown<String>(
+          key: ValueKey(('category', category, categories.length)),
+          label: 'Diagnosis category',
+          value: category,
+          items: [for (final c in categories) (c, c)],
+          onChanged: (c) => setState(() => _category = c),
+        ),
+        AppDropdown<ReportData>(
+          key: ValueKey((_data, _choices.length)),
+          label: 'Simulated dataset',
+          value: _data,
+          items: [for (final c in _choices) (c, c.name)],
+          onChanged: (d) {
+            _data = d;
+            _load();
+          },
+        ),
       ],
-      links: [],
-    ),
+      children: [
+        const Align(alignment: Alignment.centerLeft, child: SimulatedDataLabel()),
+        const SizedBox(height: 16),
+        if (_failed)
+          ReportMessage(
+            icon: Icons.cloud_off_outlined,
+            title: 'Could not load the trend',
+            message: 'Check the internet connection, then try again.',
+            action: FilledButton(onPressed: _load, child: const Text('Try again')),
+          )
+        else if (rows == null)
+          const ReportLoading()
+        else if (forecast == null)
+          ReportMessage(
+            icon: Icons.hourglass_empty,
+            title: 'Not enough data; no prediction',
+            message: 'At least ${ForecastRules.minWeeks} weeks are needed. This dataset has ${weeks.length}.',
+          )
+        else ...[
+          ReportRow(
+            _Categories(
+              rows: rows,
+              barangay: _barangay,
+              categories: categories,
+              selected: category!,
+              onSelect: (c) => setState(() => _category = c),
+            ),
+            _Result(category: category, barangay: _barangay, weeks: weeks, forecast: forecast),
+            flex: const (3, 9),
+            breakAt: 1000,
+          ),
+          const SizedBox(height: 16),
+          ReportRow(_Comparison(forecast), _Steps(forecast), breakAt: 640),
+          const SizedBox(height: 16),
+          _Weeks(weeks, forecast),
+        ],
+      ],
+    );
+  }
+}
+
+/// Every category at a glance; choose one to open it.
+class _Categories extends StatelessWidget {
+  const _Categories({
+    required this.rows,
+    required this.barangay,
+    required this.categories,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<WeeklyCount> rows;
+  final String? barangay;
+  final List<String> categories;
+  final String selected;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return ReportPanel(
+      title: 'Categories',
+      note: 'Weekly cases, each on its own scale',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final c in categories)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Builder(
+                builder: (context) {
+                  final weeks = weeklySeries(rows, barangay: barangay, category: c);
+                  final up = Forecast.of([for (final w in weeks) w.cases])?.isPossibleIncrease ?? false;
+                  return Material(
+                    color: c == selected ? scheme.primaryContainer : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => onSelect(c),
+                      child: Semantics(
+                        button: true,
+                        selected: c == selected,
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                c,
+                                style: text.bodyMedium?.copyWith(
+                                  height: 1.25,
+                                  fontWeight: c == selected ? FontWeight.w700 : FontWeight.w400,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Sparkline([for (final w in weeks) w.cases]),
+                              if (up) ...[
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Icon(Icons.trending_up, size: 18, color: forecastColor(context)),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        'Possible increase',
+                                        style: text.bodySmall?.copyWith(color: scheme.onSurface),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Result extends StatelessWidget {
+  const _Result({required this.category, required this.barangay, required this.weeks, required this.forecast});
+
+  final String category;
+  final String? barangay;
+  final List<WeekPoint> weeks;
+  final Forecast forecast;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final f = forecast, up = f.isPossibleIncrease, amber = forecastColor(context);
+    return ReportPanel(
+      title: category,
+      note: '${barangay ?? 'All barangays'}, simulated cases per week',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(up ? Icons.trending_up : Icons.trending_flat, size: 34, color: up ? amber : scheme.primary),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        up ? 'Possible increasing trend, for review' : 'No increase in the forecast',
+                        style: text.headlineSmall,
+                      ),
+                      Text(
+                        'Next ${ForecastRules.horizon} weeks: about ${f.nextAverage.toStringAsFixed(1)} a week. '
+                        'Last ${ForecastRules.averageWeeks} weeks: ${f.recentAverage.toStringAsFixed(1)} a week.',
+                        style: text.bodyLarge,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 20,
+            runSpacing: 4,
+            children: [
+              _key(context, scheme.primary, 'Simulated cases', dashed: false),
+              _key(context, amber, 'Forecast (${f.method.label.toLowerCase()})', dashed: true),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TrendChart(key: ValueKey((category, barangay)), weeks: weeks, forecast: f),
+        ],
+      ),
+    );
+  }
+
+  Widget _key(BuildContext context, Color color, String label, {required bool dashed}) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 0; i < (dashed ? 3 : 1); i++) ...[
+        Container(width: dashed ? 6 : 24, height: 3, color: color),
+        if (dashed && i < 2) const SizedBox(width: 3),
+      ],
+      const SizedBox(width: 8),
+      Text(label, style: Theme.of(context).textTheme.bodySmall),
+    ],
   );
+}
+
+/// The error of each method on the test weeks. The shorter bar is the method used.
+class _Comparison extends StatelessWidget {
+  const _Comparison(this.forecast);
+
+  final Forecast forecast;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = forecast;
+    final most = math.max(0.01, math.max(f.maeBaseline, f.maeModel));
+    final scheme = Theme.of(context).colorScheme;
+    Widget row(ForecastMethod m, double mae) => BarRow(
+      name: m == f.method ? '${m.label} (used)' : m.label,
+      value: mae.toStringAsFixed(2),
+      share: mae / most,
+      selected: m == f.method,
+      color: m == f.method ? scheme.primary : scheme.outline,
+    );
+    return ReportPanel(
+      title: 'Which method was closer',
+      note: 'Mean absolute error (MAE) on the last ${ForecastRules.testWeeks} weeks, in cases. Shorter is better.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row(ForecastMethod.movingAverage, f.maeBaseline),
+          row(ForecastMethod.linearRegression, f.maeModel),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              f.method == ForecastMethod.linearRegression
+                  ? 'Linear regression was closer, so it makes the forecast.'
+                  : 'Linear regression was not closer, so the simpler moving average makes the forecast.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How the forecast is made, in order.
+class _Steps extends StatelessWidget {
+  const _Steps(this.forecast);
+
+  final Forecast forecast;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final steps = [
+      'Keep the last ${ForecastRules.testWeeks} weeks aside as a test.',
+      'Forecast them by the average of ${ForecastRules.averageWeeks} weeks, and by a straight line through ${ForecastRules.lineWeeks} weeks.',
+      'Use the method with the lower error.',
+      'Refit it on all weeks and forecast the next ${ForecastRules.horizon}.',
+    ];
+    return ReportPanel(
+      title: 'How it was computed',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, s) in steps.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: scheme.primary, width: 2),
+                    ),
+                    child: Text('${i + 1}', style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700, height: 1)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(s, style: text.bodyMedium)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The numbers behind the chart.
+class _Weeks extends StatelessWidget {
+  const _Weeks(this.weeks, this.forecast);
+
+  final List<WeekPoint> weeks;
+  final Forecast forecast;
+
+  @override
+  Widget build(BuildContext context) {
+    final test = weeks.length - ForecastRules.testWeeks;
+    final from = math.max(0, weeks.length - ForecastRules.lineWeeks);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        shape: const Border(),
+        title: const Text('Show the numbers'),
+        childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        children: [
+          ReportTable(
+            columns: const ['Week', 'Simulated cases', 'Moving average', 'Linear regression'],
+            rows: [
+              for (var i = from; i < weeks.length; i++)
+                [
+                  'Week ${weeks[i].week}, ${weeks[i].year}',
+                  '${weeks[i].cases}',
+                  i < test ? '' : forecast.testBaseline[i - test].toStringAsFixed(1),
+                  i < test ? '' : forecast.testModel[i - test].toStringAsFixed(1),
+                ],
+              for (final (i, v) in forecast.next.indexed)
+                [
+                  '${plural(i + 1, 'week')} ahead',
+                  '',
+                  forecast.method == ForecastMethod.movingAverage ? v.toStringAsFixed(1) : '',
+                  forecast.method == ForecastMethod.linearRegression ? v.toStringAsFixed(1) : '',
+                ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
