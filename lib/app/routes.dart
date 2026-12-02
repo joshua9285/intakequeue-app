@@ -17,6 +17,9 @@ class Routes {
 
   // Patient site (patient account)
   static const patient = '/patient';
+
+  /// Basic information, asked once right after the account is made.
+  static const patientSetup = '/patient/setup';
   static const patientBook = '/patient/book';
   static const patientAppointments = '/patient/appointments';
   static const patientQueue = '/patient/queue';
@@ -26,6 +29,7 @@ class Routes {
 
   // Staff site
   static const staffLogin = '/staff/login';
+  static const staffRegister = '/staff/register';
   static const staffChangePassword = '/staff/change-password';
   static const staff = '/staff';
   static const desk = '/staff/desk';

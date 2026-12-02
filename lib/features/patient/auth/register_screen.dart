@@ -1,37 +1,51 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
-import '../../../core/widgets/placeholder_page.dart';
+import '../../../core/constants.dart';
+import '../../../core/widgets/create_account_form.dart';
+import '../../../core/widgets/login_form.dart';
 
 /// Create a patient account (Fig. 2). Owner: Jane Arianne A. Gaela.
-/// PLACEHOLDER: replace the PlaceholderPage with the real screen; keep the checklist until it is done.
-class RegisterScreen extends StatelessWidget {
+/// Privacy notice, then the login; the basic information follows on [Routes.patientSetup].
+class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => PlaceholderPage(
-    const ScreenSpec(
-      title: 'Create a patient account',
-      figures: 'Fig. 2',
-      owner: Owner.jane,
-      purpose: 'A patient makes an account for themself (the account holder) and enters basic information only.',
-      checklist: [
-        'Email and password (password at least 8 characters, typed twice)',
-        'Basic information: last, first, middle name, suffix, birthdate, sex, barangay (23 + Outside Luisiana), purok or street, mobile number',
-        'Guardian name and contact appear and become required when the patient is under 18',
-        'Show the Data Privacy consent notice (AppText.consentNotice); the Create button stays off until the patient agrees',
-        'No medical history, symptoms or screening questions (clinical information is staff-only)',
-        'On success: Supabase sign-up, then insert the own patients row and patient_consents; go to the patient home',
-        'Errors: email already used, weak password, required fields, invalid mobile number (core/utils/validators.dart)',
-        'Possible duplicate (same name and birthdate) is flagged for the admin, not blocked',
+  State<RegisterScreen> createState() => _RegisterScreenState();
+}
+
+enum _Step { notice, declined, form, confirmEmail }
+
+class _RegisterScreenState extends State<RegisterScreen> {
+  _Step _step = _Step.notice;
+
+  void _go(_Step step) => setState(() => _step = step);
+
+  @override
+  Widget build(BuildContext context) => AuthCard(
+    title: switch (_step) {
+      _Step.notice => 'Data Privacy Notice',
+      _Step.declined => 'Registration stopped',
+      _Step.form => 'Create a patient account',
+      _Step.confirmEmail => 'Check your email',
+    },
+    subtitle: switch (_step) {
+      _Step.notice => AppText.consentNotice,
+      _Step.declined => 'Nothing was saved. You can still be served as a walk-in at the RHU.',
+      _Step.form => 'Your login first. Your basic information comes next.',
+      _Step.confirmEmail => 'Open the link we sent to confirm your email, then log in to continue.',
+    },
+    children: [
+      if (_step == _Step.notice) ...[
+        FilledButton(onPressed: () => _go(_Step.form), child: const Text('I agree')),
+        const SizedBox(height: 8),
+        OutlinedButton(onPressed: () => _go(_Step.declined), child: const Text('I do not agree')),
       ],
-      database: [
-        'auth.signUp (metadata: account_type patient, mobile_number)',
-        'patients (insert own row, relationship self)',
-        'consent_notices, patient_consents',
-        'ref_barangay',
-      ],
-      links: [PageLink('Back to log in', Routes.login)],
-    ),
+      if (_step == _Step.form) CreateAccountForm(isStaff: false, onConfirmEmail: () => _go(_Step.confirmEmail)),
+      const SizedBox(height: 8),
+      TextButton(onPressed: () => context.go(Routes.login), child: const Text('Back to log in')),
+      TextButton(onPressed: () => context.go(Routes.landing), child: const Text('Back to home')),
+    ],
   );
 }

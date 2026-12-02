@@ -12,7 +12,7 @@ class LoginScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AuthCard(
-      title: 'Log in',
+      title: 'Patient log in',
       subtitle: 'Book appointments and follow your queue number at RHU Luisiana.',
       children: [
         const LoginForm(submitLabel: 'Log in'),

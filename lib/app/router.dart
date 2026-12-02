@@ -19,6 +19,7 @@ import '../features/display/display_screen.dart';
 import '../features/patient/appointments/appointments_screen.dart';
 import '../features/patient/auth/forgot_password_screen.dart';
 import '../features/patient/auth/login_screen.dart';
+import '../features/patient/auth/patient_setup_screen.dart';
 import '../features/patient/auth/register_screen.dart';
 import '../features/patient/booking/book_appointment_screen.dart';
 import '../features/patient/dashboard/patient_dashboard_screen.dart';
@@ -32,6 +33,7 @@ import '../features/reports/barangay_map/barangay_map_screen.dart';
 import '../features/reports/dashboard/dashboard_screen.dart';
 import '../features/staff/auth/change_password_screen.dart';
 import '../features/staff/auth/staff_login_screen.dart';
+import '../features/staff/auth/staff_register_screen.dart';
 import '../features/staff/corrections/corrections_screen.dart';
 import '../features/staff/desk/check_in_screen.dart';
 import '../features/staff/desk/close_day_screen.dart';
@@ -72,6 +74,8 @@ GoRouter buildRouter(SessionController session) {
       page(Routes.register, (_) => const RegisterScreen()),
       page(Routes.forgotPassword, (_) => const ForgotPasswordScreen()),
       page(Routes.staffLogin, (_) => const StaffLoginScreen()),
+      page(Routes.staffRegister, (_) => const StaffRegisterScreen()),
+      page(Routes.patientSetup, (_) => const PatientSetupScreen()),
       page(Routes.display, (_) => const _Plain(child: DisplayPickerScreen())),
       GoRoute(
         path: '${Routes.display}/:stationCode',

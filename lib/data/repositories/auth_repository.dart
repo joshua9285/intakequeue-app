@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/new_account.dart';
 import '../models/staff_profile.dart';
 
 /// Sign-in, sign-out and the staff profile lookup (Fig. 2 and 7).
@@ -14,8 +15,54 @@ class AuthRepository {
 
   Stream<AuthState> get authChanges => _client.auth.onAuthStateChange;
 
-  Future<void> signInWithPassword({required String email, required String password}) =>
-      _client.auth.signInWithPassword(email: email.trim(), password: password);
+  /// Email goes straight to Supabase Auth. A mobile number or username goes through the `login`
+  /// Edge Function, which looks up the email on the server and checks the password.
+  Future<void> signIn({required String identifier, required String password}) async {
+    final name = identifier.trim();
+    if (name.contains('@')) {
+      await _client.auth.signInWithPassword(email: name, password: password);
+      return;
+    }
+    final isNumber = RegExp(r'^[+0-9][0-9\s-]*$').hasMatch(name);
+    try {
+      final response = await _client.functions.invoke(
+        'login',
+        body: {'identifier': isNumber ? cleanNumber(name) : name, 'password': password},
+      );
+      await _client.auth.setSession((response.data as Map)['refresh_token'] as String);
+    } on FunctionException catch (e) {
+      final code = e.details is Map ? (e.details as Map)['error'] as String? : null;
+      throw AuthException(code ?? 'unavailable', code: code ?? 'unavailable');
+    }
+  }
+
+  /// The database trigger makes the profile: a patient, or PENDING staff that an admin must approve.
+  Future<bool> signUp(NewAccount account) async {
+    final response = await _client.auth.signUp(
+      email: account.email.trim(),
+      password: account.password,
+      data: account.metadata,
+    );
+    // With email confirmation on, an email that is already used comes back without identities.
+    if (response.session == null && (response.user?.identities?.isEmpty ?? false)) {
+      throw const AuthException('User already registered', code: 'user_already_exists');
+    }
+    return response.session != null;
+  }
+
+  /// True once the patient's own record and privacy consent are saved.
+  Future<bool> hasOwnPatientRecord() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return false;
+    final rows = await _client
+        .from('patients')
+        .select('id, patient_consents!inner(id)')
+        .eq('account_user_id', userId)
+        .eq('relationship_to_holder', 'self')
+        .eq('patient_consents.consent_type', 'data_privacy')
+        .limit(1);
+    return rows.isNotEmpty;
+  }
 
   Future<void> signOut() => _client.auth.signOut();
 

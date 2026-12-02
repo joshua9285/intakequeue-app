@@ -234,5 +234,5 @@ Visits and queue records change only through the functions of migration 14 (chec
 
 1. Done: migrations applied to the hosted project and checked with the Supabase security and performance advisors.
 2. Make the first admin by SQL. No screen can create it, because approval needs an existing admin.
-3. Enter the reference rows and import the datasets.
-4. Build the login Edge Function with the login screens.
+3. Run `supabase/seed.sql` (barangays and the draft privacy notice; registration needs both), then enter the other reference rows and import the datasets.
+4. Deploy `supabase/functions/login` with JWT verification off (`supabase functions deploy login --no-verify-jwt`). It checks the password itself.

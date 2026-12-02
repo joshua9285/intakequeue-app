@@ -50,7 +50,7 @@ class StaffShell extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('${AppText.appName} · Staff'),
+        title: const Text('${AppText.appName} · Admin / Staff'),
         actions: [
           if (session.staff != null)
             Padding(

@@ -45,6 +45,7 @@ const routeRules = <RouteRule>[
   RouteRule(Routes.register, Access.guestOnly),
   RouteRule(Routes.forgotPassword, Access.guestOnly),
   RouteRule(Routes.staffLogin, Access.guestOnly),
+  RouteRule(Routes.staffRegister, Access.guestOnly),
   RouteRule(Routes.patient, Access.patient),
   RouteRule(Routes.staff, Access.staff),
   RouteRule(Routes.desk, Access.staff, _deskTeam),
@@ -124,7 +125,11 @@ String? guardRedirect(Uri uri, SessionSnapshot s) {
       return (from != null && canOpen(from, s)) ? from : homeFor(s);
 
     case Access.patient:
-      if (s.kind == UserKind.patient) return null;
+      if (s.kind == UserKind.patient) {
+        // Basic information and consent come before anything else on the patient site (Fig. 2).
+        if (s.needsDetails) return path == Routes.patientSetup ? null : Routes.patientSetup;
+        return path == Routes.patientSetup ? Routes.patient : null;
+      }
       if (!s.isLoggedIn) return _withFrom(Routes.login, uri);
       return homeFor(s); // staff opening a patient page
 

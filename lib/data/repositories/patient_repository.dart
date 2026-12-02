@@ -1,0 +1,70 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// A barangay to choose from (`ref_barangay`).
+typedef Barangay = ({String code, String name, bool isOutside});
+
+/// The account holder's own record and consent (Fig. 2).
+class PatientRepository {
+  PatientRepository(this._client);
+
+  final SupabaseClient _client;
+
+  Future<List<Barangay>> barangays() async {
+    final rows = await _client
+        .from('ref_barangay')
+        .select('psgc10, barangay_name, rhu_label, is_outside_luisiana')
+        .eq('is_active', true)
+        .order('sort_order', ascending: true);
+    return [
+      for (final r in rows)
+        (
+          code: r['psgc10'] as String,
+          name: (r['rhu_label'] ?? r['barangay_name']) as String,
+          isOutside: r['is_outside_luisiana'] as bool,
+        ),
+    ];
+  }
+
+  /// Saves the basic information, then the privacy consent. Safe to try again when the second step failed.
+  Future<void> saveOwnRecord(
+    Map<String, dynamic> details, {
+    required String consentBy,
+    required bool isGuardian,
+  }) async {
+    final userId = _client.auth.currentUser!.id;
+    final existing = await _client
+        .from('patients')
+        .select('id')
+        .eq('account_user_id', userId)
+        .eq('relationship_to_holder', 'self')
+        .limit(1);
+    final int id;
+    if (existing.isNotEmpty) {
+      id = existing.first['id'] as int;
+    } else {
+      final row = await _client
+          .from('patients')
+          .insert({...details, 'account_user_id': userId, 'relationship_to_holder': 'self'})
+          .select('id')
+          .single();
+      id = row['id'] as int;
+    }
+    final notices = await _client
+        .from('consent_notices')
+        .select('id')
+        .eq('consent_type', 'data_privacy')
+        .eq('language', 'en')
+        .isFilter('effective_to', null)
+        .order('effective_from', ascending: false)
+        .limit(1);
+    await _client.from('patient_consents').insert({
+      'patient_id': id,
+      'notice_id': notices.isEmpty ? null : notices.first['id'],
+      'consent_type': 'data_privacy',
+      'is_granted': true,
+      'granted_by_name': consentBy,
+      'granted_by_relationship': isGuardian ? 'guardian' : 'self',
+      'channel': 'online',
+    });
+  }
+}

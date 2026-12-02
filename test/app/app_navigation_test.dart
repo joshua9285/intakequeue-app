@@ -20,9 +20,10 @@ Future<void> open(WidgetTester tester, FakeSession session, String location) asy
 void main() {
   testWidgets('landing page shows the two ways in', (tester) async {
     await open(tester, FakeSession(), Routes.landing);
-    expect(find.text('Create an account'), findsOneWidget);
-    expect(find.text('Log in'), findsOneWidget);
-    expect(find.text('Staff'), findsOneWidget);
+    expect(find.text('Enter as patient'), findsOneWidget);
+    await tester.tap(find.text('Enter as admin or staff'));
+    await tester.pumpAndSettle();
+    expect(find.text('Admin / Staff log in'), findsOneWidget);
   });
 
   testWidgets('a guest opening a patient page gets the log in, then lands on the page after logging in', (
@@ -67,7 +68,7 @@ void main() {
     expect(find.text('Admin'), findsWidgets);
     await tester.tap(find.byTooltip('Log out'));
     await tester.pumpAndSettle();
-    expect(find.text('Staff log in'), findsOneWidget);
+    expect(find.text('Admin / Staff log in'), findsOneWidget);
   });
 
   testWidgets('the public display opens without logging in', (tester) async {
