@@ -44,8 +44,8 @@ import '../features/staff/desk/check_in_screen.dart';
 import '../features/staff/desk/close_day_screen.dart';
 import '../features/staff/desk/desk_screen.dart';
 import '../features/staff/exceptions/exceptions_screen.dart';
-import '../features/staff/home/staff_home_screen.dart';
 import '../features/staff/outage/outage_screen.dart';
+import '../data/repositories/station_queue_source.dart';
 import '../features/staff/queue/station_queue_screen.dart';
 import '../features/staff/service/service_screen.dart';
 import '../features/staff/walk_in/walk_in_screen.dart';
@@ -59,12 +59,14 @@ import 'theme.dart';
 /// Builds the app's router. Every navigation passes through [guardRedirect] (role_guard.dart),
 /// and the router re-checks whenever the session changes (log in, log out, role change).
 /// [display] feeds the public queue display; [myQueue] feeds the patient's My queue page;
-/// [portal] feeds the other patient pages (Home, Book, My appointments, Family, Account).
+/// [portal] feeds the other patient pages (Home, Book, My appointments, Family, Account);
+/// [queue] feeds the staff station queue.
 GoRouter buildRouter(
   SessionController session, {
   required DisplaySource display,
   required MyQueueSource myQueue,
   required PatientPortalSource portal,
+  required StationQueueSource queue,
 }) {
   GoRoute page(String path, Widget Function(GoRouterState s) build) =>
       GoRoute(path: path, builder: (context, state) => build(state));
@@ -150,12 +152,16 @@ GoRouter buildRouter(
         builder: (context, state, child) => StaffShell(location: state.uri.path, child: child),
         routes: [
           // Mark Joshua: desk and stations
-          page(Routes.staff, (_) => const StaffHomeScreen()),
+          // "My station" opens the station queue, which has every station one tap away.
+          page(Routes.staff, (_) => StationQueueScreen(source: queue)),
           page(Routes.desk, (_) => const DeskScreen()),
           page(Routes.deskCheckIn, (_) => const CheckInScreen()),
           page(Routes.deskWalkIn, (_) => const WalkInScreen()),
           page(Routes.deskCloseDay, (_) => const CloseDayScreen()),
-          page('/staff/station/:stationId', (s) => StationQueueScreen(stationId: s.pathParameters['stationId']!)),
+          page(
+            '/staff/station/:stationId',
+            (s) => StationQueueScreen(source: queue, stationId: s.pathParameters['stationId']),
+          ),
           page(
             '/staff/station/:stationId/visit/:visitId',
             (s) => ServiceScreen(stationId: s.pathParameters['stationId']!, visitId: s.pathParameters['visitId']!),

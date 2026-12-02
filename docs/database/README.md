@@ -1,6 +1,6 @@
 # IntakeQueue database
 
-Structure only: **every table is empty**. The 14 migrations are applied to the hosted Supabase project; put further changes in new migration files.
+The 14 migrations are applied to the hosted Supabase project; put further changes in new migration files. The tables hold placeholder settings and sample data from `supabase/samples/` (run `delete_samples.sql` there before pilot testing).
 
 - [erd.md](erd.md): diagrams of how the tables connect
 - [data-dictionary.md](data-dictionary.md): every table, column, type and rule

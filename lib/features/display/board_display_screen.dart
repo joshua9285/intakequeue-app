@@ -34,26 +34,45 @@ class BoardDisplayScreen extends StatelessWidget {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, size) {
-                  final cards = [for (final b in snapshot.boards) _StationCard(board: b, tall: size.maxWidth >= 900)];
-                  if (cards.isEmpty) {
+                  if (snapshot.boards.isEmpty) {
                     return Center(child: Text('No stations are set up yet.', style: text.headlineSmall));
                   }
-                  // A TV: the stations side by side, filling the screen. Smaller screens: a scrolling list.
-                  return size.maxWidth >= 900
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final (i, c) in cards.indexed) ...[
-                              if (i > 0) const SizedBox(width: 16),
-                              Expanded(child: c),
+                  // Wide screen (a TV): every station side by side. Medium window: a 2-column grid that
+                  // still fits all stations without scrolling. Phone: one scrolling column.
+                  final columns = size.maxWidth >= 900 ? snapshot.boards.length : (size.maxWidth >= 560 ? 2 : 1);
+                  final rows = (snapshot.boards.length / columns).ceil();
+                  final fits = columns > 1 && size.maxHeight / rows >= 200;
+                  final big = size.maxWidth >= 900;
+                  Widget card(DisplayBoard b) => _StationCard(board: b, tall: fits, big: big);
+                  if (!fits) {
+                    return ListView.separated(
+                      itemCount: snapshot.boards.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (_, i) => card(snapshot.boards[i]),
+                    );
+                  }
+                  return Column(
+                    children: [
+                      for (var r = 0; r < rows; r++) ...[
+                        if (r > 0) const SizedBox(height: 16),
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (var c = 0; c < columns; c++) ...[
+                                if (c > 0) const SizedBox(width: 16),
+                                Expanded(
+                                  child: r * columns + c < snapshot.boards.length
+                                      ? card(snapshot.boards[r * columns + c])
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
                             ],
-                          ],
-                        )
-                      : ListView.separated(
-                          itemCount: cards.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 12),
-                          itemBuilder: (_, i) => cards[i],
-                        );
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
                 },
               ),
             ),
@@ -67,17 +86,22 @@ class BoardDisplayScreen extends StatelessWidget {
 }
 
 class _StationCard extends StatelessWidget {
-  const _StationCard({required this.board, required this.tall});
+  const _StationCard({required this.board, required this.tall, this.big = false});
 
   final DisplayBoard board;
 
-  /// True on a TV, where the card fills the screen height.
+  /// True when the card fills the height it is given (TV or grid).
   final bool tall;
+
+  /// True on a TV, where the number can be very large.
+  final bool big;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = Theme.of(context).extension<QueueStatusColors>()!;
+    // Grid on a medium window: less text around the number so the number stays big.
+    final compact = tall && !big;
     final current = board.calling.firstOrNull;
     final next = board.next.take(3).toList();
     final more = board.waitingCount - next.length;
@@ -86,7 +110,7 @@ class _StationCard extends StatelessWidget {
       fit: BoxFit.scaleDown,
       child: Text(
         current?.label ?? '—',
-        style: text.displayLarge?.copyWith(color: Colors.white, fontSize: tall ? 120 : 80),
+        style: text.displayLarge?.copyWith(color: Colors.white, fontSize: big ? 120 : 80),
       ),
     );
 
@@ -94,7 +118,7 @@ class _StationCard extends StatelessWidget {
       value: current?.label,
       builder: (context, flash) => AnimatedContainer(
         duration: const Duration(milliseconds: 400),
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(compact ? 12 : 20),
         decoration: displayPanel(flash: flash, flashColor: colors.called),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,12 +128,14 @@ class _StationCard extends StatelessWidget {
               textAlign: TextAlign.center,
               style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Now serving',
-              textAlign: TextAlign.center,
-              style: text.titleLarge?.copyWith(color: colors.called, fontWeight: FontWeight.w700),
-            ),
+            if (!compact) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Now serving',
+                textAlign: TextAlign.center,
+                style: text.titleLarge?.copyWith(color: colors.called, fontWeight: FontWeight.w700),
+              ),
+            ],
             if (tall) Expanded(child: Center(child: number)) else Center(child: number),
             if (current?.isPriority ?? false)
               Center(child: DisplayBadge('Priority', colors.priority.withValues(alpha: .5))),
@@ -117,23 +143,37 @@ class _StationCard extends StatelessWidget {
               const SizedBox(height: 8),
               Center(child: DisplayBadge('Paused', colors.called.withValues(alpha: .6))),
             ],
-            const SizedBox(height: 12),
-            Text(
-              'Next',
-              textAlign: TextAlign.center,
-              style: text.titleLarge?.copyWith(color: colors.waiting),
-            ),
-            Text(
-              next.isEmpty ? 'No one waiting' : next.map((n) => n.isPriority ? '${n.label} (P)' : n.label).join('   '),
-              textAlign: TextAlign.center,
-              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            if (more > 0)
+            SizedBox(height: compact ? 4 : 12),
+            if (compact)
               Text(
-                '+ $more more',
+                next.isEmpty
+                    ? 'No one waiting'
+                    : 'Next: ${next.map((n) => n.isPriority ? '${n.label} (P)' : n.label).join('  ')}${more > 0 ? '  +$more' : ''}',
                 textAlign: TextAlign.center,
-                style: text.titleMedium?.copyWith(color: Colors.white70),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              )
+            else ...[
+              Text(
+                'Next',
+                textAlign: TextAlign.center,
+                style: text.titleLarge?.copyWith(color: colors.waiting),
               ),
+              Text(
+                next.isEmpty
+                    ? 'No one waiting'
+                    : next.map((n) => n.isPriority ? '${n.label} (P)' : n.label).join('   '),
+                textAlign: TextAlign.center,
+                style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              if (more > 0)
+                Text(
+                  '+ $more more',
+                  textAlign: TextAlign.center,
+                  style: text.titleMedium?.copyWith(color: Colors.white70),
+                ),
+            ],
           ],
         ),
       ),

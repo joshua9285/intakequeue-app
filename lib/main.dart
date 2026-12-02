@@ -8,6 +8,7 @@ import 'config/supabase_config.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/my_queue_repository.dart';
 import 'data/repositories/patient_portal_repository.dart';
+import 'data/repositories/station_queue_repository.dart';
 
 /// Start: connect to Supabase, restore the saved login, then show the app.
 /// Run with: flutter run -d chrome
@@ -23,6 +24,7 @@ Future<void> main() async {
       theme: await ThemeController.load(),
       myQueue: SupabaseMyQueueSource(Supabase.instance.client),
       portal: SupabasePatientPortalSource(Supabase.instance.client),
+      queue: SupabaseStationQueueSource(Supabase.instance.client),
     ),
   );
 }
