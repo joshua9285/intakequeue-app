@@ -72,8 +72,13 @@ void main() {
   });
 
   testWidgets('the public display opens without logging in', (tester) async {
-    await open(tester, FakeSession(), Routes.displayFor('VITALS'));
-    expect(find.text('Now serving · VITALS'), findsOneWidget);
+    await open(tester, FakeSession(), Routes.display);
+    expect(find.text('RHU Luisiana: Now serving'), findsOneWidget);
+    expect(find.text('Sample numbers', findRichText: true), findsNothing);
+    expect(find.textContaining('Sample numbers'), findsOneWidget);
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go(Routes.displayFor('ST1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Now calling'), findsOneWidget);
   });
 
   testWidgets('the prediction screen carries the simulated-data label', (tester) async {

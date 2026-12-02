@@ -1,0 +1,249 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme.dart';
+import '../../core/utils/formatting.dart';
+import 'display_board.dart';
+
+/// Connection state shown on every display screen.
+class LiveStatus {
+  const LiveStatus({required this.sample, required this.reconnecting, required this.now, this.lastUpdate});
+
+  final bool sample;
+
+  /// The connection dropped; the numbers on screen are from [lastUpdate].
+  final bool reconnecting;
+  final DateTime now;
+  final DateTime? lastUpdate;
+
+  /// "Live · last update 9:42 AM", "Sample numbers · …" or "Reconnecting · last update 9:42 AM".
+  String get line {
+    final when = lastUpdate == null ? '' : ' · last update ${Fmt.time(lastUpdate!)}';
+    if (reconnecting) return 'Reconnecting$when';
+    return '${sample ? 'Sample numbers' : 'Live'}$when';
+  }
+}
+
+/// Listens to the display source and rebuilds with the latest snapshot. Keeps the last numbers on
+/// screen when the connection drops, and ticks a clock every 15 seconds.
+class LiveDisplay extends StatefulWidget {
+  const LiveDisplay({super.key, required this.source, required this.builder});
+
+  final DisplaySource source;
+  final Widget Function(BuildContext context, DisplaySnapshot snapshot, LiveStatus status) builder;
+
+  @override
+  State<LiveDisplay> createState() => _LiveDisplayState();
+}
+
+class _LiveDisplayState extends State<LiveDisplay> {
+  StreamSubscription<DisplaySnapshot>? _sub;
+  Timer? _clock;
+  DisplaySnapshot? _snapshot;
+  DateTime? _lastUpdate;
+  bool _reconnecting = false;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+    _clock = Timer.periodic(const Duration(seconds: 15), (_) => setState(() => _now = DateTime.now()));
+  }
+
+  @override
+  void didUpdateWidget(LiveDisplay old) {
+    super.didUpdateWidget(old);
+    if (old.source != widget.source) _listen();
+  }
+
+  void _listen() {
+    _sub?.cancel();
+    _sub = widget.source.watch().listen(
+      (s) => setState(() {
+        _snapshot = s;
+        _lastUpdate = DateTime.now();
+        _reconnecting = false;
+      }),
+      onError: (_) => setState(() => _reconnecting = true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _clock?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final snapshot = _snapshot;
+    if (snapshot == null) {
+      return Center(
+        child: _reconnecting
+            ? Text('Connecting to the queue…', style: Theme.of(context).textTheme.headlineSmall)
+            : const CircularProgressIndicator(),
+      );
+    }
+    final status = LiveStatus(
+      sample: widget.source.isSample,
+      reconnecting: _reconnecting,
+      now: _now,
+      lastUpdate: _lastUpdate,
+    );
+    return widget.builder(context, snapshot, status);
+  }
+}
+
+/// Title on the left, clock and connection line on the right. On a narrow screen the clock moves
+/// under the title so the title keeps its width.
+class DisplayHeader extends StatelessWidget {
+  const DisplayHeader({super.key, required this.title, required this.status, this.onLongPressTitle});
+
+  final String title;
+  final LiveStatus status;
+
+  /// Hidden action for whoever sets up the TV (long-press the title).
+  final VoidCallback? onLongPressTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final heading = GestureDetector(
+      onLongPress: onLongPressTitle,
+      child: Text(title, style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w800)),
+    );
+    return LayoutBuilder(
+      builder: (context, size) => size.maxWidth >= 700
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: heading),
+                const SizedBox(width: 16),
+                ClockAndStatus(status),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [heading, const SizedBox(height: 8), ClockAndStatus(status, alignEnd: false)],
+            ),
+    );
+  }
+}
+
+/// Clock and connection line.
+class ClockAndStatus extends StatelessWidget {
+  const ClockAndStatus(this.status, {super.key, this.alignEnd = true});
+
+  final LiveStatus status;
+  final bool alignEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = Theme.of(context).extension<QueueStatusColors>()!;
+    return Column(
+      crossAxisAlignment: alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        Text(Fmt.time(status.now), style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+        Text(
+          status.line,
+          style: text.titleMedium?.copyWith(
+            color: status.reconnecting ? colors.skipped : Colors.white70,
+            fontWeight: status.reconnecting ? FontWeight.w700 : null,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Disruption messages and "station paused", shown only while there is something to say.
+class NoticeBanner extends StatelessWidget {
+  const NoticeBanner(this.messages, {super.key});
+
+  final List<String> messages;
+
+  @override
+  Widget build(BuildContext context) {
+    if (messages.isEmpty) return const SizedBox.shrink();
+    final colors = Theme.of(context).extension<QueueStatusColors>()!;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: colors.called.withValues(alpha: .18), borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        children: [
+          for (final m in messages)
+            Text(
+              m,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(color: colors.called, fontWeight: FontWeight.w700),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Highlights its child for a few seconds whenever [value] changes (a new number is called).
+class FlashOnChange extends StatefulWidget {
+  const FlashOnChange({super.key, required this.value, required this.builder});
+
+  final String? value;
+  final Widget Function(BuildContext context, bool flash) builder;
+
+  @override
+  State<FlashOnChange> createState() => _FlashOnChangeState();
+}
+
+class _FlashOnChangeState extends State<FlashOnChange> {
+  Timer? _timer;
+  bool _flash = false;
+
+  @override
+  void didUpdateWidget(FlashOnChange old) {
+    super.didUpdateWidget(old);
+    if (old.value != null && widget.value != null && old.value != widget.value) {
+      _flash = true;
+      _timer?.cancel();
+      _timer = Timer(const Duration(seconds: 4), () => setState(() => _flash = false));
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _flash);
+}
+
+/// Small coloured label: "Priority", "Paused".
+class DisplayBadge extends StatelessWidget {
+  const DisplayBadge(this.label, this.color, {super.key});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
+    child: Text(
+      label,
+      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+    ),
+  );
+}
+
+/// The panel look shared by station cards.
+BoxDecoration displayPanel({required bool flash, required Color flashColor}) => BoxDecoration(
+  color: flash ? flashColor.withValues(alpha: .22) : Colors.white.withValues(alpha: .05),
+  borderRadius: BorderRadius.circular(20),
+  border: Border.all(color: flash ? flashColor : Colors.white12, width: 3),
+);
