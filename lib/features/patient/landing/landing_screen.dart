@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,13 +42,17 @@ class _LandingScreenState extends State<LandingScreen> {
     final scheme = Theme.of(context).colorScheme;
     final hero = scheme.brightness == Brightness.dark ? Palette.night : Palette.line;
     return Scaffold(
-      appBar: PublicBar(color: hero, edge: _edge(context), onHome: _toTop),
+      appBar: PublicBar(onHome: _toTop),
       body: SingleChildScrollView(
         controller: _scroll,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Band(color: hero, padding: const EdgeInsets.only(top: 8, bottom: 40), child: _Hero(side: _side)),
+            _Band(
+              color: hero,
+              padding: const EdgeInsets.only(top: 20, bottom: 24),
+              child: _Hero(side: _side),
+            ),
             const _Band(child: LandingVisit()),
             _Band(color: scheme.surfaceContainer, child: const _TwoSides()),
             const _Band(child: _Help()),
@@ -62,16 +64,10 @@ class _LandingScreenState extends State<LandingScreen> {
   }
 }
 
-/// Side space: 20 on phones, growing with the window.
-double _gutter(BuildContext context) => (MediaQuery.sizeOf(context).width * 0.05).clamp(20.0, 96.0);
+/// Side space, the same as on the queue display. The content uses the rest of the width.
+double _gutter(BuildContext context) => MediaQuery.sizeOf(context).width >= 700 ? 24 : 20;
 
-/// Where the content starts: the side space, or more when the window is wider than the content.
-double _edge(BuildContext context) =>
-    math.max(_gutter(context), (MediaQuery.sizeOf(context).width - _maxContent) / 2);
-
-const _maxContent = 1480.0;
-
-/// A full-width strip whose content stays readable on very wide screens.
+/// A full-width strip.
 class _Band extends StatelessWidget {
   const _Band({required this.child, this.color, this.padding});
 
@@ -81,16 +77,12 @@ class _Band extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final y = (MediaQuery.sizeOf(context).width * 0.06).clamp(48.0, 96.0);
+    final y = (MediaQuery.sizeOf(context).width * 0.05).clamp(40.0, 72.0);
     return ColoredBox(
       color: color ?? Colors.transparent,
       child: Padding(
-        padding: (padding ?? EdgeInsets.symmetric(vertical: y)).add(
-          EdgeInsets.symmetric(horizontal: _gutter(context)),
-        ),
-        child: Center(
-          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: _maxContent), child: child),
-        ),
+        padding: (padding ?? EdgeInsets.symmetric(vertical: y)).add(EdgeInsets.symmetric(horizontal: _gutter(context))),
+        child: child,
       ),
     );
   }
@@ -118,24 +110,26 @@ class _Hero extends StatelessWidget {
         const SizedBox(height: 10),
         Semantics(
           header: true,
-          child: Text(
-            'Know your place\nin line.',
-            style: text.displayLarge?.copyWith(
-              fontSize: (size.width * 0.056).clamp(42.0, 88.0),
-              height: 1.0,
-              letterSpacing: -1.5,
+          // Shrinks rather than breaking into more lines.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Know your place\nin line.',
+              style: text.displayLarge?.copyWith(
+                fontSize: wide ? (size.width * 0.06).clamp(56.0, 132.0) : 42.0,
+                height: 1.0,
+                letterSpacing: -1.5,
+              ),
             ),
           ),
         ),
         const SizedBox(height: 14),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Text(
-            'Book a visit and follow your queue number online. '
-            'No phone? Register at the RHU desk and watch the queue display.',
-            textAlign: TextAlign.justify,
-            style: text.bodyLarge,
-          ),
+        Text(
+          'Book a visit and follow your queue number online. '
+          'No phone? Register at the RHU desk and watch the queue display.',
+          textAlign: TextAlign.justify,
+          style: text.bodyLarge?.copyWith(fontSize: wide ? (size.width * 0.013).clamp(17.0, 24.0) : 17),
         ),
       ],
     );
@@ -173,10 +167,7 @@ class _Hero extends StatelessWidget {
 
     final choose = Semantics(
       header: true,
-      child: Text(
-        'Choose how you will use IntakeQueue',
-        style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-      ),
+      child: Text('Choose how you will use IntakeQueue', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
     );
 
     if (!wide) {
@@ -206,10 +197,10 @@ class _Hero extends StatelessWidget {
         Row(
           children: [
             Expanded(flex: 10, child: words),
-            const SizedBox(width: 40),
+            const SizedBox(width: 48),
             Expanded(
               flex: 11,
-              child: LandingMap(side: side, height: (size.height - 420).clamp(200.0, 480.0)),
+              child: LandingMap(side: side, height: (size.height - (size.width >= 1200 ? 396 : 472)).clamp(190.0, 1000.0)),
             ),
           ],
         ),
@@ -273,6 +264,49 @@ class _Door extends StatelessWidget {
     final focus = WidgetStateProperty.resolveWith<BorderSide?>(
       (s) => s.contains(WidgetState.focused) ? BorderSide(color: foreground, width: 3) : null,
     );
+    // On wide screens the buttons sit beside the words and fill the door.
+    final beside = MediaQuery.sizeOf(context).width >= 1200;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            ExcludeSemantics(child: Icon(icon, color: foreground, size: 30)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(title, style: text.headlineMedium?.copyWith(color: foreground)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          description,
+          textAlign: TextAlign.justify,
+          style: text.bodyLarge?.copyWith(color: foreground),
+        ),
+      ],
+    );
+    final buttons = [
+      FilledButton(
+        style: FilledButton.styleFrom(backgroundColor: button, foregroundColor: onButton).copyWith(side: focus),
+        onPressed: () => context.go(enter),
+        child: Text(enterLabel),
+      ),
+      TextButton(
+        style: TextButton.styleFrom(
+          foregroundColor: foreground,
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+        ).copyWith(side: focus),
+        onPressed: () => context.go(create),
+        child: Text(
+          createLabel,
+          style: TextStyle(decoration: TextDecoration.underline, decorationColor: foreground),
+        ),
+      ),
+    ];
+    final actions = beside
+        ? Column(mainAxisSize: MainAxisSize.min, children: buttons)
+        : Wrap(spacing: 24, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: buttons);
     return MouseRegion(
       onEnter: (_) => hovered.value = side,
       onExit: (_) => hovered.value = null,
@@ -291,55 +325,19 @@ class _Door extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             border: dark ? Border.all(color: Palette.sky.withValues(alpha: 0.5)) : null,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      ExcludeSemantics(child: Icon(icon, color: foreground, size: 30)),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(title, style: text.headlineMedium?.copyWith(color: foreground)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(description, textAlign: TextAlign.justify, style: text.bodyLarge?.copyWith(color: foreground)),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 24,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: button,
-                      foregroundColor: onButton,
-                    ).copyWith(side: focus),
-                    onPressed: () => context.go(enter),
-                    child: Text(enterLabel),
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: foreground,
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                    ).copyWith(side: focus),
-                    onPressed: () => context.go(create),
-                    child: Text(
-                      createLabel,
-                      style: TextStyle(decoration: TextDecoration.underline, decorationColor: foreground),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+          child: beside
+              ? Row(
+                  children: [
+                    Expanded(child: words),
+                    const SizedBox(width: 24),
+                    actions,
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [words, const SizedBox(height: 14), actions],
+                ),
         ),
       ),
     );
@@ -361,11 +359,7 @@ class _TwoSides extends StatelessWidget {
       'Give your barangay once, when you register.',
       'View patients by barangay and by the health service they availed.',
     ),
-    (
-      'Records',
-      'Keep basic information for you and your family.',
-      'Open only the records your role allows.',
-    ),
+    ('Records', 'Keep basic information for you and your family.', 'Open only the records your role allows.'),
   ];
 
   @override
@@ -388,9 +382,10 @@ class _TwoSides extends StatelessWidget {
       children: [
         Text('One system, two sides', style: text.headlineLarge),
         const SizedBox(height: 12),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Text('Patients and staff work from the same records, so both sides agree.', textAlign: TextAlign.justify, style: text.bodyLarge),
+        Text(
+          'Patients and staff work from the same records, so both sides agree.',
+          textAlign: TextAlign.justify,
+          style: text.bodyLarge,
         ),
         const SizedBox(height: 24),
         for (final (name, patient, staff) in _rows) ...[
@@ -433,10 +428,7 @@ class _Help extends StatelessWidget {
       'Go to the RHU desk. Staff will register you and give you a queue number. '
           'Watch for it on the queue display.',
     ),
-    (
-      'Will other people see my name?',
-      'No. The queue display shows queue numbers and stations only.',
-    ),
+    ('Will other people see my name?', 'No. The queue display shows queue numbers and stations only.'),
     ('What happens to my information?', AppText.consentNotice),
   ];
 
@@ -475,12 +467,19 @@ class _Help extends StatelessWidget {
             children: [
               Expanded(flex: 4, child: heading),
               const SizedBox(width: 48),
-              Expanded(flex: 7, child: Material(type: MaterialType.transparency, child: list)),
+              Expanded(
+                flex: 7,
+                child: Material(type: MaterialType.transparency, child: list),
+              ),
             ],
           )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [heading, const SizedBox(height: 16), Material(type: MaterialType.transparency, child: list)],
+            children: [
+              heading,
+              const SizedBox(height: 16),
+              Material(type: MaterialType.transparency, child: list),
+            ],
           );
   }
 }
@@ -488,22 +487,41 @@ class _Help extends StatelessWidget {
 class _Footer extends StatelessWidget {
   const _Footer();
 
+  static const _lines = [
+    AppText.fullTitle,
+    'Undergraduate thesis prototype for pilot testing, Southern Luzon State University, College of Engineering.',
+    'Patient information is protected under the Data Privacy Act of 2012 (RA 10173).',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: Palette.mist);
+    final wide = MediaQuery.sizeOf(context).width >= 900;
     return _Band(
-      color: Palette.ink,
+      color: Theme.of(context).brightness == Brightness.dark ? Palette.headerDark : Palette.ink,
       padding: const EdgeInsets.symmetric(vertical: 32),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          '${AppText.fullTitle}\n'
-          'Undergraduate thesis prototype for pilot testing, Southern Luzon State University, College of Engineering.\n'
-          'Patient information is protected under the Data Privacy Act of 2012 (RA 10173).',
-          textAlign: TextAlign.justify,
-          style: style,
-        ),
-      ),
+      child: wide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (i, line) in _lines.indexed) ...[
+                  if (i > 0) const SizedBox(width: 48),
+                  Expanded(
+                    child: Text(line, textAlign: TextAlign.justify, style: style),
+                  ),
+                ],
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final line in _lines)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(line, textAlign: TextAlign.justify, style: style),
+                  ),
+              ],
+            ),
     );
   }
 }

@@ -118,6 +118,21 @@ void main() {
     }
   });
 
+  testWidgets('login and sign-up pages fit every width, and lead to the other site', (t) async {
+    for (final width in [320.0, 700.0, 959.0, 960.0, 1366.0, 2560.0]) {
+      size(t, Size(width, 620));
+      for (final route in [Routes.login, Routes.register, Routes.staffLogin, Routes.staffRegister]) {
+        await open(t, FakeSession(), route);
+        expect(t.takeException(), isNull, reason: '$route at $width');
+      }
+    }
+    await open(t, FakeSession(), Routes.login);
+    await press(t, 'RHU personnel? Go to admin or staff');
+    expect(find.text('Admin / Staff log in'), findsOneWidget);
+    await press(t, 'Here for a visit? Go to patient');
+    expect(find.text('Patient log in'), findsOneWidget);
+  });
+
   testWidgets('patient sign-up needs the privacy notice and valid fields', (t) async {
     size(t);
     final session = FakeSession()..signUpLogsIn = false;

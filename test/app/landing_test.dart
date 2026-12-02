@@ -107,6 +107,8 @@ void main() {
         (s.secondary, s.surface),
         (s.secondary, s.surfaceContainer),
         (AppTheme.light.colorScheme.secondary, Palette.line),
+        (AppTheme.light.colorScheme.onSurface, Palette.headerLight),
+        (AppTheme.dark.colorScheme.onSurface, Palette.headerDark),
         (s.onPrimary, s.primary),
         (s.onInverseSurface, s.inverseSurface),
         (Colors.white, Palette.teal),

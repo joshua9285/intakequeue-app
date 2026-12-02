@@ -5,6 +5,7 @@ import '../../app/session.dart';
 import '../../data/models/new_account.dart';
 import '../utils/validators.dart';
 import 'app_notice.dart';
+import 'auth_page.dart';
 import 'login_form.dart';
 
 /// Create-account form for both sites. Staff also give a name, position and a required username.
@@ -26,6 +27,7 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
   final _email = TextEditingController(), _mobile = TextEditingController();
   final _password = TextEditingController(), _confirm = TextEditingController();
   bool _busy = false;
+  bool _showPassword = false;
   String? _error;
 
   @override
@@ -64,7 +66,9 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = authMessage(e));
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not create the account. Check your internet connection and try again.');
+      if (mounted) {
+        setState(() => _error = 'Could not create the account. Check your internet connection and try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -72,16 +76,27 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
 
   Widget _field(
     String label,
+    IconData icon,
     TextEditingController controller,
     String? Function(String?) validator, {
-    bool hidden = false,
+    bool secret = false,
     TextInputType? keyboard,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
     child: TextFormField(
       controller: controller,
-      decoration: InputDecoration(labelText: label),
-      obscureText: hidden,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon),
+        suffixIcon: secret
+            ? IconButton(
+                tooltip: _showPassword ? 'Hide password' : 'Show password',
+                icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                onPressed: () => setState(() => _showPassword = !_showPassword),
+              )
+            : null,
+      ),
+      obscureText: secret && !_showPassword,
       keyboardType: keyboard,
       validator: validator,
     ),
@@ -93,28 +108,38 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.isStaff) ...[
-          _field('Full name', _name, (v) => Validators.required(v, label: 'Full name')),
-          _field('Position', _position, (v) => Validators.required(v, label: 'Position')),
-        ],
-        _field('Email', _email, Validators.email, keyboard: TextInputType.emailAddress),
-        _field(
-          widget.isStaff ? 'Username' : 'Username (optional)',
-          _username,
-          (v) => Validators.username(v, isRequired: widget.isStaff),
+        if (widget.isStaff)
+          FieldPair(
+            _field('Full name', Icons.person_outline, _name, (v) => Validators.required(v, label: 'Full name')),
+            _field('Position', Icons.work_outline, _position, (v) => Validators.required(v, label: 'Position')),
+          ),
+        _field('Email', Icons.mail_outline, _email, Validators.email, keyboard: TextInputType.emailAddress),
+        FieldPair(
+          _field(
+            widget.isStaff ? 'Username' : 'Username (optional)',
+            Icons.alternate_email,
+            _username,
+            (v) => Validators.username(v, isRequired: widget.isStaff),
+          ),
+          _field(
+            'Mobile number (optional)',
+            Icons.phone_outlined,
+            _mobile,
+            Validators.mobileNumber,
+            keyboard: TextInputType.phone,
+          ),
         ),
-        _field('Mobile number (optional)', _mobile, Validators.mobileNumber, keyboard: TextInputType.phone),
-        _field('Password', _password, Validators.password, hidden: true),
-        _field(
-          'Confirm password',
-          _confirm,
-          (v) => v == _password.text ? null : 'Passwords do not match',
-          hidden: true,
+        FieldPair(
+          _field('Password', Icons.lock_outline, _password, Validators.password, secret: true),
+          _field(
+            'Confirm password',
+            Icons.lock_outline,
+            _confirm,
+            (v) => v == _password.text ? null : 'Passwords do not match',
+            secret: true,
+          ),
         ),
-        if (_error != null) ...[
-          AppNotice(_error!),
-          const SizedBox(height: 12),
-        ],
+        if (_error != null) ...[AppNotice(_error!), const SizedBox(height: 12)],
         FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Creating account...' : 'Create account')),
       ],
     ),

@@ -14,6 +14,10 @@ abstract final class Palette {
   /// [ink] made darker, for the dark page and the dark card.
   static const night = Color(0xFF0F2229);
   static const nightCard = Color(0xFF163039);
+
+  /// Headers: a bit darker than the page, [line] in light mode and [night] in dark mode.
+  static const headerLight = Color(0xFFC6D3D9);
+  static const headerDark = Color(0xFF0A181E);
 }
 
 /// IntakeQueue look: Material 3, the team palette in light and dark, large readable type.
@@ -120,7 +124,10 @@ class AppTheme {
         bodySmall: t.bodySmall?.copyWith(fontSize: 14, height: 1.45, letterSpacing: 0),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: dark ? Palette.nightCard : Colors.white,
+        backgroundColor: dark ? Palette.headerDark : Palette.headerLight,
+        foregroundColor: scheme.onSurface,
+        iconTheme: IconThemeData(color: scheme.onSurface),
+        actionsIconTheme: IconThemeData(color: scheme.onSurface),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 1,

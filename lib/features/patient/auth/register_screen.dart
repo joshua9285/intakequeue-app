@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
 import '../../../core/constants.dart';
+import '../../../core/widgets/auth_page.dart';
 import '../../../core/widgets/create_account_form.dart';
-import '../../../core/widgets/login_form.dart';
 
 /// Create a patient account (Fig. 2). Owner: Jane Arianne A. Gaela.
 /// Privacy notice, then the login; the basic information follows on [Routes.patientSetup].
@@ -23,7 +23,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void _go(_Step step) => setState(() => _step = step);
 
   @override
-  Widget build(BuildContext context) => AuthCard(
+  Widget build(BuildContext context) => AuthPage(
+    side: AuthSide.patient,
+    step: _step == _Step.notice || _step == _Step.declined ? 0 : 1,
+    formWidth: 720,
     title: switch (_step) {
       _Step.notice => 'Data Privacy Notice',
       _Step.declined => 'Registration stopped',
@@ -45,7 +48,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (_step == _Step.form) CreateAccountForm(isStaff: false, onConfirmEmail: () => _go(_Step.confirmEmail)),
       const SizedBox(height: 8),
       TextButton(onPressed: () => context.go(Routes.login), child: const Text('Back to log in')),
-      TextButton(onPressed: () => context.go(Routes.landing), child: const Text('Back to home')),
     ],
   );
 }

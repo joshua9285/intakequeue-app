@@ -21,6 +21,8 @@ void main() {
   testWidgets('landing page shows the two ways in', (tester) async {
     await open(tester, FakeSession(), Routes.landing);
     expect(find.text('Enter as patient'), findsOneWidget);
+    await tester.ensureVisible(find.text('Enter as admin or staff'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Enter as admin or staff'));
     await tester.pumpAndSettle();
     expect(find.text('Admin / Staff log in'), findsOneWidget);
