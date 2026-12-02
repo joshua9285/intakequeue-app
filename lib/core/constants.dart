@@ -1,0 +1,19 @@
+/// Text and values shared by many screens.
+class AppText {
+  const AppText._();
+
+  static const appName = 'IntakeQueue';
+  static const fullTitle = 'Integrated Queue Management and Barangay Health Service Mapping System';
+  static const siteName = 'Rural Health Unit of Luisiana, Laguna';
+
+  /// Must appear on every prediction output (AGENTS.md, Chapter I Definitions).
+  static const simulatedLabel = 'Simulated data · possible trend for staff review · not a diagnosis';
+
+  /// Shown before any patient information is saved (RA 10173). Final wording is approved by the RHU.
+  static const consentNotice =
+      'IntakeQueue collects your name, birthdate, sex, barangay, contact number and guardian (for minors) '
+      'only to schedule your visit and manage the queue at the Rural Health Unit of Luisiana. '
+      'Your information is kept private under the Data Privacy Act of 2012 (RA 10173). '
+      'Only authorized RHU staff can see it. You may ask to correct, get a copy of, or delete your data '
+      'from your account at any time.';
+}

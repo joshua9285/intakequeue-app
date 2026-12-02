@@ -1,0 +1,191 @@
+<title>IntakeQueue Build Roadmap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a team status board shown to three researchers and their adviser
+   IDEA a clinic duty roster: lanes per person, days across, stamped done/doing
+   PICTURE swimlane timeline, one lane per member, blocks filled by real progress
+   COLOUR white ground, RHU green #0A7F53 lead, per-person hues for lanes, coral for blocked
+   TYPE Inter Tight 700 + Inter
+   LAYOUT title + figures row, full-width timeline, then four task columns (two at 720, one on phone) */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1512);--ink:light-dark(#10201a,#e7f0ec);--mute:light-dark(#55665f,#9fb2aa);--line:light-dark(#dfe7e3,#24322c);--soft:light-dark(#f2f7f4,#14201b);--green:#0A7F53;--jane:light-dark(#0A7F53,#3fc794);--mark:light-dark(#2457c5,#7aa2ff);--dan:light-dark(#b45f06,#f0a44a);--all:light-dark(#5b4bb7,#a99bff);--warn:light-dark(#c8341c,#ff8a73)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px)}
+h2{font-size:24px;margin-bottom:6px}
+.lede{color:var(--mute);max-width:68ch;margin:10px 0 0}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:end}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:10px}
+.fig{border-top:3px solid var(--c,var(--green));padding-top:8px}
+.fig b{display:block;font:700 30px/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.fig span{font-size:13px;color:var(--mute)}
+.bar{height:5px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c,var(--green))}
+.status{font-size:13px;color:var(--mute);margin-top:14px}
+.status.err{color:var(--warn)}
+.scroll{overflow-x:auto;margin-top:22px;border:1px solid var(--line);border-radius:10px}
+.gantt{display:grid;grid-template-columns:120px repeat(14,minmax(52px,1fr));min-width:860px;font-size:13px}
+.gantt .h{padding:8px 4px;border-bottom:1px solid var(--line);color:var(--mute);text-align:center;line-height:1.25;white-space:nowrap}
+.gantt .h b{display:block;color:var(--ink);font-weight:600}
+.gantt .h.now{background:color-mix(in srgb,var(--green) 12%,transparent)}
+.gantt .h.we{background:var(--soft)}
+.gantt .h.adv,.gantt .h.adv b{color:var(--warn)}
+.gantt .lane{padding:10px 10px;font-weight:600;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.gantt .lane i{width:10px;height:10px;border-radius:50%;background:var(--c)}
+.blk{margin:5px 3px;border-radius:6px;border:1.5px solid var(--c);position:relative;overflow:hidden;min-height:38px;padding:4px 7px;font-size:12.5px;line-height:1.2;display:flex;flex-direction:column;justify-content:center}
+.blk .fill{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--c) 22%,transparent);z-index:0}
+.blk span{position:relative;font-weight:600}
+.blk small{position:relative;color:var(--mute);font-size:12px}
+.blk.done{background:var(--c);color:var(--bg)}
+.blk.done small{color:var(--bg)}
+.key{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--mute);margin-top:10px}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:18px}
+.col h3{font:700 18px/1.2 "Inter Tight",sans-serif;margin:0 0 2px;color:var(--c)}
+.col .who{font-size:13px;color:var(--mute);margin-bottom:10px}
+.task{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:9px 0;border-top:1px solid var(--line);align-items:start}
+.task .t{font-size:14.5px;line-height:1.35}
+.task .m{font-size:12.5px;color:var(--mute);margin-top:2px}
+.task .m.blocked{color:var(--warn)}
+.task.done .t{color:var(--mute);text-decoration:line-through}
+.st{font:600 12px/1 Inter,sans-serif;border:1.5px solid var(--c);color:var(--c);background:transparent;border-radius:999px;padding:6px 9px;cursor:pointer;min-width:58px;min-height:30px}
+.st.doing{background:color-mix(in srgb,var(--c) 18%,transparent)}
+.st.done{background:var(--c);color:var(--bg)}
+.st:disabled{cursor:default;opacity:.8}
+.st:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.par{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:14px}
+.par div{background:var(--soft);border-radius:10px;padding:14px 16px}
+.par b{display:block;margin-bottom:4px}
+.par p{margin:0;font-size:14.5px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin-top:16px}
+@media(max-width:1000px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.top{grid-template-columns:1fr}.par{grid-template-columns:1fr}}
+@media(max-width:560px){.cols{grid-template-columns:1fr}}
+</style>
+
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>IntakeQueue 12-day sprint</h1>
+      <p class="lede">Dec 2 to 13: a working prototype covering every part of the scope, shown to the adviser on Monday, Dec 14. Only Dec 2–3 has to go in order; after that all three build at the same time. With 12 days, the main flow gets the most time and the secondary screens are built simple.</p>
+    </div>
+    <div class="figs" id="figs"></div>
+  </div>
+  <div class="status" id="status">Loading progress…</div>
+
+  <div class="scroll"><div class="gantt" id="gantt"></div></div>
+  <div class="key"><span>Filled part of a block = share of its tasks done</span><span>Grey = weekend</span><span>Green = today</span><span>Red = adviser check, Dec 14</span></div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <h2>Tasks by person</h2>
+  <p class="lede" style="margin-top:0">Tap a status to move it: To do → Doing → Done. A red line means the task is waiting on someone else's task.</p>
+  <div class="cols" id="cols"></div>
+</div></div>
+
+<div class="band" style="background:var(--soft)"><div class="wrap">
+  <h2>What runs at the same time</h2>
+  <div class="par">
+    <div><b>Dec 2–3 go in order</b><p>Jane's pull request puts the app skeleton on top of Alexander's database. Alexander loads the reference data and test staff logins; Mark Joshua pulls and runs the app. Everything else waits on this.</p></div>
+    <div><b>Dec 3–10 run in parallel</b><p>Alexander's queue functions are already written, so screens connect to them directly. Alexander writes the repositories and reviews every migration. Nobody waits for a finished screen.</p></div>
+    <div><b>Dec 11–13 come together</b><p>Full run-through with made-up data, host the build and freeze it on Saturday, keep Sunday as a buffer and rehearse. Pilot, surveys and Chapters 4–5 come after the adviser approves.</p></div>
+  </div>
+  <p class="note">Days are a proposed plan made Dec 2, 2026; move tasks between days as the team needs. Progress is saved in this page for everyone who has edit access.</p>
+</div></div>
+
+<script>
+{
+const DAYS=[["Wed","Dec 2"],["Thu","Dec 3"],["Fri","Dec 4"],["Sat","Dec 5"],["Sun","Dec 6"],["Mon","Dec 7"],["Tue","Dec 8"],["Wed","Dec 9"],["Thu","Dec 10"],["Fri","Dec 11"],["Sat","Dec 12"],["Sun","Dec 13"],["Mon","Dec 14"],["After","Dec 14"]];
+const PEOPLE={jane:{name:"Jane",full:"Jane Arianne A. Gaela",role:"Patient site, display, admin",c:"var(--jane)"},mark:{name:"Mark Joshua",full:"Mark Joshua B. Cajayon",role:"Staff site: desk and stations",c:"var(--mark)"},dan:{name:"Alexander",full:"Daniel Alexander M. Virtusio",role:"Database, reports, map, prediction",c:"var(--dan)"},all:{name:"Everyone",full:"All three",role:"Testing, pilot, evaluation",c:"var(--all)"}};
+// [id, owner, block, fromDay, toDay, task, needs]   day 1 = Dec 2 ... 13 = Dec 14, 14 = after
+const TASKS=[
+["P1","all","Prep",0,0,"System flowchart (22 figures) and Chapter I–III revisions"],
+["P2","all","Prep",0,0,"Database: Daniel's 14 migrations live on Supabase, ERD and data dictionary"],
+["P3","all","Prep",0,0,"App skeleton: router, role guard, theme, 40 placeholder screens"],
+["P4","all","Prep",0,0,"Supabase project and GitHub repo set up"],
+["J1","jane","Setup",1,1,"Push the app skeleton to GitHub as a pull request on top of main"],
+["J2","jane","Setup",1,1,"Teammates pull main after the merge and run flutter pub get"],
+["J3","jane","Patient site",2,3,"Registration with consent notice and guardian for minors; patient login (Fig. 2–3)","D1"],
+["J4","jane","Patient site",2,3,"Public display layout on the dark theme, numbers only (Fig. 15)"],
+["J5","jane","Patient site",4,5,"Book, cancel and reschedule appointments (Fig. 4–5)","D3"],
+["J6","jane","Patient site",5,6,"My queue status, live","D6"],
+["J7","jane","Patient site",6,7,"Family members, profile, privacy request, simple version (Fig. 6, 17)"],
+["J8","jane","Admin",7,8,"Admin: services, stations, schedules, lists, settings (Fig. 16)"],
+["J9","jane","Admin",8,9,"Admin: staff accounts, patient records, duplicates, data requests, simulated data, audit log (simple lists)","D5"],
+["J10","jane","Integrate",9,10,"Public display reads queue_board live","D6"],
+["J11","jane","Integrate",10,11,"End-to-end run: patient books → desk → stations → display","M4"],
+["J12","jane","Demo",12,12,"Demo script and walkthrough order for the adviser"],
+["M1","mark","Setup",1,2,"Pull main, run the app; staff login, change password, station choice (Fig. 7)","D2"],
+["M2","mark","Front desk",2,3,"Check in booked patients with check_in_appointment (Fig. 8)","D3"],
+["M3","mark","Front desk",3,4,"Walk-in registration and priority with register_walk_in (Fig. 9)","D3"],
+["M4","mark","Stations",4,6,"Station queue: call_next_patient, recall, skip, requeue (Fig. 10–11)","D3"],
+["M5","mark","Stations",6,7,"Service screen: start, vitals, diagnosis category, transfer, complete (Fig. 12)","D3"],
+["M6","mark","Stations",8,8,"Exceptions and corrections: record_emergency, close_visit, reopen_step (Fig. 13)"],
+["M7","mark","Stations",8,9,"Close day, disruptions, outage encoding (Fig. 14, 21)"],
+["M8","mark","Integrate",9,10,"Live queue updates across all stations","D6"],
+["M9","mark","Integrate",10,11,"End-to-end run with Jane; fix desk and station bugs","J11"],
+["D1","dan","Setup",1,1,"Load reference data: barangays, stations, services, routes, slots, settings, priority groups"],
+["D2","dan","Setup",1,1,"Test staff logins: admin, front desk, health staff (approved, with stations)","D1"],
+["D3","dan","Data layer",1,2,"Repositories in lib/data for the patient, desk and station screens","D1"],
+["D4","dan","Data layer",2,4,"Made-up test patients and appointments; check RLS for each role"],
+["D5","dan","Data layer",5,6,"Repositories for admin screens; review migration PRs"],
+["D6","dan","Data layer",5,6,"Realtime on queue tables for the display and stations"],
+["D7","dan","Reports",6,8,"Dashboard: patient volume and waiting time (Fig. 18)"],
+["D8","dan","Reports",7,9,"Barangay map: patients by barangay and service (Fig. 18, 20)"],
+["D9","dan","Prediction",9,11,"Possible trends: moving average vs. simple model on simulated data (Fig. 19)","D8"],
+["D10","dan","Prediction",11,11,"Database checks and a backup before the demo"],
+["E1","all","Test",10,10,"Full run-through with made-up data; shared bug list"],
+["E2","all","Test",11,11,"Fix the bug list; host the web build for the demo"],
+["E3","all","Demo",12,12,"Freeze the build and rehearse the demo; Sunday is buffer","E2"],
+["E4","all","Adviser",13,13,"Verification with the adviser","E3"],
+["E5","all","Later",14,14,"After approval: pilot at RHU Luisiana, Likert surveys, Chapters 4–5","E4"]];
+const NEXT={todo:"doing",doing:"done",done:"todo"},LABEL={todo:"To do",doing:"Doing",done:"Done"};
+let state={},artifact=null,canSave=false,saveTimer=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const st=id=>state[id]||"todo";
+const col=d=>Math.max(d,1)+1; // label col 1, Dec 2 = col 2
+function today(){const n=new Date(),d=Math.floor((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(2026,11,2))/864e5)+1;return d>=1&&d<=13?d:0}
+function render(){
+  const td=today();
+  // figures
+  const figs=[["Overall",TASKS.filter(t=>t[1]!=="all"||t[0][0]!=="P")]].concat(["jane","mark","dan"].map(k=>[PEOPLE[k].name,TASKS.filter(t=>t[1]===k),PEOPLE[k].c]));
+  $("figs").innerHTML=figs.map(([n,ts,c])=>{const d=ts.filter(t=>st(t[0])==="done").length,p=Math.round(100*d/ts.length);return`<div class="fig" style="--c:${c||"var(--green)"}"><b>${p}%</b><span>${esc(n)} · ${d}/${ts.length} done</span><div class="bar"><i style="width:${p}%"></i></div></div>`}).join("");
+  // gantt
+  let g=`<div class="h"></div>`;
+  DAYS.forEach(([w,d],i)=>{const cls=(td===i+1?" now":"")+(w==="Sat"||w==="Sun"?" we":"")+(i===12?" adv":"");g+=`<div class="h${cls}"><b>${w}</b>${i===13?"later":d}</div>`});
+  let row=2;
+  for(const k of ["jane","mark","dan","all"]){
+    const blocks=[];for(const t of TASKS.filter(t=>t[1]===k&&t[0][0]!=="P")){let b=blocks.find(b=>b.n===t[2]);if(!b)blocks.push(b={n:t[2],a:t[3],z:t[4],ts:[]});b.a=Math.min(b.a,t[3]);b.z=Math.max(b.z,t[4]);b.ts.push(t)}
+    const ends=[];for(const b of blocks.sort((x,y)=>x.a-y.a)){let r=ends.findIndex(e=>e<b.a);if(r<0){r=ends.length;ends.push(0)}ends[r]=b.z;b.r=r}
+    g+=`<div class="lane" style="grid-row:${row}/span ${ends.length};--c:${PEOPLE[k].c}"><i></i>${esc(PEOPLE[k].name)}</div>`;
+    for(const b of blocks){const d=b.ts.filter(t=>st(t[0])==="done").length,p=Math.round(100*d/b.ts.length);
+      g+=`<div class="blk${p===100?" done":""}" style="grid-row:${row+b.r};grid-column:${col(b.a)}/${col(b.z)+1};--c:${PEOPLE[k].c}"><div class="fill" style="width:${p}%"></div><span>${esc(b.n)}</span><small>${d}/${b.ts.length}</small></div>`}
+    row+=ends.length;
+  }
+  $("gantt").innerHTML=g;
+  // columns
+  $("cols").innerHTML=["jane","mark","dan","all"].map(k=>{const P=PEOPLE[k];
+    return`<div class="col" style="--c:${P.c}"><h3>${esc(P.name)}</h3><div class="who">${esc(P.full)} · ${esc(P.role)}</div>`+TASKS.filter(t=>t[1]===k).map(t=>{
+      const s=st(t[0]),need=t[6],blocked=need&&s!=="done"&&st(need)!=="done",nt=need&&TASKS.find(x=>x[0]===need);
+      const when=t[3]===0?"Done before Dec 2":t[3]===14?"After the adviser check":(t[3]===t[4]?DAYS[t[3]-1][0]+" "+DAYS[t[3]-1][1]:DAYS[t[3]-1][1]+"–"+DAYS[t[4]-1][1].replace("Dec ",""));
+      const m=blocked?`Waiting on ${esc(PEOPLE[nt[1]].name)}: ${esc(nt[5])}`:esc(when);
+      return`<div class="task ${s}"><button class="st ${s}" data-id="${t[0]}" ${canSave?"":"disabled"} aria-label="${esc(t[5])}: ${LABEL[s]}">${LABEL[s]}</button><div><div class="t">${esc(t[5])}</div><div class="m${blocked?" blocked":""}">${m}</div></div></div>`}).join("")+`</div>`}).join("");
+}
+function setStatus(msg,err){const el=$("status");el.textContent=msg;el.className="status"+(err?" err":"")}
+$("cols").addEventListener("click",e=>{const b=e.target.closest(".st");if(!b||!canSave)return;const id=b.dataset.id;state[id]=NEXT[st(id)];if(state[id]==="todo")delete state[id];render();setStatus("Saving…");clearTimeout(saveTimer);saveTimer=setTimeout(save,1200)});
+async function save(){try{await artifact.publish({"state.json":{content:JSON.stringify(state),contentType:"application/json"}});setStatus("Saved for everyone.")}catch(e){const c=e&&e.code;if(c==="conflict")setStatus("Someone else saved at the same moment; the page reloaded with their change. Tap again if needed.",true);else if(c==="not_writer"||c==="not_granted"){canSave=false;render();setStatus("View only: ask Jane for edit access to update progress.",true)}else setStatus("Could not save ("+(c||"error")+"). Try again in a moment.",true)}}
+async function boot(){
+  try{const r=await fetch("state.json",{cache:"no-store"});if(r.ok)state=await r.json()}catch(e){}
+  render();setStatus("Connecting…");
+  try{artifact=window.claude&&await window.claude.use("artifact")}catch(e){artifact=null}
+  canSave=!!artifact;render();
+  setStatus(canSave?"Tap a status to update it. Changes save for everyone.":"View only here. Open it in Claude with edit access to update progress.");
+}
+boot();
+}
+</script>
