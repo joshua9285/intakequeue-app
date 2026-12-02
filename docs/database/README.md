@@ -1,6 +1,6 @@
 # IntakeQueue database
 
-Structure only: **every table is empty**. Nothing has been applied to the hosted Supabase project yet.
+Structure only: **every table is empty**. The 14 migrations are applied to the hosted Supabase project; put further changes in new migration files.
 
 - [erd.md](erd.md): diagrams of how the tables connect
 - [data-dictionary.md](data-dictionary.md): every table, column, type and rule
@@ -232,7 +232,7 @@ Visits and queue records change only through the functions of migration 14 (chec
 
 ## Next steps after approval
 
-1. Commit, then apply the migrations to the hosted project and run the Supabase security and performance advisors.
+1. Done: migrations applied to the hosted project and checked with the Supabase security and performance advisors.
 2. Make the first admin by SQL. No screen can create it, because approval needs an existing admin.
 3. Enter the reference rows and import the datasets.
 4. Build the login Edge Function with the login screens.
