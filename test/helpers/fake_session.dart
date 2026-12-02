@@ -1,4 +1,5 @@
 import 'package:intakequeue_app/app/session.dart';
+import 'package:intakequeue_app/data/models/new_account.dart';
 import 'package:intakequeue_app/data/models/staff_profile.dart';
 import 'package:intakequeue_app/data/models/staff_role.dart';
 
@@ -8,6 +9,10 @@ class FakeSession extends SessionController {
 
   SessionSnapshot _snapshot;
   String? lastEmail;
+  NewAccount? lastAccount;
+
+  /// When false, sign-up waits for the email to be confirmed.
+  bool signUpLogsIn = true;
 
   @override
   SessionSnapshot get snapshot => _snapshot;
@@ -18,10 +23,20 @@ class FakeSession extends SessionController {
   }
 
   @override
-  Future<void> signIn({required String email, required String password}) async {
-    lastEmail = email;
+  Future<void> signIn({required String identifier, required String password}) async {
+    lastEmail = identifier;
     snapshot = const SessionSnapshot.patient();
   }
+
+  @override
+  Future<bool> signUp(NewAccount account) async {
+    lastAccount = account;
+    if (signUpLogsIn) snapshot = const SessionSnapshot.patient(needsDetails: true);
+    return signUpLogsIn;
+  }
+
+  @override
+  Future<void> refresh() async => snapshot = const SessionSnapshot.patient();
 
   @override
   Future<void> signOut() async => snapshot = const SessionSnapshot.guest();

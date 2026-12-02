@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import '../../app/session.dart';
 import '../utils/validators.dart';
 
-/// Email and password form used by the patient login (Fig. 2) and the staff login (Fig. 7).
+/// Log in form (email, mobile number or username) used by the patient login (Fig. 2) and the staff login (Fig. 7).
 /// After a successful sign-in the role guard sends the user to the right home page.
 class LoginForm extends StatefulWidget {
   const LoginForm({super.key, required this.submitLabel});
@@ -37,11 +37,11 @@ class _LoginFormState extends State<LoginForm> {
       _error = null;
     });
     try {
-      await SessionScope.of(context).signIn(email: _email.text, password: _password.text);
+      await SessionScope.of(context).signIn(identifier: _email.text, password: _password.text);
     } on AuthException catch (e) {
-      setState(() => _error = e.message.contains('Invalid login') ? 'Wrong email or password.' : e.message);
+      if (mounted) setState(() => _error = authMessage(e));
     } catch (_) {
-      setState(() => _error = 'Could not log in. Check your internet connection and try again.');
+      if (mounted) setState(() => _error = 'Could not log in. Check your internet connection and try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -58,11 +58,11 @@ class _LoginFormState extends State<LoginForm> {
             TextFormField(
               key: const Key('login-email'),
               controller: _email,
-              decoration: const InputDecoration(labelText: 'Email'),
+              decoration: const InputDecoration(labelText: 'Email, mobile number or username'),
               keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
+              autofillHints: const [AutofillHints.username],
               textInputAction: TextInputAction.next,
-              validator: Validators.email,
+              validator: (v) => Validators.required(v, label: 'Email, mobile number or username'),
             ),
             const SizedBox(height: 14),
             TextFormField(
@@ -98,6 +98,23 @@ class _LoginFormState extends State<LoginForm> {
     );
   }
 }
+
+/// Supabase Auth errors in plain words.
+String authMessage(AuthException e) => switch (e.code) {
+  'invalid_credentials' || 'bad_request' => 'Wrong login or password.',
+  'email_not_confirmed' => 'Confirm your email first. Open the link we sent you, then log in.',
+  'too_many_attempts' || 'over_request_rate_limit' => 'Too many tries. Wait a few minutes and try again.',
+  'over_email_send_rate_limit' => 'Too many confirmation emails were sent. Try again in an hour.',
+  'email_address_not_authorized' ||
+  'email_address_invalid' => 'An email cannot be sent to this address. Use another email.',
+  'user_already_exists' || 'email_exists' => 'This email already has an account. Log in instead.',
+  'weak_password' => 'Choose a stronger password.',
+  'unavailable' => 'Mobile number and username log in is not available right now. Use your email.',
+  _ =>
+    e.message.contains('Database error')
+        ? 'Not saved. The username or mobile number may already be used.'
+        : e.message,
+};
 
 /// Centered card used by the login and sign-up pages.
 class AuthCard extends StatelessWidget {

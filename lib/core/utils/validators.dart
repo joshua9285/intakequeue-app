@@ -20,6 +20,24 @@ class Validators {
     return ok ? null : 'Use 09XXXXXXXXX or +639XXXXXXXXX';
   }
 
+  /// Same rule as `user_profiles.username`: starts with a letter, 3 to 30 characters.
+  static String? username(String? value, {bool isRequired = false}) {
+    final v = (value ?? '').trim();
+    if (v.isEmpty) return isRequired ? 'Username is required' : null;
+    return RegExp(r'^[A-Za-z][A-Za-z0-9._-]{2,29}$').hasMatch(v)
+        ? null
+        : 'Start with a letter; 3 to 30 letters, numbers, dots, dashes or underscores';
+  }
+
+  /// Same rule as `patients.contact_number`: mobile or landline.
+  static String? contactNumber(String? value) {
+    final v = (value ?? '').replaceAll(RegExp(r'[\s-]'), '');
+    if (v.isEmpty) return 'Contact number is required';
+    return RegExp(r'^(09\d{9}|\+639\d{9}|0[2-8]\d{7,9})$').hasMatch(v)
+        ? null
+        : 'Use 09XXXXXXXXX or a landline with area code';
+  }
+
   static String? password(String? value) {
     if (value == null || value.length < 8) return 'Use at least 8 characters';
     return null;

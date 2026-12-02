@@ -1,0 +1,121 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+
+import '../../app/session.dart';
+import '../../data/models/new_account.dart';
+import '../utils/validators.dart';
+import 'login_form.dart';
+
+/// Create-account form for both sites. Staff also give a name, position and a required username.
+class CreateAccountForm extends StatefulWidget {
+  const CreateAccountForm({super.key, required this.isStaff, required this.onConfirmEmail});
+
+  final bool isStaff;
+
+  /// Called when the account is made but its email must be confirmed before logging in.
+  final VoidCallback onConfirmEmail;
+
+  @override
+  State<CreateAccountForm> createState() => _CreateAccountFormState();
+}
+
+class _CreateAccountFormState extends State<CreateAccountForm> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController(), _position = TextEditingController(), _username = TextEditingController();
+  final _email = TextEditingController(), _mobile = TextEditingController();
+  final _password = TextEditingController(), _confirm = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final c in [_name, _position, _username, _email, _mobile, _password, _confirm]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final account = widget.isStaff
+          ? NewAccount.staff(
+              email: _email.text,
+              password: _password.text,
+              username: _username.text,
+              mobileNumber: _mobile.text,
+              fullName: _name.text,
+              position: _position.text,
+            )
+          : NewAccount.patient(
+              email: _email.text,
+              password: _password.text,
+              username: _username.text,
+              mobileNumber: _mobile.text,
+            );
+      final loggedIn = await SessionScope.of(context).signUp(account);
+      // When logged in, the role guard opens the next page by itself.
+      if (!loggedIn && mounted) widget.onConfirmEmail();
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _error = authMessage(e));
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not create the account. Check your internet connection and try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _field(
+    String label,
+    TextEditingController controller,
+    String? Function(String?) validator, {
+    bool hidden = false,
+    TextInputType? keyboard,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: TextFormField(
+      controller: controller,
+      decoration: InputDecoration(labelText: label),
+      obscureText: hidden,
+      keyboardType: keyboard,
+      validator: validator,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Form(
+    key: _formKey,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.isStaff) ...[
+          _field('Full name', _name, (v) => Validators.required(v, label: 'Full name')),
+          _field('Position', _position, (v) => Validators.required(v, label: 'Position')),
+        ],
+        _field('Email', _email, Validators.email, keyboard: TextInputType.emailAddress),
+        _field(
+          widget.isStaff ? 'Username' : 'Username (optional)',
+          _username,
+          (v) => Validators.username(v, isRequired: widget.isStaff),
+        ),
+        _field('Mobile number (optional)', _mobile, Validators.mobileNumber, keyboard: TextInputType.phone),
+        _field('Password', _password, Validators.password, hidden: true),
+        _field(
+          'Confirm password',
+          _confirm,
+          (v) => v == _password.text ? null : 'Passwords do not match',
+          hidden: true,
+        ),
+        if (_error != null) ...[
+          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          const SizedBox(height: 12),
+        ],
+        FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Creating account...' : 'Create account')),
+      ],
+    ),
+  );
+}

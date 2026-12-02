@@ -29,7 +29,7 @@ class PatientShell extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(AppText.appName),
+        title: const Text('${AppText.appName} · Patient'),
         actions: [
           IconButton(
             tooltip: 'Log out',

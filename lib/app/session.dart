@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/models/new_account.dart';
 import '../data/models/staff_profile.dart';
 import '../data/models/staff_role.dart';
 import '../data/repositories/auth_repository.dart';
@@ -27,18 +28,21 @@ enum UserKind {
 /// An unchanging picture of the session, easy to test.
 @immutable
 class SessionSnapshot {
-  const SessionSnapshot._(this.kind, [this.staff]);
+  const SessionSnapshot._(this.kind, {this.staff, this.needsDetails = false});
 
   const SessionSnapshot.loading() : this._(UserKind.loading);
   const SessionSnapshot.guest() : this._(UserKind.guest);
-  const SessionSnapshot.patient() : this._(UserKind.patient);
-  const SessionSnapshot.staff(StaffProfile profile) : this._(UserKind.staff, profile);
-  const SessionSnapshot.inactiveStaff(StaffProfile profile) : this._(UserKind.inactiveStaff, profile);
+  const SessionSnapshot.patient({bool needsDetails = false}) : this._(UserKind.patient, needsDetails: needsDetails);
+  const SessionSnapshot.staff(StaffProfile profile) : this._(UserKind.staff, staff: profile);
+  const SessionSnapshot.inactiveStaff(StaffProfile profile) : this._(UserKind.inactiveStaff, staff: profile);
 
   final UserKind kind;
 
   /// Set for staff and inactive staff only.
   final StaffProfile? staff;
+
+  /// A patient account without its basic information and consent yet.
+  final bool needsDetails;
 
   StaffRole? get role => kind == UserKind.staff ? staff?.role : null;
   bool get isLoggedIn => kind == UserKind.patient || kind == UserKind.staff || kind == UserKind.inactiveStaff;
@@ -49,7 +53,15 @@ class SessionSnapshot {
 abstract class SessionController extends ChangeNotifier {
   SessionSnapshot get snapshot;
 
-  Future<void> signIn({required String email, required String password});
+  /// [identifier] is an email, mobile number or username.
+  Future<void> signIn({required String identifier, required String password});
+
+  /// Makes an account. True when it is logged in at once; false when the email must be confirmed first.
+  Future<bool> signUp(NewAccount account);
+
+  /// Reads the profile again, for example after the basic information is saved.
+  Future<void> refresh();
+
   Future<void> signOut();
 }
 
@@ -67,7 +79,7 @@ class SupabaseSessionController extends SessionController {
   /// Reads the saved login, then follows every sign-in, sign-out and token refresh.
   Future<void> start() async {
     await _reload();
-    _subscription = _auth.authChanges.listen((_) => _reload());
+    _subscription = _auth.authChanges.listen((_) => _reload(), onError: (_) {});
   }
 
   Future<void> _reload() async {
@@ -78,7 +90,7 @@ class SupabaseSessionController extends SessionController {
     try {
       final profile = await _auth.fetchOwnStaffProfile();
       if (profile == null) {
-        _set(const SessionSnapshot.patient());
+        _set(SessionSnapshot.patient(needsDetails: !await _auth.hasOwnPatientRecord()));
       } else if (profile.canWork) {
         _set(SessionSnapshot.staff(profile));
       } else {
@@ -96,10 +108,20 @@ class SupabaseSessionController extends SessionController {
   }
 
   @override
-  Future<void> signIn({required String email, required String password}) async {
-    await _auth.signInWithPassword(email: email, password: password);
+  Future<void> signIn({required String identifier, required String password}) async {
+    await _auth.signIn(identifier: identifier, password: password);
     await _reload();
   }
+
+  @override
+  Future<bool> signUp(NewAccount account) async {
+    final loggedIn = await _auth.signUp(account);
+    if (loggedIn) await _reload();
+    return loggedIn;
+  }
+
+  @override
+  Future<void> refresh() => _reload();
 
   @override
   Future<void> signOut() async {
