@@ -26,8 +26,8 @@ Before a pull request: `flutter analyze` and `flutter test` must pass.
 
 ## Database
 
-The schema is in `supabase/migrations/` and already applied to the hosted project; tables start
-empty. Change it only with a new migration file (`supabase migration new <name>`), then
+The schema is in `supabase/migrations/` and already applied to the hosted project. It holds
+test data from `supabase/samples/`. Change it only with a new migration file (`supabase migration new <name>`), then
 `supabase db push`. Documentation: `docs/database/` (ERD, data dictionary).
 
 ## Where things are
