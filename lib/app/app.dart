@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants.dart';
+import '../features/display/display_board.dart';
+import '../features/display/sample_display_source.dart';
 import 'router.dart';
 import 'session.dart';
 import 'theme.dart';
@@ -10,12 +12,15 @@ import 'theme_mode.dart';
 /// The whole app: one Flutter web build serving the patient site, staff site,
 /// public display, reports and admin, separated by URL and guarded by role.
 class IntakeQueueApp extends StatefulWidget {
-  const IntakeQueueApp({super.key, required this.session, this.theme});
+  const IntakeQueueApp({super.key, required this.session, this.theme, this.display = const SampleDisplaySource()});
 
   final SessionController session;
 
   /// The saved light or dark choice. Follows the device when not given.
   final ThemeController? theme;
+
+  /// Data for the public display. Sample numbers until the live source is connected (roadmap J10).
+  final DisplaySource display;
 
   @override
   State<IntakeQueueApp> createState() => _IntakeQueueAppState();
@@ -23,7 +28,7 @@ class IntakeQueueApp extends StatefulWidget {
 
 class _IntakeQueueAppState extends State<IntakeQueueApp> {
   late final ThemeController _theme = widget.theme ?? ThemeController();
-  late final GoRouter _router = buildRouter(widget.session);
+  late final GoRouter _router = buildRouter(widget.session, display: widget.display);
 
   @override
   void dispose() {

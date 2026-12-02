@@ -15,6 +15,7 @@ import '../features/admin/settings/settings_screen.dart';
 import '../features/admin/simulated_data/simulated_data_screen.dart';
 import '../features/admin/staff_accounts/staff_accounts_screen.dart';
 import '../features/admin/stations/stations_screen.dart';
+import '../features/display/display_board.dart';
 import '../features/display/display_picker_screen.dart';
 import '../features/display/display_screen.dart';
 import '../features/patient/appointments/appointments_screen.dart';
@@ -54,7 +55,8 @@ import 'theme.dart';
 
 /// Builds the app's router. Every navigation passes through [guardRedirect] (role_guard.dart),
 /// and the router re-checks whenever the session changes (log in, log out, role change).
-GoRouter buildRouter(SessionController session) {
+/// [display] feeds the public queue display.
+GoRouter buildRouter(SessionController session, {required DisplaySource display}) {
   GoRoute page(String path, Widget Function(GoRouterState s) build) =>
       GoRoute(path: path, builder: (context, state) => build(state));
 
@@ -77,12 +79,14 @@ GoRouter buildRouter(SessionController session) {
       page(Routes.staffLogin, (_) => const StaffLoginScreen()),
       page(Routes.staffRegister, (_) => const StaffRegisterScreen()),
       page(Routes.patientSetup, (_) => const PatientSetupScreen()),
-      page(Routes.display, (_) => const _Plain(bar: true, child: DisplayPickerScreen())),
+      page(Routes.display, (_) => _Plain(bar: true, child: DisplayPickerScreen(source: display))),
       GoRoute(
-        path: '${Routes.display}/:stationCode',
+        path: '${Routes.display}/:stationId',
         builder: (context, state) => Theme(
           data: AppTheme.display,
-          child: _Plain(child: DisplayScreen(stationCode: state.pathParameters['stationCode']!)),
+          child: _Plain(
+            child: DisplayScreen(stationId: state.pathParameters['stationId']!, source: display),
+          ),
         ),
       ),
       page(

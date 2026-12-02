@@ -13,7 +13,7 @@ class Routes {
   static const register = '/register';
   static const forgotPassword = '/forgot-password';
   static const display = '/display';
-  static String displayFor(String stationCode) => '/display/$stationCode';
+  static String displayFor(String stationId) => '/display/$stationId';
 
   // Patient site (patient account)
   static const patient = '/patient';

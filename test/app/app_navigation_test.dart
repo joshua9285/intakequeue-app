@@ -72,8 +72,9 @@ void main() {
   });
 
   testWidgets('the public display opens without logging in', (tester) async {
-    await open(tester, FakeSession(), Routes.displayFor('VITALS'));
-    expect(find.text('Now serving · VITALS'), findsOneWidget);
+    await open(tester, FakeSession(), Routes.displayFor('ST1'));
+    expect(find.text('Vital Signs'), findsOneWidget);
+    expect(find.text('Now calling'), findsOneWidget);
   });
 
   testWidgets('the prediction screen carries the simulated-data label', (tester) async {
