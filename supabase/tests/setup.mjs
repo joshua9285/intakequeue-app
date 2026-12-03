@@ -64,7 +64,7 @@ await db.exec(`
     select id, '08:00', '10:00', 5 from service_schedules where weekday > 5;
   insert into ref_medical_condition (condition_code, label) values ('sample', 'Sample') on conflict do nothing;
   insert into ref_vaccine (vaccine_code, label, vaccine_group) values ('sample', 'Sample', 'adult');
-  insert into ref_exam_finding (finding_code, body_system, label) values ('sample', 'heart', 'Sample');
+  insert into ref_exam_finding (finding_code, body_system, label) values ('sample', 'heart', 'Sample'), ('other', 'heart', 'Other sample');
   insert into simulated_datasets (name, kind) values ('Sample', 'visits');
 `);
 
