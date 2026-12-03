@@ -57,6 +57,17 @@ Made by `dart run tool/evaluate_forecast.dart`. Do not edit by hand.
 | Urinary Tract Infection | 10 of 24 | 0.27 | 0.27 |
 | Viral hepatitis | 9 of 22 | 0.03 | 0.03 |
 
+## The "possible increase" mark, over the test rounds
+
+How often the cases really rose above the 4 weeks before, after a round was marked. The rule in use needs a rise above the
+usual error of the chosen method; marking any rise at all is shown to compare. The usual error and the chosen method come from the
+same test weeks, so real results would be a little lower.
+
+| Series | Any rise: marked | really rose | Above the usual error (used): marked | really rose | All rounds | really rose |
+|---|---|---|---|---|---|---|
+| All barangays together | 92 | 60 (65%) | 14 | 12 (86%) | 247 | 110 (45%) |
+| Each barangay | 1931 | 734 (38%) | 240 | 159 (66%) | 5902 | 1311 (22%) |
+
 ## Weights learned (all barangays together, trained on all weeks)
 
 Change in weekly cases when the input is one standard deviation above its average.

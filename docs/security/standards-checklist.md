@@ -34,7 +34,7 @@ the code and tested; **Partial** means some of it; **Open** means nobody has don
 | Content Security Policy and headers | Partial | CSP and referrer policy are set; the host must send the rest (`hosting-headers.md`). |
 | Brute force and bot protection | Open | Needs CAPTCHA and Supabase's rate limits (`docs/database/auth-email-setup.md`). |
 | Dependency management | Partial | Few packages; actions are pinned to commits and the build check runs on every pull request. No automated vulnerability alerts; turn on Dependabot in GitHub. |
-| Database policy tests | Done | `supabase/tests` (44 checks, run on every pull request): not-logged-in access, patient and family limits, each staff role, pending and deactivated accounts, audit log, clinical records, public display. They run on stand-ins for Supabase's login against the migrations in git, so a change made by hand in the dashboard is not seen, and Realtime is not covered. |
+| Database policy tests | Done | `supabase/tests` (46 access checks and 16 queue checks, run on every pull request): not-logged-in access, patient and family limits, each staff role, pending and deactivated accounts, audit log, clinical records, public display. They run on stand-ins for Supabase's login against the migrations in git, so a change made by hand in the dashboard is not seen, and Realtime is not covered. |
 | Logging and monitoring | Partial | Database audit log and pgaudit; nobody watches them yet. |
 
 ## 3. Accessibility (WCAG 2.1 AA)

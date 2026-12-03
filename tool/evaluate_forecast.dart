@@ -31,6 +31,38 @@ List<WeekPoint> points(List<int> cases) {
   ];
 }
 
+/// Counts the rounds marked as a possible increase, and how many really rose.
+class _Flags {
+  int rounds = 0, rose = 0, any = 0, anyRose = 0, used = 0, usedRose = 0;
+
+  void add(List<WeekPoint> weeks, Forecast f) {
+    const h = ForecastRules.horizon;
+    final start = weeks.length - ForecastRules.testWeeks;
+    double average(int from, int to) => mean([for (final w in weeks.sublist(from, to)) w.cases]);
+    for (var i = start; i < weeks.length; i += h) {
+      final before = average(i - ForecastRules.averageWeeks, i);
+      final rise = mean(f.testChosen.sublist(i - start, i - start + h)) - before;
+      final real = average(i, i + h) > before + 1e-9 ? 1 : 0;
+      rounds++;
+      rose += real;
+      if (rise > 1e-9) {
+        any++;
+        anyRose += real;
+      }
+      if (rise > f.usualError + 1e-9) {
+        used++;
+        usedRose += real;
+      }
+    }
+  }
+
+  static String _share(int part, int of) => of == 0 ? '-' : '$part (${(100 * part / of).round()}%)';
+
+  @override
+  String toString() =>
+      '$any | ${_share(anyRose, any)} | $used | ${_share(usedRose, used)} | $rounds | ${_share(rose, rounds)}';
+}
+
 void main() {
   final counts = readCounts(File(file).readAsStringSync());
   final ids = {for (final c in counts) c.$1}.toList()..sort();
@@ -41,12 +73,20 @@ void main() {
   String n(double v) => v.toStringAsFixed(2);
 
   final together = StringBuffer(), alone = StringBuffer(), learned = StringBuffer();
+  final flagged = {
+    for (final g in ['All barangays together', 'Each barangay']) g: _Flags(),
+  };
   for (final id in ids) {
     final rows = series(id);
-    final f = Forecast.of(points([for (var i = 0; i < rows.first.length; i++) rows.fold(0, (t, r) => t + r[i])]))!;
+    final sum = points([for (var i = 0; i < rows.first.length; i++) rows.fold(0, (t, r) => t + r[i])]);
+    final f = Forecast.of(sum)!;
+    flagged['All barangays together']!.add(sum, f);
     together.writeln('| $id | ${n(f.maeBaseline)} | ${n(f.maeModel)} | ${f.method.label} |');
     learned.writeln('| $id | ${f.model.examples} | ${n(f.model.average)} | ${f.model.weights.map(n).join(' | ')} |');
     final all = [for (final r in rows) Forecast.of(points(r))!];
+    for (final (i, r) in rows.indexed) {
+      flagged['Each barangay']!.add(points(r), all[i]);
+    }
     final wins = all.where((f) => f.method == ForecastMethod.linearRegression).length;
     alone.writeln(
       '| $id | $wins of ${all.length} | ${n(mean([for (final f in all) f.maeBaseline]))} '
@@ -76,6 +116,16 @@ $together
 | Category | Regression closer in | Mean MAE, moving average | Mean MAE, linear regression |
 |---|---|---|---|
 $alone
+## The "possible increase" mark, over the test rounds
+
+How often the cases really rose above the ${ForecastRules.averageWeeks} weeks before, after a round was marked. The rule in use needs a rise above the
+usual error of the chosen method; marking any rise at all is shown to compare. The usual error and the chosen method come from the
+same test weeks, so real results would be a little lower.
+
+| Series | Any rise: marked | really rose | Above the usual error (used): marked | really rose | All rounds | really rose |
+|---|---|---|---|---|---|---|
+${[for (final e in flagged.entries) '| ${e.key} | ${e.value} |'].join('\n')}
+
 ## Weights learned (all barangays together, trained on all weeks)
 
 Change in weekly cases when the input is one standard deviation above its average.

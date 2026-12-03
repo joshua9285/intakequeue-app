@@ -80,6 +80,28 @@ void main() {
     expect(none.next, everyElement(0));
   });
 
+  test('forecast: a rise within the usual error is not marked as a possible increase', () {
+    Forecast f(double rise) => Forecast(
+      testBaseline: const [],
+      testModel: const [],
+      maeBaseline: 2,
+      maeModel: 1,
+      usualError: 0.5,
+      model: TrendModel.train(points(seasonal)),
+      next: List.filled(ForecastRules.horizon, 10 + rise),
+      recentAverage: 10,
+    );
+    expect(f(0.4).isPossibleIncrease, isFalse);
+    expect(f(0.5).isPossibleIncrease, isFalse);
+    expect(f(0.6).isPossibleIncrease, isTrue);
+    expect(f(-3).isPossibleIncrease, isFalse);
+  });
+
+  test('forecast: the usual error compares the average of each test round', () {
+    // Round 1: averages 2.5 and 3.5. Round 2: averages 4 and 2.
+    expect(Forecast.averageError([1, 2, 3, 4, 4, 4, 4, 4], [2, 3, 4, 5, 0, 4, 0, 4]), closeTo(1.5, 1e-9));
+  });
+
   test('forecast: the weeks kept for the test are not used in training', () {
     final changed = [...seasonal]..last = 500;
     final a = Forecast.of(points(seasonal))!, b = Forecast.of(points(changed))!;
