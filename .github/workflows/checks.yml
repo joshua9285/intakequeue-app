@@ -45,3 +45,21 @@ jobs:
             if echo "$payload" | base64 -d 2>/dev/null | grep -q service_role; then echo "A service_role token is in the code."; fail=1; fi
           done
           if [ "$fail" = 1 ]; then echo "Remove it and rotate the key."; exit 1; fi
+
+  # Who may read and change what, on a throwaway database (see supabase/tests/README.md).
+  access:
+    name: Database access rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: supabase/tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm test

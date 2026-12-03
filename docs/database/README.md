@@ -192,7 +192,7 @@ Email, mobile number or username, with one password.
 |---|---|---|---|---|---|---|
 | Services, barangays, public display | read | read | read | read | read | read, manage (display is automatic) |
 | Patient information | no | own and family | no | all | patients at their station | all |
-| Medical history, medications | no | own and family | no | no | patients at their station | no |
+| Medical history, medications | no | no | no | no | patients at their station | no |
 | Privacy requests | no | file and follow own | no | no | no | all |
 | Appointments | no | own; book, move, cancel | no | all | patients at their station, read | all |
 | Disruption notices | read (not the visit) | read | read | start, extend, end | own station or whole RHU | start, extend, end |

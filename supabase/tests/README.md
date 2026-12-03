@@ -1,0 +1,19 @@
+# Database access tests
+
+They check who may read and change what: someone not logged in, a patient, another patient, front desk, health staff,
+admin, and pending, rejected or deactivated accounts.
+
+```
+cd supabase/tests
+npm ci
+npm test
+```
+
+Needs Node 22 or newer. No Docker and no Supabase login: `setup.mjs` builds a throwaway database in memory (PGlite)
+from `supabase/migrations`, adds made-up people, and every check is undone afterwards. GitHub runs it on every pull request.
+
+- `setup.mjs`: the database and the made-up people.
+- `access.test.mjs`: the rules, one sentence each.
+
+Limits: the parts Supabase provides (logins, `auth.uid()`, roles) are small stand-ins, and the two pgaudit migrations are
+skipped. The tests cover the migrations in git, so a change made by hand in the Supabase dashboard is not seen.
