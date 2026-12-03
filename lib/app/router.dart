@@ -160,7 +160,7 @@ GoRouter buildRouter(
           // "My station" opens the station queue, which has every station one tap away.
           page(Routes.staff, (_) => StationQueueScreen(source: queue)),
           page(Routes.desk, (_) => DeskScreen(source: desk)),
-          page(Routes.deskCheckIn, (_) => const CheckInScreen()),
+          page(Routes.deskCheckIn, (s) => CheckInScreen(source: desk, reference: s.uri.queryParameters['ref'])),
           page(Routes.deskWalkIn, (_) => const WalkInScreen()),
           page(Routes.deskCloseDay, (_) => const CloseDayScreen()),
           page(
