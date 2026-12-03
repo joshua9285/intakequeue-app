@@ -357,6 +357,12 @@ class SamplePatientPortalSource implements PatientPortalSource {
     );
   }
 
+  /// Set to true to try the "working on paper" notice with sample data.
+  bool onPaper = false;
+
+  @override
+  Future<bool> workingOnPaper() async => onPaper;
+
   @override
   Future<void> changePassword({required String currentPassword, required String newPassword}) async {
     // Sample data accepts any current password except this one, so the wrong-password message can be tried.

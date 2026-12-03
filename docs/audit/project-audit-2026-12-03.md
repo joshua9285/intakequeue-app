@@ -15,8 +15,8 @@ on pull requests) are now closed.
 | Check | Result |
 |---|---|
 | `flutter analyze` | No issues |
-| `flutter test` | 520 passed (37 test files) |
-| Database access tests (`supabase/tests`) | 44 passed, run on a throwaway database built from the migrations |
+| `flutter test` | 537 passed (39 test files) |
+| Database access tests (`supabase/tests`) | 48 passed, run on a throwaway database built from the migrations |
 | Size | 144 Dart files, about 28,000 lines |
 | Open pull requests | None at the time of writing |
 | Checks on every pull request | Yes: analyze, tests, web build, secret scan and the database access tests (`.github/workflows/checks.yml`) |
@@ -90,7 +90,7 @@ relies on is among them.
 - No copy-of-data export when completing a "copy of my data" request.
 
 **Patient site (Jane)**
-- Two flowchart items could not be confirmed in the code: the "Possible existing record" message when registering a duplicate (GUI Fig. 25), and any outage handling on the patient side.
+- Both flowchart items are now built: registration shows "Possible existing record" (GUI Fig. 25) when the name and birthdate are already registered, and every patient page shows a notice when the RHU is working on paper (an open outage) or when the phone cannot reach the server for a while. Both need migration `20261203180000_patient_site_gaps.sql` on the hosted project (`supabase db push`). The check answers only yes or no and the person may still continue as a different person, because the system never merges people: an admin decides. Someone with an account could still try name and birthdate pairs one by one to learn who is registered; Supabase's rate limits and a CAPTCHA are the brakes.
 
 **Reports and prediction (Daniel)**
 - Uses simulated data only, labelled "Simulated data · possible trend for staff review · not a diagnosis". This is correct for the thesis scope.

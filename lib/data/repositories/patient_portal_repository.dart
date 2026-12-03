@@ -63,6 +63,9 @@ abstract class PatientPortalSource {
   /// Changes the password after checking the current one, so a borrowed, unlocked browser cannot take over the account.
   /// Throws [PortalException] with a plain message when the current password is wrong.
   Future<void> changePassword({required String currentPassword, required String newPassword});
+
+  /// True while the RHU has an open outage and works on paper (the patient site then says so).
+  Future<bool> workingOnPaper();
 }
 
 /// Reads and writes the signed-in patient's own rows in Supabase.
@@ -329,6 +332,9 @@ class SupabasePatientPortalSource implements PatientPortalSource {
       params: {'p_username': (username ?? '').trim(), 'p_mobile_number': mobile.isEmpty ? null : toLoginMobile(mobile)},
     );
   });
+
+  @override
+  Future<bool> workingOnPaper() async => (await _client.rpc('rhu_working_on_paper')) == true;
 
   @override
   Future<void> changePassword({required String currentPassword, required String newPassword}) => _run(() async {
