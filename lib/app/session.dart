@@ -60,6 +60,12 @@ class SessionSnapshot {
 abstract class SessionController extends ChangeNotifier {
   SessionSnapshot get snapshot;
 
+  /// True from the first log in of a new account until the person closes the "Account created" popup.
+  bool get accountCreated;
+
+  /// The person has read the "Account created" popup.
+  Future<void> accountCreatedSeen();
+
   /// [identifier] is an email, mobile number or username.
   Future<void> signIn({required String identifier, required String password});
 
@@ -81,14 +87,48 @@ class SupabaseSessionController extends SessionController {
   /// Saved on this browser so a reload cannot skip choosing the new password.
   static const _recoveryKey = 'password_recovery_pending';
   bool _recovering = false;
+
+  /// The new account still waiting for its first log in. Saved on this browser because the link in the
+  /// confirmation email opens a new tab.
+  static const _newAccountKey = 'new_account_id';
+  String? _newAccountId;
   SessionSnapshot _snapshot = const SessionSnapshot.loading();
 
   @override
   SessionSnapshot get snapshot => _snapshot;
 
+  @override
+  bool get accountCreated =>
+      _snapshot.isLoggedIn && _newAccountId != null && _newAccountId == _auth.currentSession?.user.id;
+
+  @override
+  Future<void> accountCreatedSeen() async {
+    await _saveNewAccount(null);
+    notifyListeners();
+  }
+
+  Future<void> _saveNewAccount(String? id) async {
+    _newAccountId = id;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      id == null ? await prefs.remove(_newAccountKey) : await prefs.setString(_newAccountKey, id);
+    } catch (_) {
+      // Nothing to do: without it the person only misses the popup.
+    }
+  }
+
+  Future<String?> _readNewAccount() async {
+    try {
+      return (await SharedPreferences.getInstance()).getString(_newAccountKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Reads the saved login, then follows every sign-in, sign-out and token refresh.
   Future<void> start() async {
     _recovering = await _readRecoveryFlag();
+    _newAccountId = await _readNewAccount();
     await _reload();
     _subscription = _auth.authChanges.listen(_onAuthChange, onError: (_) {});
   }
@@ -160,6 +200,7 @@ class SupabaseSessionController extends SessionController {
   @override
   Future<bool> signUp(NewAccount account) async {
     final loggedIn = await _auth.signUp(account);
+    await _saveNewAccount(_auth.newUserId);
     if (loggedIn) await _reload();
     return loggedIn;
   }

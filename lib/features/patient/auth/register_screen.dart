@@ -37,7 +37,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _Step.notice => AppText.consentNotice,
       _Step.declined => 'Nothing was saved. You can still be served as a walk-in at the RHU.',
       _Step.form => 'Your login first. Your basic information comes next.',
-      _Step.confirmEmail => 'Open the link we sent to confirm your email, then log in to continue.',
+      _Step.confirmEmail => 'Open the link we sent in this browser to confirm your email and continue. On another device, log in after opening it.',
     },
     children: [
       if (_step == _Step.notice) ...[

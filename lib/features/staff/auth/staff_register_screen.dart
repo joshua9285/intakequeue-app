@@ -23,7 +23,7 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
     formWidth: 720,
     title: _confirmEmail ? 'Check your email' : 'Create staff account',
     subtitle: _confirmEmail
-        ? 'Open the link we sent to confirm your email. An admin must also approve the account before you can work.'
+        ? 'Open the link we sent in this browser to confirm your email. An admin must also approve the account before you can work.'
         : 'For authorized RHU personnel only. An admin must approve the account and set your role.',
     children: [
       if (!_confirmEmail) CreateAccountForm(isStaff: true, onConfirmEmail: () => setState(() => _confirmEmail = true)),

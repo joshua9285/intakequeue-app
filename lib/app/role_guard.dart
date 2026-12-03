@@ -109,7 +109,8 @@ bool canOpen(String path, SessionSnapshot s) {
 }
 
 /// The role guard. Returns where to send the user instead, or null to let them through.
-String? guardRedirect(Uri uri, SessionSnapshot s) {
+/// [accountCreated]: the first log in of a new account, for example from the link in the confirmation email.
+String? guardRedirect(Uri uri, SessionSnapshot s, {bool accountCreated = false}) {
   final path = uri.path.isEmpty ? Routes.landing : uri.path;
   final rule = ruleFor(path);
 
@@ -123,6 +124,9 @@ String? guardRedirect(Uri uri, SessionSnapshot s) {
   }
 
   if (rule == null) return null;
+
+  // The confirmation link opens the landing page: go on with the sign-up instead.
+  if (accountCreated && path == Routes.landing) return homeFor(s);
 
   // Staff who are pending, rejected or deactivated can only see the public pages.
   if (s.kind == UserKind.inactiveStaff) {
