@@ -10,6 +10,9 @@ import '../../../core/utils/formatting.dart';
 import '../../../data/models/staff_role.dart';
 import '../../../data/models/station_queue.dart';
 import '../../../data/repositories/station_queue_source.dart';
+import '../widgets/door_panel.dart';
+import '../widgets/live_chip.dart';
+import '../widgets/staff_page.dart';
 
 /// Station queue (Fig. 10, 11): one station's live queue, with every station one tap away.
 ///
@@ -237,7 +240,6 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
   Widget build(BuildContext context) {
     final stations = _stations;
     final queue = _queue;
-    final text = Theme.of(context).textTheme;
     if (_error != null && queue == null) {
       return _Centered(
         icon: Icons.cloud_off_outlined,
@@ -257,196 +259,122 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
     }
     final canAct = _canAct(queue.station.stationId);
     final filter = queue.services.any((s) => s.letter == _serviceFilter) ? _serviceFilter : null;
-    final scheme = Theme.of(context).colorScheme;
-    // Same top band and side space as the landing page.
-    final band = scheme.brightness == Brightness.dark ? Palette.night : Palette.line;
-    final gutter = MediaQuery.sizeOf(context).width >= 700 ? 24.0 : 20.0;
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ColoredBox(
-            color: band,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 16,
-                    runSpacing: 8,
-                    children: [
-                      Semantics(header: true, child: Text('Station queues', style: text.headlineLarge)),
-                      _LiveChip(sample: widget.source.isSample, reconnecting: _error != null),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'A station is where a patient waits. A service is what they came for. '
-                    'The queue number (its letter is the service) stays the same from station to station.',
-                    style: text.bodyLarge,
-                  ),
-                  const SizedBox(height: 20),
-                  _StationPicker(
-                    stations: stations,
-                    selectedId: queue.station.stationId,
-                    canAct: _canAct,
-                    onPick: (id) => context.go(Routes.station(id)),
-                  ),
-                ],
-              ),
-            ),
+    return StaffPage(
+      title: 'Station queues',
+      intro:
+          'A station is where a patient waits. A service is what they came for. '
+          'The queue number (its letter is the service) stays the same from station to station.',
+      status: LiveChip(sample: widget.source.isSample, reconnecting: _error != null),
+      bandChildren: [
+        _StationPicker(
+          stations: stations,
+          selectedId: queue.station.stationId,
+          canAct: _canAct,
+          onPick: (id) => context.go(Routes.station(id)),
+        ),
+      ],
+      children: [
+        _StationHeader(
+          queue: queue,
+          stationCount: stations.length,
+          action: canAct && !queue.station.isPaused
+              ? OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _pause(queue, stations),
+                  icon: const Icon(Icons.pause_circle_outline),
+                  label: const Text('Pause station'),
+                )
+              : null,
+        ),
+        if (queue.station.isPaused)
+          _PausedBanner(station: queue.station, onResume: canAct && !_busy ? () => _resume(queue) : null),
+        if (!canAct)
+          const _Banner(
+            icon: Icons.visibility_outlined,
+            text: 'View only. You are not assigned to this station, so you cannot call or change numbers here.',
           ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(gutter, 24, gutter, 40),
-            child: Column(
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, size) {
+            final left = _NowServing(
+              queue: queue,
+              canAct: canAct && !_busy,
+              onCallNext: () => _act(() async {
+                final called = await widget.source.callNext(queue.station.stationId);
+                if (!called && mounted) _toast('No one is waiting.');
+                return called;
+              }),
+              onStart: (e) =>
+                  _act(() => widget.source.startService(e.entryId), done: '${e.queueLabel}: service started'),
+              onRecall: (e) =>
+                  _act(() => widget.source.recall(e.entryId), done: '${e.queueLabel} shown again on the display'),
+              onSkip: (e) async {
+                if (await _confirm('Skip ${e.queueLabel}?', 'Skip')) {
+                  await _act(() => widget.source.skip(e.entryId), done: '${e.queueLabel} skipped');
+                }
+              },
+              onComplete: (e) =>
+                  _act(() => widget.source.completeStep(e.entryId), done: '${e.queueLabel}: step completed'),
+              onTransfer: (e) async {
+                final others = stations.where((s) => s.stationId != queue.station.stationId).toList();
+                final r = await _askReason(
+                  'Transfer ${e.queueLabel} to the correct station',
+                  yes: 'Transfer',
+                  stations: others,
+                );
+                if (r != null) {
+                  await _act(
+                    () => widget.source.transfer(e.entryId, r.station!, reason: r.reason),
+                    done: '${e.queueLabel} transferred with the same queue number',
+                  );
+                }
+              },
+              onOpenRecord: (e) => context.go(Routes.stationVisit(queue.station.stationId, '${e.visitId}')),
+            );
+            final right = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _StationHeader(
+                _WaitingList(
                   queue: queue,
-                  stationCount: stations.length,
-                  action: canAct && !queue.station.isPaused
-                      ? OutlinedButton.icon(
-                          onPressed: _busy ? null : () => _pause(queue, stations),
-                          icon: const Icon(Icons.pause_circle_outline),
-                          label: const Text('Pause station'),
-                        )
-                      : null,
+                  filter: filter,
+                  onFilter: (letter) => setState(() => _serviceFilter = letter),
                 ),
-                if (queue.station.isPaused)
-                  _PausedBanner(station: queue.station, onResume: canAct && !_busy ? () => _resume(queue) : null),
-                if (!canAct)
-                  const _Banner(
-                    icon: Icons.visibility_outlined,
-                    text: 'View only. You are not assigned to this station, so you cannot call or change numbers here.',
-                  ),
-                const SizedBox(height: 12),
-                LayoutBuilder(
-                  builder: (context, size) {
-                    final left = _NowServing(
-                      queue: queue,
-                      canAct: canAct && !_busy,
-                      onCallNext: () => _act(() async {
-                        final called = await widget.source.callNext(queue.station.stationId);
-                        if (!called && mounted) _toast('No one is waiting.');
-                        return called;
-                      }),
-                      onStart: (e) =>
-                          _act(() => widget.source.startService(e.entryId), done: '${e.queueLabel}: service started'),
-                      onRecall: (e) => _act(
-                        () => widget.source.recall(e.entryId),
-                        done: '${e.queueLabel} shown again on the display',
-                      ),
-                      onSkip: (e) async {
-                        if (await _confirm('Skip ${e.queueLabel}?', 'Skip')) {
-                          await _act(() => widget.source.skip(e.entryId), done: '${e.queueLabel} skipped');
-                        }
-                      },
-                      onComplete: (e) =>
-                          _act(() => widget.source.completeStep(e.entryId), done: '${e.queueLabel}: step completed'),
-                      onTransfer: (e) async {
-                        final others = stations.where((s) => s.stationId != queue.station.stationId).toList();
-                        final r = await _askReason(
-                          'Transfer ${e.queueLabel} to the correct station',
-                          yes: 'Transfer',
-                          stations: others,
-                        );
-                        if (r != null) {
-                          await _act(
-                            () => widget.source.transfer(e.entryId, r.station!, reason: r.reason),
-                            done: '${e.queueLabel} transferred with the same queue number',
-                          );
-                        }
-                      },
-                      onOpenRecord: (e) => context.go(Routes.stationVisit(queue.station.stationId, '${e.visitId}')),
-                    );
-                    final right = Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _WaitingList(
-                          queue: queue,
-                          filter: filter,
-                          onFilter: (letter) => setState(() => _serviceFilter = letter),
-                        ),
-                        const SizedBox(height: 16),
-                        _SkippedList(
-                          entries: queue.skipped,
-                          canAct: canAct && !_busy,
-                          onPutBack: (e) async {
-                            final r = await _askReason('Put ${e.queueLabel} back in the queue', yes: 'Put back');
-                            if (r != null) {
-                              await _act(
-                                () => widget.source.putBack(e.entryId, reason: r.reason),
-                                done: '${e.queueLabel} is back in its original place',
-                              );
-                            }
-                          },
-                        ),
-                      ],
-                    );
-                    return size.maxWidth >= 900
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(flex: 5, child: left),
-                              const SizedBox(width: 16),
-                              Expanded(flex: 6, child: right),
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [left, const SizedBox(height: 16), right],
-                          );
+                const SizedBox(height: 16),
+                _SkippedList(
+                  entries: queue.skipped,
+                  canAct: canAct && !_busy,
+                  onPutBack: (e) async {
+                    final r = await _askReason('Put ${e.queueLabel} back in the queue', yes: 'Put back');
+                    if (r != null) {
+                      await _act(
+                        () => widget.source.putBack(e.entryId, reason: r.reason),
+                        done: '${e.queueLabel} is back in its original place',
+                      );
+                    }
                   },
                 ),
               ],
-            ),
-          ),
-        ],
-      ),
+            );
+            return size.maxWidth >= 900
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 5, child: left),
+                      const SizedBox(width: 16),
+                      Expanded(flex: 6, child: right),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [left, const SizedBox(height: 16), right],
+                  );
+          },
+        ),
+      ],
     );
   }
 }
 
 // ------------------------------------------------------------------ pieces
-
-class _LiveChip extends StatelessWidget {
-  const _LiveChip({required this.sample, required this.reconnecting});
-
-  final bool sample;
-  final bool reconnecting;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).extension<QueueStatusColors>()!;
-    final color = reconnecting ? c.skipped : (sample ? c.called : c.inService);
-    final label = reconnecting ? 'Reconnecting' : (sample ? 'Sample numbers' : 'Live');
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: .14),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.circle, size: 10, color: color),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(color: color, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// Every station at once: step number, name, how many wait, and who is being served.
 class _StationPicker extends StatelessWidget {
@@ -729,7 +657,7 @@ class _NowServing extends StatelessWidget {
         : 'Next in line: ${next.queueLabel} · ${next.serviceName}';
 
     if (active.isEmpty) {
-      return _Door(
+      return DoorPanel(
         child: Builder(
           builder: (context) {
             final text = Theme.of(context).textTheme;
@@ -782,7 +710,7 @@ class _NowServing extends StatelessWidget {
   }
 
   /// One number being called or served, with the actions its status allows.
-  Widget _current(QueueEntry e) => _Door(child: Builder(builder: (context) => _currentBody(context, e)));
+  Widget _current(QueueEntry e) => DoorPanel(child: Builder(builder: (context) => _currentBody(context, e)));
 
   Widget _currentBody(BuildContext context, QueueEntry e) {
     final text = Theme.of(context).textTheme;
@@ -858,34 +786,6 @@ class _NowServing extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-/// The staff door of the landing page: an ink panel (with a sky edge in dark mode) whose
-/// contents use the dark theme, so buttons are sky with night text, as on the landing page.
-class _Door extends StatelessWidget {
-  const _Door({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Theme(
-      data: AppTheme.dark,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 22),
-        decoration: BoxDecoration(
-          color: Palette.ink,
-          borderRadius: BorderRadius.circular(18),
-          border: dark ? Border.all(color: Palette.sky.withValues(alpha: 0.5)) : null,
-        ),
-        child: DefaultTextStyle.merge(
-          style: const TextStyle(color: Palette.mist),
-          child: child,
-        ),
-      ),
     );
   }
 }

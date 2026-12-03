@@ -46,9 +46,9 @@ void main() {
   });
 
   testWidgets('every placeholder shows its owner and flowchart figure', (tester) async {
-    await open(tester, FakeSession(staffSession(StaffRole.healthWorker)), Routes.exceptions);
+    await open(tester, FakeSession(staffSession(StaffRole.healthWorker)), Routes.staffChangePassword);
     expect(find.text('Mark Joshua B. Cajayon'), findsOneWidget);
-    expect(find.text('Fig. 13'), findsOneWidget);
+    expect(find.text('Fig. 7'), findsOneWidget);
   });
 
   testWidgets('the station queue opens at the station in the address, with every station listed', (tester) async {

@@ -2,12 +2,17 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants.dart';
+import '../data/repositories/connection_watch.dart';
+import '../data/repositories/desk_source.dart';
 import '../data/repositories/my_queue_repository.dart';
+import '../data/repositories/queue_fix_source.dart';
 import '../data/repositories/admin_repository.dart';
 import '../data/repositories/patient_portal_repository.dart';
 import '../data/repositories/sample_admin_source.dart';
 import '../data/repositories/sample_patient_portal_source.dart';
+import '../data/repositories/sample_desk_source.dart';
 import '../data/repositories/sample_my_queue_source.dart';
+import '../data/repositories/sample_queue_fix_source.dart';
 import '../features/display/display_board.dart';
 import '../data/repositories/reports_source.dart';
 import '../data/repositories/sample_reports_source.dart';
@@ -31,7 +36,10 @@ class IntakeQueueApp extends StatefulWidget {
     this.portal,
     this.admin,
     this.queue,
+    this.desk,
+    this.fixes,
     this.reports,
+    this.connection,
   });
 
   final SessionController session;
@@ -54,8 +62,17 @@ class IntakeQueueApp extends StatefulWidget {
   /// Data for the staff station queue. Made-up numbers when not given (tests, previews).
   final StationQueueSource? queue;
 
+  /// Data for the front desk tabs (Front desk, Check in, Walk-in, Close the day, Outage log). Made-up when not given.
+  final DeskSource? desk;
+
+  /// Data for Exceptions and Corrections. Made-up when not given.
+  final QueueFixSource? fixes;
+
   /// Data for the reports. Made-up numbers when not given (tests, previews).
   final ReportsSource? reports;
+
+  /// Watches the server for the staff pages' offline banner (paper log). None in tests and previews.
+  final ConnectionWatch? connection;
 
   @override
   State<IntakeQueueApp> createState() => _IntakeQueueAppState();
@@ -69,6 +86,8 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
     myQueue: widget.myQueue,
     portal: widget.portal ?? SamplePatientPortalSource(),
     queue: widget.queue ?? SampleStationQueueSource(),
+    desk: widget.desk ?? SampleDeskSource(),
+    fixes: widget.fixes ?? SampleQueueFixSource(),
     reports: widget.reports ?? const SampleReportsSource(),
     admin: widget.admin ?? SampleAdminSource(),
   );
@@ -81,7 +100,7 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
 
   @override
   Widget build(BuildContext context) {
-    return SessionScope(
+    final app = SessionScope(
       session: widget.session,
       child: ThemeScope(
         controller: _theme,
@@ -98,5 +117,7 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
         ),
       ),
     );
+    final connection = widget.connection;
+    return connection == null ? app : ConnectionScope(watch: connection, child: app);
   }
 }

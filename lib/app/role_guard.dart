@@ -49,6 +49,8 @@ const routeRules = <RouteRule>[
   RouteRule(Routes.patient, Access.patient),
   RouteRule(Routes.staff, Access.staff),
   RouteRule(Routes.desk, Access.staff, _deskTeam),
+  // The outage log types patients into the database: the same people who register them.
+  RouteRule(Routes.outage, Access.staff, _deskTeam),
   RouteRule(Routes.reports, Access.staff),
   RouteRule(Routes.reportsPrediction, Access.staff, _clinical),
   RouteRule(Routes.admin, Access.staff, _admin),

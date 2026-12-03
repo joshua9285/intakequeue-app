@@ -6,9 +6,12 @@ import 'app/session.dart';
 import 'app/theme_mode.dart';
 import 'config/supabase_config.dart';
 import 'data/repositories/auth_repository.dart';
+import 'data/repositories/connection_watch.dart';
+import 'data/repositories/desk_repository.dart';
 import 'data/repositories/my_queue_repository.dart';
 import 'data/repositories/admin_repository.dart';
 import 'data/repositories/patient_portal_repository.dart';
+import 'data/repositories/queue_fix_repository.dart';
 import 'data/repositories/reports_repository.dart';
 import 'data/repositories/station_queue_repository.dart';
 
@@ -20,6 +23,9 @@ Future<void> main() async {
   await Supabase.initialize(url: SupabaseConfig.url, publishableKey: SupabaseConfig.publishableKey);
   final session = SupabaseSessionController(AuthRepository(Supabase.instance.client));
   await session.start();
+  final client = Supabase.instance.client;
+  // One small read a minute; the staff pages say "switch to paper" after 5 minutes without an answer.
+  final connection = ConnectionWatch(ping: () => client.from('stations').select('station_id').limit(1))..start();
   runApp(
     IntakeQueueApp(
       session: session,
@@ -27,7 +33,10 @@ Future<void> main() async {
       myQueue: SupabaseMyQueueSource(Supabase.instance.client),
       portal: SupabasePatientPortalSource(Supabase.instance.client),
       queue: SupabaseStationQueueSource(Supabase.instance.client),
+      desk: SupabaseDeskSource(client),
+      fixes: SupabaseQueueFixSource(client),
       reports: SupabaseReportsSource(Supabase.instance.client),
+      connection: connection,
       admin: SupabaseAdminSource(Supabase.instance.client),
     ),
   );

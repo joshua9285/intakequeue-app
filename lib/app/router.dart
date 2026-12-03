@@ -16,7 +16,9 @@ import '../features/admin/settings/settings_screen.dart';
 import '../features/admin/simulated_data/simulated_data_screen.dart';
 import '../features/admin/staff_accounts/staff_accounts_screen.dart';
 import '../features/admin/stations/stations_screen.dart';
+import '../data/repositories/desk_source.dart';
 import '../data/repositories/my_queue_repository.dart';
+import '../data/repositories/queue_fix_source.dart';
 import '../data/repositories/patient_portal_repository.dart';
 import '../features/display/display_board.dart';
 import '../features/display/board_display_screen.dart';
@@ -63,7 +65,7 @@ import 'theme.dart';
 /// and the router re-checks whenever the session changes (log in, log out, role change).
 /// [display] feeds the public queue display; [myQueue] feeds the patient's My queue page;
 /// [portal] feeds the other patient pages (Home, Book, My appointments, Family, Account);
-/// [queue] feeds the staff station queue;
+/// [queue] feeds the staff station queue; [desk] feeds the front desk tabs; [fixes] feeds Exceptions and Corrections;
 /// [reports] feeds the dashboard, the barangay map and the possible trends;
 /// [admin] feeds the admin pages.
 GoRouter buildRouter(
@@ -72,6 +74,8 @@ GoRouter buildRouter(
   required MyQueueSource myQueue,
   required PatientPortalSource portal,
   required StationQueueSource queue,
+  required DeskSource desk,
+  required QueueFixSource fixes,
   required ReportsSource reports,
   required AdminSource admin,
 }) {
@@ -162,10 +166,13 @@ GoRouter buildRouter(
           // Mark Joshua: desk and stations
           // "My station" opens the station queue, which has every station one tap away.
           page(Routes.staff, (_) => StationQueueScreen(source: queue)),
-          page(Routes.desk, (_) => const DeskScreen()),
-          page(Routes.deskCheckIn, (_) => const CheckInScreen()),
-          page(Routes.deskWalkIn, (_) => const WalkInScreen()),
-          page(Routes.deskCloseDay, (_) => const CloseDayScreen()),
+          page(Routes.desk, (_) => DeskScreen(source: desk)),
+          page(Routes.deskCheckIn, (s) => CheckInScreen(source: desk, reference: s.uri.queryParameters['ref'])),
+          page(
+            Routes.deskWalkIn,
+            (s) => WalkInScreen(source: desk, patientId: int.tryParse(s.uri.queryParameters['patient'] ?? '')),
+          ),
+          page(Routes.deskCloseDay, (_) => CloseDayScreen(source: desk)),
           page(
             '/staff/station/:stationId',
             (s) => StationQueueScreen(source: queue, stationId: s.pathParameters['stationId']),
@@ -174,9 +181,9 @@ GoRouter buildRouter(
             '/staff/station/:stationId/visit/:visitId',
             (s) => ServiceScreen(stationId: s.pathParameters['stationId']!, visitId: s.pathParameters['visitId']!),
           ),
-          page(Routes.exceptions, (_) => const ExceptionsScreen()),
-          page(Routes.corrections, (_) => const CorrectionsScreen()),
-          page(Routes.outage, (_) => const OutageScreen()),
+          page(Routes.exceptions, (_) => ExceptionsScreen(fixes: fixes, desk: desk, stations: queue)),
+          page(Routes.corrections, (_) => CorrectionsScreen(fixes: fixes)),
+          page(Routes.outage, (_) => OutageScreen(source: desk)),
 
           // Daniel: reports, map, prediction
           page(Routes.reports, (_) => DashboardScreen(source: reports)),
