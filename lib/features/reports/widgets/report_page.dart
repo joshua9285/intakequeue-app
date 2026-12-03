@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../data/models/reports.dart';
+import 'charts.dart';
 
 /// Today at the RHU (Philippine time).
 DateTime rhuToday() {
@@ -16,11 +17,16 @@ String minutesLabel(double? m) =>
 
 String plural(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
 
+/// "12,345".
+String thousands(int n) => '$n'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+
 enum Period {
   today('Today', 1),
   week('Last 7 days', 7),
   month('Last 30 days', 30),
   quarter('Last 90 days', 90),
+  year('Year', 0),
+  all('All years', 0),
   custom('Choose dates', 0);
 
   const Period(this.label, this.days);
@@ -33,13 +39,32 @@ class DateSpan {
   DateSpan.of(this.period) : to = rhuToday(), from = _back(rhuToday(), period.days - 1);
   const DateSpan.custom(this.from, this.to) : period = Period.custom;
 
+  /// A whole year, up to today.
+  DateSpan.year(int year)
+    : period = Period.year,
+      from = DateTime(year),
+      to = DateTime(year + 1).isAfter(rhuToday()) ? rhuToday() : DateTime(year, 12, 31);
+
+  /// Every year of a simulated dataset together.
+  DateSpan.all() : period = Period.all, from = DateTime(2000), to = rhuToday();
+
+  /// What a screen shows after the data is changed: every year of simulated data, or the last month of records.
+  DateSpan.startOf(ReportData data)
+    : period = data.isSimulated ? Period.all : Period.month,
+      from = data.isSimulated ? DateTime(2000) : _back(rhuToday(), Period.month.days - 1),
+      to = rhuToday();
+
   static DateTime _back(DateTime d, int days) => DateTime(d.year, d.month, d.day - days);
 
   final Period period;
   final DateTime from, to;
 
   bool get isOneDay => from == to;
-  String get label => isOneDay ? Fmt.date(from) : '${Fmt.date(from)} to ${Fmt.date(to)}';
+  String get label => switch (period) {
+    Period.year => 'Year ${from.year}',
+    Period.all => 'All years',
+    _ => isOneDay ? Fmt.date(from) : '${Fmt.date(from)} to ${Fmt.date(to)}',
+  };
 }
 
 /// Frame of the three report pages: title, filters in one row, then the content on the full width.
@@ -109,10 +134,13 @@ class ReportPage extends StatelessWidget {
 
 /// Period dropdown; "Choose dates" opens the calendar.
 class PeriodFilter extends StatefulWidget {
-  const PeriodFilter({super.key, required this.span, required this.onChanged});
+  const PeriodFilter({super.key, required this.span, required this.onChanged, this.years = const []});
 
   final DateSpan span;
   final ValueChanged<DateSpan> onChanged;
+
+  /// Years that can be chosen one by one or together (simulated data).
+  final List<int> years;
 
   @override
   State<PeriodFilter> createState() => _PeriodFilterState();
@@ -121,13 +149,16 @@ class PeriodFilter extends StatefulWidget {
 class _PeriodFilterState extends State<PeriodFilter> {
   int _try = 0;
 
-  Future<void> _pick(Period? p) async {
-    if (p == null) return;
+  Future<void> _pick((Period, int)? choice) async {
+    if (choice == null) return;
+    final (p, year) = choice;
+    if (p == Period.all) return widget.onChanged(DateSpan.all());
+    if (p == Period.year) return widget.onChanged(DateSpan.year(year));
     if (p != Period.custom) return widget.onChanged(DateSpan.of(p));
     final today = rhuToday();
     final chosen = await showDateRangePicker(
       context: context,
-      firstDate: DateTime(today.year - 3),
+      firstDate: DateTime(2000),
       lastDate: today,
       initialDateRange: DateTimeRange(start: widget.span.from, end: widget.span.to),
       initialEntryMode: DatePickerEntryMode.input,
@@ -138,13 +169,22 @@ class _PeriodFilterState extends State<PeriodFilter> {
   }
 
   @override
-  Widget build(BuildContext context) => AppDropdown<Period>(
-    key: ValueKey((widget.span.period, _try)),
-    label: 'Period',
-    value: widget.span.period,
-    items: [for (final p in Period.values) (p, p.label)],
-    onChanged: _pick,
-  );
+  Widget build(BuildContext context) {
+    final span = widget.span;
+    return AppDropdown<(Period, int)>(
+      key: ValueKey((span.period, span.from, _try, widget.years.length)),
+      label: 'Period',
+      value: (span.period, span.period == Period.year ? span.from.year : 0),
+      items: [
+        if (widget.years.isNotEmpty || span.period == Period.all) ((Period.all, 0), Period.all.label),
+        for (final y in {...widget.years, if (span.period == Period.year) span.from.year}.toList().reversed)
+          ((Period.year, y), 'Year $y'),
+        for (final p in Period.values)
+          if (p != Period.all && p != Period.year) ((p, 0), p.label),
+      ],
+      onChanged: _pick,
+    );
+  }
 }
 
 class DataFilter extends StatelessWidget {
@@ -163,6 +203,43 @@ class DataFilter extends StatelessWidget {
     onChanged: (c) => c == null ? null : onChanged(c),
   );
 }
+
+/// Day, week, month or year.
+class GrainPicker extends StatelessWidget {
+  const GrainPicker({super.key, required this.value, required this.onChanged, this.off = const {}});
+
+  final Grain value;
+  final ValueChanged<Grain> onChanged;
+
+  /// Choices that cannot be used here.
+  final Set<Grain> off;
+
+  @override
+  Widget build(BuildContext context) => SegmentedButton<Grain>(
+    segments: [for (final g in Grain.values) ButtonSegment(value: g, label: Text(g.label), enabled: !off.contains(g))],
+    selected: {value},
+    showSelectedIcon: false,
+    style: const ButtonStyle(visualDensity: VisualDensity.compact),
+    onSelectionChanged: (s) => onChanged(s.first),
+  );
+}
+
+/// Columns of the totals of each day, week, month or year.
+List<ColumnPoint> grainPoints(Grain grain, Iterable<(DateTime, int)> days) => [
+  for (final (d, n) in grain.total(days))
+    switch (grain) {
+      Grain.day => ColumnPoint(Fmt.date(d).replaceAll(' ${d.year}', ''), Fmt.date(d), n),
+      Grain.week => ColumnPoint(Fmt.date(d).replaceAll(' ${d.year}', ''), 'Week of ${Fmt.date(d)}', n),
+      Grain.month => ColumnPoint(
+        d.month == 1 ? '${d.year}' : monthNames[d.month - 1],
+        '${monthNames[d.month - 1]} ${d.year}',
+        n,
+      ),
+      Grain.year => ColumnPoint('${d.year}', '${d.year}', n),
+    },
+];
+
+const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /// A titled surface. Only charts and tables sit in one.
 class ReportPanel extends StatelessWidget {

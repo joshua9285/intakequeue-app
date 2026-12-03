@@ -85,6 +85,13 @@ void main() {
     expect(find.text('Admin'), findsWidgets);
     await tester.tap(find.byTooltip('Log out'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Stay logged in'));
+    await tester.pumpAndSettle();
+    expect(session.snapshot.staff, isNotNull);
+    await tester.tap(find.byTooltip('Log out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-log-out')));
+    await tester.pumpAndSettle();
     expect(find.text('Admin / Staff log in'), findsOneWidget);
   });
 

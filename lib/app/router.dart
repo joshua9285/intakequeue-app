@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/widgets/confirm_log_out.dart';
 import '../core/widgets/message_page.dart';
 import '../core/widgets/public_bar.dart';
 import '../data/repositories/admin_repository.dart';
@@ -134,7 +135,7 @@ GoRouter buildRouter(
           title: 'Account not active',
           message: 'This staff account is waiting for admin approval, was not approved, or was deactivated. Ask the RHU admin.',
           actionLabel: 'Log out',
-          onAction: () => session.signOut(),
+          onAction: () => confirmLogOut(context),
         ),
       ),
 

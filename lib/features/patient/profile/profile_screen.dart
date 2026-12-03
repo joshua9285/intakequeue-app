@@ -2,10 +2,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
-import '../../../app/session.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/auth_page.dart' show FieldPair;
+import '../../../core/widgets/confirm_log_out.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/patient_portal_repository.dart';
@@ -116,7 +116,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     label: const Text('Privacy requests'),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => SessionScope.of(context).signOut(),
+                    onPressed: () => confirmLogOut(context),
                     icon: const Icon(Icons.logout),
                     label: const Text('Log out'),
                   ),

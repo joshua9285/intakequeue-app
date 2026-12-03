@@ -6,27 +6,34 @@ import 'dart:io';
 import 'package:intakequeue_app/data/models/forecast.dart';
 import 'package:intakequeue_app/data/models/reports.dart';
 
-const sqlFile = 'supabase/datasets/5_simulated_weekly_counts.sql';
+const file = 'supabase/datasets/weekly_counts_2020_2026.txt';
 
-/// Category code and weekly counts from 2024 week 1, one per barangay.
-List<(String, List<int>)> readCounts(String sql) => [
-  for (final m in RegExp(r"\('\d{10}','(M\d+)','\{([\d,]+)\}'\)").allMatches(sql))
-    (m[1]!, [for (final v in m[2]!.split(',')) int.parse(v)]),
+/// Category and weekly counts, one per barangay.
+List<(String, List<int>)> readCounts(String text) => [
+  for (final line in text.split('\n'))
+    if (line.isNotEmpty && !line.startsWith('#'))
+      (line.split('|')[0], [for (final v in line.split('|')[2].split(',')) int.parse(v.trim())]),
 ];
 
-List<WeekPoint> points(List<int> cases) => [
-  for (final (i, c) in cases.indexed) WeekPoint(2024 + i ~/ 52, 1 + i % 52, c),
-];
+/// The first week starts on Monday, 30 Dec 2019 (2020 week 1).
+List<WeekPoint> points(List<int> cases) {
+  var year = 2020, week = 0;
+  return [
+    for (final c in cases)
+      () {
+        week++;
+        if (week > 53 || (week == 53 && mondayOf(year, 53) == mondayOf(year + 1, 1))) {
+          year++;
+          week = 1;
+        }
+        return WeekPoint(year, week, c);
+      }(),
+  ];
+}
 
 void main() {
-  final names = {
-    for (final m in RegExp(
-      r"\('(M\d+)',\d+,'((?:[^']|'')*)'",
-    ).allMatches(File('supabase/datasets/1_reference_data.sql').readAsStringSync()))
-      m[1]!: m[2]!,
-  };
-  final counts = readCounts(File(sqlFile).readAsStringSync());
-  final ids = {for (final c in counts) c.$1}.toList()..sort((a, b) => names[a]!.compareTo(names[b]!));
+  final counts = readCounts(File(file).readAsStringSync());
+  final ids = {for (final c in counts) c.$1}.toList()..sort();
   List<List<int>> series(String id) => [
     for (final c in counts)
       if (c.$1 == id) c.$2,
@@ -37,14 +44,12 @@ void main() {
   for (final id in ids) {
     final rows = series(id);
     final f = Forecast.of(points([for (var i = 0; i < rows.first.length; i++) rows.fold(0, (t, r) => t + r[i])]))!;
-    together.writeln('| ${names[id]} | ${n(f.maeBaseline)} | ${n(f.maeModel)} | ${f.method.label} |');
-    learned.writeln(
-      '| ${names[id]} | ${f.model.examples} | ${n(f.model.average)} | ${f.model.weights.map(n).join(' | ')} |',
-    );
+    together.writeln('| $id | ${n(f.maeBaseline)} | ${n(f.maeModel)} | ${f.method.label} |');
+    learned.writeln('| $id | ${f.model.examples} | ${n(f.model.average)} | ${f.model.weights.map(n).join(' | ')} |');
     final all = [for (final r in rows) Forecast.of(points(r))!];
     final wins = all.where((f) => f.method == ForecastMethod.linearRegression).length;
     alone.writeln(
-      '| ${names[id]} | $wins of ${all.length} | ${n(mean([for (final f in all) f.maeBaseline]))} '
+      '| $id | $wins of ${all.length} | ${n(mean([for (final f in all) f.maeBaseline]))} '
       '| ${n(mean([for (final f in all) f.maeModel]))} |',
     );
   }
@@ -56,7 +61,7 @@ void main() {
 
 Made by `dart run tool/evaluate_forecast.dart`. Do not edit by hand.
 
-- Data: `$sqlFile`, ${counts.first.$2.length} weeks, ${counts.length} barangay series.
+- Data: `$file`, ${counts.first.$2.length} weeks, ${counts.length} barangay series.
 - Trained on all weeks but the last ${ForecastRules.testWeeks}, then tested on those in ${ForecastRules.testRounds} rounds of ${ForecastRules.horizon}-week forecasts.
 - Error: mean absolute error (MAE) in cases a week. Lower is better; the moving average wins ties.
 - These numbers show how the method does on simulated data. They say nothing about real cases.

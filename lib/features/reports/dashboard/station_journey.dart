@@ -25,16 +25,16 @@ class StationJourney extends StatelessWidget {
         soft(period),
         const SizedBox(height: 4),
         MergeSemantics(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 12,
             children: [
               Text(
-                '${f.patients}',
+                thousands(f.patients),
                 style: text.displayLarge?.copyWith(color: Colors.white, fontSize: 76, height: 1.05),
               ),
-              const SizedBox(width: 12),
-              Flexible(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
                 child: Text(
                   f.patients == 1 ? 'patient' : 'patients',
                   style: text.titleLarge?.copyWith(color: Colors.white),
@@ -43,7 +43,7 @@ class StationJourney extends StatelessWidget {
             ],
           ),
         ),
-        soft('${f.booked} booked, ${plural(f.walkIns, 'walk-in')}'),
+        soft('${thousands(f.booked)} booked, ${thousands(f.walkIns)} ${f.walkIns == 1 ? 'walk-in' : 'walk-ins'}'),
       ],
     );
 

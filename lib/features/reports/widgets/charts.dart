@@ -126,7 +126,7 @@ class _ColumnChartState extends State<ColumnChart> {
 class _ColumnPainter extends CustomPainter {
   _ColumnPainter(this.points, this.unit, this.scheme, this.style, this.hover, this.t);
 
-  static const left = 34.0, bottom = 26.0, above = 24.0;
+  static const left = 44.0, bottom = 26.0, above = 24.0;
 
   final List<ColumnPoint> points;
   final String unit;
@@ -149,7 +149,7 @@ class _ColumnPainter extends CustomPainter {
       tp.paint(canvas, Offset(left - 8 - tp.width, y - tp.height / 2));
     }
     final slot = (size.width - left) / points.length;
-    final bar = math.min(24.0, math.max(2.0, slot * 0.62));
+    final bar = math.min(24.0, math.max(1.0, slot * 0.62));
     final best = points.indexWhere((p) => p.value == max);
     var lastLabel = -100.0;
     for (final (i, p) in points.indexed) {

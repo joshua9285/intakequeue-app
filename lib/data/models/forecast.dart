@@ -14,14 +14,14 @@ enum ForecastMethod {
 
 /// Set by the researchers.
 abstract final class ForecastRules {
-  /// Fewer weeks than this: no prediction. Two years, so the model sees the same time of year twice.
-  static const minWeeks = 104;
+  /// Fewer weeks than this: no prediction. Two years to train on and one to test.
+  static const minWeeks = 156;
 
   /// Weeks forecast.
   static const horizon = 4;
 
-  /// Tests on the most recent weeks; each forecasts [horizon] weeks.
-  static const testRounds = 3;
+  /// Tests on the most recent weeks; each forecasts [horizon] weeks. Thirteen make a whole year, every season.
+  static const testRounds = 13;
 
   /// Most recent weeks kept aside to test both methods. The regression is not trained on them.
   static const testWeeks = testRounds * horizon;

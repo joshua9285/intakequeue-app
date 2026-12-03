@@ -528,6 +528,9 @@ void main() {
       await tester.pumpWidget(_app(SamplePatientPortalSource(), Routes.patientProfile, session: session));
       await tester.pumpAndSettle();
       await _tap(tester, 'Log out');
+      expect(session.snapshot.kind, isNot(UserKind.guest));
+      await tester.tap(find.byKey(const Key('confirm-log-out')));
+      await tester.pumpAndSettle();
       expect(session.snapshot.kind, UserKind.guest);
     });
   });

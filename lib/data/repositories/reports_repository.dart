@@ -25,12 +25,6 @@ class SupabaseReportsSource implements ReportsSource {
     return a == null || b == null ? null : b.difference(a).inSeconds / 60;
   }
 
-  /// Minutes between two clock times of the same day.
-  static double? _clock(Object? from, Object? to) =>
-      from == null || to == null ? null : _minutes('2000-01-01T$from', '2000-01-01T$to');
-
-  static double? _num(Object? v) => v == null ? null : (v as num).toDouble();
-
   /// Supabase returns at most 1000 rows at a time.
   static Future<List<Map<String, dynamic>>> _all(
     PostgrestTransformBuilder<PostgrestList> Function(int from, int to) page,
@@ -75,8 +69,7 @@ class SupabaseReportsSource implements ReportsSource {
   }
 
   @override
-  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data) =>
-      data.isSimulated ? _simulated(from, to, data) : _pilot(from, to);
+  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data) => _pilot(from, to);
 
   Future<List<VisitRecord>> _pilot(DateTime from, DateTime to) async {
     final rows = await _all(
@@ -120,38 +113,46 @@ class SupabaseReportsSource implements ReportsSource {
     ];
   }
 
-  Future<List<VisitRecord>> _simulated(DateTime from, DateTime to, ReportData data) async {
-    final rows = await _all(
-      (a, b) => _client
-          .from('simulated_visits')
-          .select()
-          .eq('dataset_id', data.id!)
-          .gte('visit_date', _day(from))
-          .lte('visit_date', _day(to))
-          .order('ticket_no')
-          .range(a, b),
+  @override
+  Future<DashboardFigures> simulatedFigures(
+    DateTime from,
+    DateTime to,
+    ReportData data,
+    List<StationInfo> stations, {
+    String? service,
+    String? station,
+  }) async {
+    final json = await _client.rpc<Map<String, dynamic>>(
+      'simulated_dashboard',
+      params: {
+        'p_dataset': data.id,
+        'p_from': _day(from),
+        'p_to': _day(to),
+        'p_service': service,
+        'p_station': station,
+      },
     );
+    return SimulatedFigures(json, stations, from, to);
+  }
+
+  @override
+  Future<List<MonthCount>> months(ReportData data) async {
+    if (!data.isSimulated) return const [];
+    final rows = await _client.rpc<List<dynamic>>('simulated_months', params: {'p_dataset': data.id});
     return [
       for (final r in rows)
-        VisitRecord(
-          date: DateTime.parse(r['visit_date'] as String),
-          serviceId: r['service_id'] as String,
-          serviceName: r['service_name'] as String,
-          isBooked: r['booking_type'] != 'Walk-in',
-          status: 'completed',
-          arrivedAt: DateTime.tryParse('${r['visit_date']}T${r['arrival']}'),
-          totalMin: _num(r['time_in_rhu_min']),
-          steps: [
-            for (var k = 1; k <= 4; k++)
-              StepRecord(
-                stationId: 'ST$k',
-                status: r['st${k}_start'] == null ? 'not_needed' : 'completed',
-                waitMin: _num(r['st${k}_wait_min']),
-                serviceMin: _clock(r['st${k}_start'], r['st${k}_end']),
-              ),
-          ],
-        ),
+        MonthCount(r[0] as int, r[1] as int, r[2] as String, r[3] as int, DateTime.parse(r[4] as String)),
     ];
+  }
+
+  @override
+  Future<List<(DateTime, int)>> dailyCases(ReportData data, {required String category, String? barangay}) async {
+    if (data == SampleReportsSource.builtIn) return const [];
+    final rows = await _client.rpc<List<dynamic>>(
+      'simulated_daily_cases',
+      params: {'p_dataset': data.id, 'p_category': category, 'p_barangay': barangay},
+    );
+    return [for (final r in rows) (DateTime.parse(r[0] as String), r[1] as int)];
   }
 
   @override
@@ -169,22 +170,11 @@ class SupabaseReportsSource implements ReportsSource {
   Future<List<BarangayCount>> barangayCounts(DateTime from, DateTime to, ReportData data) async {
     final names = await _barangayNames();
     if (data.isSimulated) {
-      final rows = await _all(
-        (a, b) => _client
-            .from('simulated_visits')
-            .select('barangay_psgc10, service_name')
-            .eq('dataset_id', data.id!)
-            .gte('visit_date', _day(from))
-            .lte('visit_date', _day(to))
-            .order('ticket_no')
-            .range(a, b),
+      final rows = await _client.rpc<List<dynamic>>(
+        'simulated_barangay_counts',
+        params: {'p_dataset': data.id, 'p_from': _day(from), 'p_to': _day(to)},
       );
-      final counts = <(String, String), int>{};
-      for (final r in rows) {
-        final key = (names[r['barangay_psgc10']] ?? unknownBarangay, r['service_name'] as String);
-        counts[key] = (counts[key] ?? 0) + 1;
-      }
-      return [for (final e in counts.entries) BarangayCount(e.key.$1, e.key.$2, e.value)];
+      return [for (final r in rows) BarangayCount(names[r[0]] ?? unknownBarangay, r[1] as String, r[2] as int)];
     }
     final services = {
       for (final s in await _client.from('services').select('service_id, name'))
@@ -213,29 +203,16 @@ class SupabaseReportsSource implements ReportsSource {
       for (final r in await _client.from('ref_morbidity_fhsis42').select('morbidity_id, disease_condition'))
         r['morbidity_id'] as String: r['disease_condition'] as String,
     };
-    // Thousands of rows: ask for every page at once, not one after the other.
-    final total = await _client.from('simulated_weekly_counts').count().eq('dataset_id', data.id!);
-    final pages = await Future.wait([
-      for (var from = 0; from < total; from += 1000)
-        _client
-            .from('simulated_weekly_counts')
-            .select('barangay_psgc10, morbidity_id, year, week, cases')
-            .eq('dataset_id', data.id!)
-            .order('barangay_psgc10')
-            .order('morbidity_id')
-            .order('year')
-            .order('week')
-            .range(from, from + 999),
-    ]);
-    final rows = pages.expand((p) => p);
+    // One answer with every row: thousands of them, so no pages of 1000.
+    final rows = await _client.rpc<List<dynamic>>('simulated_weekly', params: {'p_dataset': data.id});
     return [
       for (final r in rows)
         WeeklyCount(
-          names[r['barangay_psgc10']] ?? unknownBarangay,
-          categories[r['morbidity_id']] ?? '${r['morbidity_id']}',
-          (r['year'] as num).toInt(),
-          (r['week'] as num).toInt(),
-          (r['cases'] as num).toInt(),
+          names[r[0]] ?? unknownBarangay,
+          categories[r[1]] ?? '${r[1]}',
+          r[2] as int,
+          r[3] as int,
+          r[4] as int,
         ),
     ];
   }
