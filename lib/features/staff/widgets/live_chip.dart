@@ -28,9 +28,11 @@ class LiveChip extends StatelessWidget {
           children: [
             Icon(Icons.circle, size: 10, color: color),
             const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(color: color, fontWeight: FontWeight.w700),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(color: color, fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         ),

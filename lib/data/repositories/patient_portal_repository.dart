@@ -59,7 +59,10 @@ abstract class PatientPortalSource {
 
   Future<AccountInfo> account();
   Future<void> updateLogin({String? username, String? mobileNumber});
-  Future<void> changePassword(String newPassword);
+
+  /// Changes the password after checking the current one, so a borrowed, unlocked browser cannot take over the account.
+  /// Throws [PortalException] with a plain message when the current password is wrong.
+  Future<void> changePassword({required String currentPassword, required String newPassword});
 }
 
 /// Reads and writes the signed-in patient's own rows in Supabase.
@@ -106,7 +109,7 @@ class SupabasePatientPortalSource implements PatientPortalSource {
 
   @override
   Future<List<Person>> family() => _run(() async {
-    final data = await _client.from('patients').select().isFilter('archived_at', null).order('id');
+    final data = await _client.from('patients').select().isFilter('archived_at', null).order('id', ascending: true);
     final people = [for (final r in _rows(data)) Person.fromRow(r)];
     people.sort((a, b) => a.isHolder == b.isHolder ? a.id.compareTo(b.id) : (a.isHolder ? -1 : 1));
     return people;
@@ -125,14 +128,14 @@ class SupabasePatientPortalSource implements PatientPortalSource {
           )
           .eq('is_active', true)
           .eq('is_online_bookable', true)
-          .order('sort_order'),
+          .order('sort_order', ascending: true),
     );
     final purposes = _rows(
       await _client
           .from('visit_purposes')
           .select('purpose_code, label, service_id, asks_details, is_urgent')
           .eq('is_active', true)
-          .order('sort_order'),
+          .order('sort_order', ascending: true),
     );
     final hours = _rows(await _client.from('rhu_hours').select('weekday, is_open'));
     final today = rhuToday();
@@ -227,7 +230,7 @@ class SupabasePatientPortalSource implements PatientPortalSource {
         .from('appointments')
         .select(_appointmentColumns)
         .order('appointment_date', ascending: false)
-        .order('starts_at');
+        .order('starts_at', ascending: true);
     return [
       for (final r in _rows(data))
         AppointmentItem.fromRow(r, personName: names[(r['patient_id'] as num).toInt()] ?? ''),
@@ -328,7 +331,18 @@ class SupabasePatientPortalSource implements PatientPortalSource {
   });
 
   @override
-  Future<void> changePassword(String newPassword) => _run(() async {
+  Future<void> changePassword({required String currentPassword, required String newPassword}) => _run(() async {
+    final email = _client.auth.currentUser?.email;
+    if (email == null) throw const PortalException('Please log in again.');
+    // Check the current password by signing in with it again (same person, so the session simply renews).
+    try {
+      await _client.auth.signInWithPassword(email: email, password: currentPassword);
+    } on AuthException catch (e) {
+      if (e.statusCode == '429') {
+        throw const PortalException('Too many tries. Please wait a few minutes and try again.');
+      }
+      throw const PortalException('Your current password is not correct.');
+    }
     await _client.auth.updateUser(UserAttributes(password: newPassword));
   });
 }

@@ -65,7 +65,8 @@ class StationDisplayScreen extends StatelessWidget {
               Text(
                 'Please wait for your number. Keep your queue slip with you.',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.white70),
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ],
           );
@@ -125,7 +126,7 @@ class _CallingPanel extends StatelessWidget {
       builder: (context, flash) => AnimatedContainer(
         duration: const Duration(milliseconds: 400),
         padding: const EdgeInsets.all(28),
-        decoration: displayPanel(flash: flash, flashColor: colors.called),
+        decoration: displayPanel(flash: flash, flashColor: colors.called, ink: Theme.of(context).colorScheme.onSurface),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -144,12 +145,19 @@ class _CallingPanel extends StatelessWidget {
                       children: [
                         Text(
                           current?.label ?? '—',
-                          style: text.displayLarge?.copyWith(fontSize: 200, color: Colors.white, letterSpacing: 4),
+                          style: text.displayLarge?.copyWith(
+                            fontSize: 200,
+                            color: Theme.of(context).colorScheme.onSurface,
+                            letterSpacing: 4,
+                          ),
                         ),
                         if (current?.isPriority ?? false)
                           DisplayBadge('Priority', colors.priority.withValues(alpha: .5)),
                         if (current == null)
-                          Text('No number called yet', style: text.headlineSmall?.copyWith(color: Colors.white70)),
+                          Text(
+                            'No number called yet',
+                            style: text.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          ),
                       ],
                     ),
                   ),
@@ -207,7 +215,7 @@ class _NextPanel extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(28),
-      decoration: displayPanel(flash: false, flashColor: colors.called),
+      decoration: displayPanel(flash: false, flashColor: colors.called, ink: Theme.of(context).colorScheme.onSurface),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -219,7 +227,10 @@ class _NextPanel extends StatelessWidget {
           if (board.next.isEmpty)
             Expanded(
               child: Center(
-                child: Text('No one waiting', style: text.headlineSmall?.copyWith(color: Colors.white70)),
+                child: Text(
+                  'No one waiting',
+                  style: text.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
               ),
             )
           else
@@ -234,7 +245,10 @@ class _NextPanel extends StatelessWidget {
                             child: FittedBox(
                               alignment: Alignment.centerLeft,
                               fit: BoxFit.scaleDown,
-                              child: Text(n.label, style: text.displayMedium?.copyWith(color: Colors.white)),
+                              child: Text(
+                                n.label,
+                                style: text.displayMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface),
+                              ),
                             ),
                           ),
                           if (n.isPriority) DisplayBadge('Priority', colors.priority.withValues(alpha: .5)),
@@ -244,7 +258,11 @@ class _NextPanel extends StatelessWidget {
                 ],
               ),
             ),
-          if (more > 0) Text('+ $more more waiting', style: text.titleLarge?.copyWith(color: Colors.white70)),
+          if (more > 0)
+            Text(
+              '+ $more more waiting',
+              style: text.titleLarge?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
         ],
       ),
     );

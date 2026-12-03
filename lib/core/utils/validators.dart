@@ -1,3 +1,5 @@
+import 'password_rules.dart';
+
 /// Form validators shared by the patient site and the front desk.
 /// Each returns an error message, or null when the value is fine (Flutter's FormField style).
 class Validators {
@@ -38,9 +40,14 @@ class Validators {
         : 'Use 09XXXXXXXXX or a landline with area code';
   }
 
+  /// A new password: the same rules as the reset page (see [PasswordRules]), so every way to set a password agrees.
   static String? password(String? value) {
-    if (value == null || value.length < 8) return 'Use at least 8 characters';
-    return null;
+    final v = value ?? '';
+    if (v.length < PasswordRules.minLength) return 'Use at least ${PasswordRules.minLength} characters';
+    if (v.length > PasswordRules.maxLength) return 'Use at most ${PasswordRules.maxLength} characters';
+    if (!PasswordRules.hasLetterAndNumber(v)) return 'Use at least one letter and one number';
+    final unmet = PasswordRules.check(v).where((c) => !c.met);
+    return unmet.isEmpty ? null : 'Needs: ${unmet.first.label.toLowerCase()}';
   }
 
   /// A real calendar date written YYYY-MM-DD, or null.

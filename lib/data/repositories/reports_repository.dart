@@ -43,7 +43,7 @@ class SupabaseReportsSource implements ReportsSource {
         .select('id, name')
         .eq('kind', kind)
         .eq('is_active', true)
-        .order('id');
+        .order('id', ascending: true);
     return [for (final r in rows) ReportData((r['id'] as num).toInt(), r['name'] as String)];
   }
 
@@ -58,7 +58,11 @@ class SupabaseReportsSource implements ReportsSource {
 
   @override
   Future<List<StationInfo>> stations() async {
-    final rows = await _client.from('stations').select('station_id, name').eq('is_active', true).order('step_order');
+    final rows = await _client
+        .from('stations')
+        .select('station_id, name')
+        .eq('is_active', true)
+        .order('step_order', ascending: true);
     return [for (final r in rows) StationInfo(r['station_id'] as String, r['name'] as String)];
   }
 
@@ -83,7 +87,7 @@ class SupabaseReportsSource implements ReportsSource {
           .gte('visit_date', _day(from))
           .lte('visit_date', _day(to))
           .neq('status', 'cancelled')
-          .order('id')
+          .order('id', ascending: true)
           .range(a, b),
     );
     return [

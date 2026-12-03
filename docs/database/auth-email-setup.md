@@ -3,20 +3,34 @@
 The forgot-password page asks Supabase Auth to email a link. These settings are not in git, so someone with
 access to the project (ref `iziadwqrzpoolkzxjuzs`) must set them once. Without step 1 the link will not work.
 
+Status: steps 1 to 4 were set on 3 December 2026 for `http://localhost:8080`. Password reset, log in by username and mobile
+number, email to outside addresses, sign-up and email confirmation were then tried and work.
+Still to do before the pilot: the real address in step 1.
+
 1. **Authentication > URL Configuration**
-   - Site URL: the address the app is served from (for local work `http://localhost:<port>`).
-   - Redirect URLs: add the same address, with and without `/#/reset-password`, for every place the app runs.
+   - Site URL: the address the app is served from (for local work `http://localhost:8080`).
+   - Redirect URLs: the same address, alone and followed by `/**`, for every place the app runs
+     (`http://localhost:8080` and `http://localhost:8080/**`). The app returns to the plain address.
      Supabase refuses links to any address not on this list, which stops a link being sent to another site.
-2. **Authentication > Emails**: check the "Reset password" template still contains `{{ .ConfirmationURL }}`.
-   Set the link lifetime (Providers > Email > "OTP expiry") to 3600 seconds or less.
-3. **Authentication > Rate limits**: note the emails-per-hour limit. The built-in mailer on the free plan allows
-   only a few emails an hour, which is enough for testing but not for a busy pilot day; set up a custom SMTP
-   sender if the pilot needs more.
-4. **Authentication > Providers > Email**: turn on "Secure password change" and set a minimum password length of 8
-   (the app asks for 8 or more, a letter and a number).
-5. **Optional, stronger:** Authentication > Attack Protection > enable CAPTCHA (Turnstile or hCaptcha). The app
-   would then need the site key added to the reset form.
-6. Test once per role: ask for a link, open it, set a password, confirm the old password no longer works and
+     When the app is hosted, use its exact address and remove the localhost ones.
+2. **Authentication > Emails**: the "Reset password" template must contain `{{ .ConfirmationURL }}`. The default templates are used;
+   the dashboard only opens their source once custom SMTP is set.
+3. **Email sending**: the built-in mailer sends **only to members of the Supabase organization**, a few emails an hour.
+   Patients and most staff get nothing, so custom SMTP is on: a Gmail account made for the project (`smtp.gmail.com`, port 465,
+   an app password). The password is entered in the dashboard only, never in git or the app.
+   Authentication > Rate limits allows 30 emails an hour.
+4. **Authentication > Providers > Email**
+   - Minimum password length 8, "Letters and digits" (the forms ask for the same), "Email OTP expiration" 3600 seconds or less.
+   - "Secure password change" **off**: when on, anyone logged in for more than 24 hours must type an emailed code, and the app
+     has no field for it, so Change password would fail.
+   - "Require current password when updating": the patient Account page now asks for the current password and checks it by signing in
+     again, so this can be turned on as a second lock on the server. Test Change password once after turning it on.
+   - "Confirm email" **on** (needs step 3). The link opened in the same browser logs the person in: a patient continues with the
+     basic information, staff wait for approval. On another device they log in after opening it.
+   - For the `login` function, set the secret `ALLOWED_ORIGIN` to the address where the app is hosted.
+5. **Optional, stronger:** Authentication > Attack Protection > enable CAPTCHA (Turnstile or hCaptcha). Not before
+   the app sends its token: it would block log in, sign-up and reset.
+6. Test once per role: ask for a link, open it in the same browser, set a password, confirm the old password no longer works and
    other browsers are logged out.
 
 The app only asks for the link and sets the new password; it never sees a secret key.

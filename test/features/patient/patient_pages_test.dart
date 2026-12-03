@@ -512,12 +512,30 @@ void main() {
       await tester.enterText(find.widgetWithText(TextFormField, 'Type it again'), 'other');
       await _tapButton(tester, 'Change password');
       expect(find.text('Use at least 8 characters'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextFormField, 'New password'), 'onlyletters');
+      await _tapButton(tester, 'Change password');
+      expect(find.text('Use at least one letter and one number'), findsOneWidget);
       expect(find.text('The two passwords do not match'), findsOneWidget);
 
+      await tester.enterText(find.widgetWithText(TextFormField, 'Current password'), 'old-password1');
       await tester.enterText(find.widgetWithText(TextFormField, 'New password'), 'longenough1');
       await tester.enterText(find.widgetWithText(TextFormField, 'Type it again'), 'longenough1');
       await _tapButton(tester, 'Change password');
       expect(find.text('Your password was changed.'), findsOneWidget);
+    });
+
+    testWidgets('the current password is required and must be correct', (tester) async {
+      await _open(tester, Routes.patientProfile);
+      await tester.enterText(find.widgetWithText(TextFormField, 'New password'), 'longenough1');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Type it again'), 'longenough1');
+      await _tapButton(tester, 'Change password');
+      expect(find.text('Type your current password'), findsOneWidget);
+      expect(find.text('Your password was changed.'), findsNothing);
+
+      await tester.enterText(find.widgetWithText(TextFormField, 'Current password'), 'wrong-password');
+      await _tapButton(tester, 'Change password');
+      expect(find.text('Your current password is not correct.'), findsOneWidget);
+      expect(find.text('Your password was changed.'), findsNothing);
     });
 
     testWidgets('Log out ends the session', (tester) async {

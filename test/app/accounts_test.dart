@@ -143,11 +143,11 @@ void main() {
     expect(find.text('Email is required'), findsOneWidget);
     await type(t, 'Email', ' juan@example.com ');
     await type(t, 'Mobile number (optional)', '0917 000 0001');
-    await type(t, 'Password', 'secret-pass');
-    await type(t, 'Confirm password', 'other-pass');
+    await type(t, 'Password', 'secret-pass1');
+    await type(t, 'Confirm password', 'other-pass1');
     await press(t, 'Create account');
     expect(find.text('Passwords do not match'), findsOneWidget);
-    await type(t, 'Confirm password', 'secret-pass');
+    await type(t, 'Confirm password', 'secret-pass1');
     await press(t, 'Create account');
     expect(find.text('Check your email'), findsOneWidget);
     expect(session.lastAccount!.metadata, {'account_type': 'patient', 'mobile_number': '09170000001'});
@@ -167,8 +167,8 @@ void main() {
     await type(t, 'Full name', 'Sample Nurse');
     await type(t, 'Position', 'Nurse');
     await type(t, 'Email', 'nurse@example.com');
-    await type(t, 'Password', 'secret-pass');
-    await type(t, 'Confirm password', 'secret-pass');
+    await type(t, 'Password', 'secret-pass1');
+    await type(t, 'Confirm password', 'secret-pass1');
     await press(t, 'Create account');
     expect(find.text('Username is required'), findsOneWidget);
     await type(t, 'Username', 'sample.nurse');

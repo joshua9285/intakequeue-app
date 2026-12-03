@@ -312,7 +312,7 @@ class _Detail extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: text),
+          Flexible(child: Text(label, style: text)),
           const SizedBox(width: 16),
           Expanded(
             child: Text(

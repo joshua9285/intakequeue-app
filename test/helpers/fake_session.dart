@@ -15,6 +15,15 @@ class FakeSession extends SessionController {
   bool signUpLogsIn = true;
 
   @override
+  bool accountCreated = false;
+
+  @override
+  Future<void> accountCreatedSeen() async {
+    accountCreated = false;
+    notifyListeners();
+  }
+
+  @override
   SessionSnapshot get snapshot => _snapshot;
 
   set snapshot(SessionSnapshot value) {

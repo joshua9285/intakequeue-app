@@ -76,7 +76,7 @@ class SupabaseQueueFixSource implements QueueFixSource {
         .eq('visit_date', _today)
         .eq('is_emergency', true)
         .eq('status', 'active')
-        .order('arrived_at');
+        .order('arrived_at', ascending: true);
     return [for (final r in rows) TodayVisit.fromRow(r)];
   });
 
@@ -110,7 +110,7 @@ class SupabaseQueueFixSource implements QueueFixSource {
         .select(Disruption.columns)
         .isFilter('ended_at', null)
         .neq('kind', 'emergency')
-        .order('starts_at');
+        .order('starts_at', ascending: true);
     return [for (final r in rows) Disruption.fromRow(r)];
   });
 

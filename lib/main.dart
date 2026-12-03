@@ -8,6 +8,7 @@ import 'config/supabase_config.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/connection_watch.dart';
 import 'data/repositories/desk_repository.dart';
+import 'data/repositories/display_repository.dart';
 import 'data/repositories/my_queue_repository.dart';
 import 'data/repositories/admin_repository.dart';
 import 'data/repositories/password_reset_source.dart';
@@ -32,6 +33,7 @@ Future<void> main() async {
     IntakeQueueApp(
       session: session,
       theme: await ThemeController.load(),
+      display: SupabaseDisplaySource(client),
       myQueue: SupabaseMyQueueSource(Supabase.instance.client),
       portal: SupabasePatientPortalSource(Supabase.instance.client),
       queue: SupabaseStationQueueSource(Supabase.instance.client),
