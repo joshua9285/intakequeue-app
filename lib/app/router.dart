@@ -53,6 +53,7 @@ import '../features/staff/desk/desk_screen.dart';
 import '../features/staff/exceptions/exceptions_screen.dart';
 import '../features/staff/outage/outage_screen.dart';
 import '../data/repositories/reports_source.dart';
+import '../data/repositories/own_password_source.dart';
 import '../data/repositories/service_record_source.dart';
 import '../data/repositories/station_queue_source.dart';
 import '../features/staff/queue/station_queue_screen.dart';
@@ -70,7 +71,7 @@ import 'theme.dart';
 /// [display] feeds the public queue display; [myQueue] feeds the patient's My queue page;
 /// [portal] feeds the other patient pages (Home, Book, My appointments, Family, Account);
 /// [queue] feeds the staff station queue; [desk] feeds the front desk tabs; [fixes] feeds Exceptions and Corrections;
-/// [records] feeds Serving a patient (each station's record);
+/// [records] feeds Serving a patient (each station's record); [ownPassword] feeds Set your password;
 /// [reports] feeds the dashboard, the barangay map and the possible trends;
 /// [admin] feeds the admin pages; [passwordReset] feeds forgot password and the reset page.
 GoRouter buildRouter(
@@ -82,6 +83,7 @@ GoRouter buildRouter(
   required DeskSource desk,
   required QueueFixSource fixes,
   required ServiceRecordSource records,
+  required OwnPasswordSource ownPassword,
   required ReportsSource reports,
   required AdminSource admin,
   required PasswordResetSource passwordReset,
@@ -174,7 +176,7 @@ GoRouter buildRouter(
       ),
 
       // ---------------------------------------------------------- staff, reports, admin
-      page(Routes.staffChangePassword, (_) => const _Plain(child: ChangePasswordScreen())),
+      page(Routes.staffChangePassword, (_) => _Plain(child: ChangePasswordScreen(source: ownPassword))),
       ShellRoute(
         builder: (context, state, child) => StaffShell(location: state.uri.path, child: child),
         routes: [

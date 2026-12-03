@@ -23,6 +23,7 @@ import '../data/repositories/sample_reports_source.dart';
 import '../data/repositories/sample_service_record_source.dart';
 import '../data/repositories/sample_station_queue_source.dart';
 import '../data/repositories/service_record_source.dart';
+import '../data/repositories/own_password_source.dart';
 import '../data/repositories/station_queue_source.dart';
 import '../features/display/sample_display_source.dart';
 import 'router.dart';
@@ -46,6 +47,7 @@ class IntakeQueueApp extends StatefulWidget {
     this.desk,
     this.fixes,
     this.records,
+    this.ownPassword,
     this.reports,
     this.connection,
   });
@@ -82,6 +84,9 @@ class IntakeQueueApp extends StatefulWidget {
   /// Data for Serving a patient (each station's record). Made-up when not given.
   final ServiceRecordSource? records;
 
+  /// Set your password (first login with a temporary password). Made-up when not given.
+  final OwnPasswordSource? ownPassword;
+
   /// Data for the reports. Made-up numbers when not given (tests, previews).
   final ReportsSource? reports;
 
@@ -103,6 +108,7 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
     desk: widget.desk ?? SampleDeskSource(),
     fixes: widget.fixes ?? SampleQueueFixSource(),
     records: widget.records ?? SampleServiceRecordSource(),
+    ownPassword: widget.ownPassword ?? SampleOwnPasswordSource(),
     reports: widget.reports ?? const SampleReportsSource(),
     admin: widget.admin ?? SampleAdminSource(),
     passwordReset: widget.passwordReset ?? SamplePasswordResetSource(),
