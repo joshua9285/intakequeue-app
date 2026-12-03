@@ -76,7 +76,7 @@ project. These parts are written but untested live, and a first real run will pr
 - The front desk calls: check in, walk-in, emergency, disruption, close the day.
 - Live updates (Realtime) on My queue and the station queue under row-level security, and on the public display for a person who is not logged in (it listens to `public_queue_board` and `stations`; disruptions are read again every 30 seconds because Realtime cannot follow a table with limited columns).
 - Everything depends on `supabase/samples/1_setup.sql` being run first. Without it the services, stations and schedules tables are empty and Book has nothing to offer.
-- The hosted project must have every migration applied, including `20261203140000_medical_history_staff_only.sql` (run `supabase db push`). The access tests cannot see changes made by hand in the dashboard.
+- The hosted project must have every migration applied, including `20261203140000_medical_history_staff_only.sql` (all were run by hand and compared with git on 3 Dec: identical). The access tests cannot see changes made by hand in the dashboard.
 
 The row-level-security rules as seen by a patient, a staff member and an admin are now covered by the 46 access
 tests (on stand-ins for Supabase's login). The insert rule on `data_privacy_requests` that the Privacy requests page
@@ -136,7 +136,7 @@ relies on is among them.
 
 | # | Task | Suggested owner |
 |---|---|---|
-| 1 | Run `supabase db push` (it applies `20261203180000_undo_transfer_keeps_route.sql` and `20261203200000_patient_site_gaps.sql`), then test every role end to end on Supabase and list failures, following `docs/testing/live-test-checklist.md` | Whole team, one person drives |
+| 1 | Done 3 Dec: every migration is live and in the migration history (21 of 21). Test every role end to end on Supabase and list failures, following `docs/testing/live-test-checklist.md` | Whole team, one person drives |
 | 2 | Done for localhost: Supabase redirect URLs, email and password settings. Change the address when the app is hosted | Daniel |
 | 3 | Try the staff change-password screen with a real account whose `must_change_password` is set | Mark |
 | 4 | Add CAPTCHA once a Turnstile site key exists | Jane, with Daniel for the login function |
