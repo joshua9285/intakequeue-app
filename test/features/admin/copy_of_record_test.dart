@@ -13,7 +13,7 @@ import '../../helpers/fake_session.dart';
 /// "Copy of my data" (RA 10173, right of access): the admin can show the record and copy it.
 void main() {
   test('the copy lists what the admin can read, in words, and leaves out empty values and clinical data', () {
-    final text = buildCopyOfRecord(
+    final copy = buildCopyOfRecord(
       patient: {
         'patient_no': 'P-0003',
         'first_name': 'Ana',
@@ -49,12 +49,18 @@ void main() {
       barangayNames: {'0403415001': 'Zone 1'},
       preparedAt: DateTime(2026, 12, 3),
     );
+    final text = copy.asText;
+    expect(copy.personal, contains(('Email', null)), reason: 'the form shows an empty cell as Not given');
     expect(text, contains('Name: Ana Reyes'));
+    expect(text, contains('Birthdate: 14 Sep 1988'));
     expect(text, contains('Barangay: Zone 1'));
     expect(text, contains('Sex: Female'));
-    expect(text, contains('2026-12-01 · 09:00 · Consultation · booked · Reference ABC123'));
-    expect(text, contains('2026-11-20 · Queue A-004 · completed'));
-    expect(text, contains('data_privacy · given 2026-11-01 · by Ana Reyes'));
+    expect(
+      text,
+      contains('Date: 1 Dec 2026 · Time: 9:00 AM · Service: Consultation · Status: Booked · Reference: ABC123'),
+    );
+    expect(text, contains('Date: 20 Nov 2026 · Queue number: A-004 · Status: Completed'));
+    expect(text, contains('Consent: Data privacy · Answer: Given 1 Nov 2026 · Given by: Ana Reyes'));
     expect(text, isNot(contains('Email')), reason: 'empty values are left out');
     expect(text, isNot(contains('secret-internal-id')), reason: 'no internal ids');
     expect(text, isNot(contains('0403415001')), reason: 'no codes, only names');
@@ -89,6 +95,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Copy of the record'), findsOneWidget);
     expect(find.textContaining('Ana Reyes'), findsWidgets);
+    expect(find.text('1. Personal information'), findsOneWidget);
+    expect(find.text('None recorded.'), findsWidgets);
     await t.tap(find.text('Copy to clipboard'));
     await t.pumpAndSettle();
     expect(copied, contains('COPY OF PERSONAL DATA'));

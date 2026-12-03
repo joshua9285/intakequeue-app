@@ -5,7 +5,7 @@ import 'package:intakequeue_app/data/models/staff_role.dart';
 import 'package:intakequeue_app/data/models/station_queue.dart';
 import 'package:intakequeue_app/data/repositories/sample_desk_source.dart';
 import 'package:intakequeue_app/features/staff/desk/close_day_screen.dart';
-import 'package:intakequeue_app/features/staff/widgets/door_panel.dart';
+import 'package:intakequeue_app/features/staff/desk/day_closed_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_session.dart';
@@ -57,12 +57,10 @@ void main() {
 
   testWidgets('reschedule bookings are kept, not no-shows', (tester) async {
     await _pump(tester, SampleDeskSource());
-    await _tap(tester, find.text('Kept: Please reschedule'));
     expect(
       find.descendant(of: find.byKey(const ValueKey('group-reschedule')), matching: find.textContaining('IQ-000104')),
       findsOneWidget,
     );
-    await _tap(tester, find.text('Will become No-show'));
     expect(
       find.descendant(of: find.byKey(const ValueKey('group-noshow')), matching: find.textContaining('IQ-000104')),
       findsNothing,
@@ -88,10 +86,17 @@ void main() {
     );
     expect(find.textContaining('Corrections'), findsNothing);
     await _tap(tester, find.descendant(of: find.byType(AlertDialog), matching: find.text('Close the day')));
-    final door = find.byType(DoorPanel);
+    final door = find.byType(DayClosedPanel);
     expect(find.descendant(of: door, matching: find.text('Day closed')), findsOneWidget);
-    expect(find.descendant(of: door, matching: find.text('1 visit marked Incomplete')), findsOneWidget);
-    expect(find.descendant(of: door, matching: find.text('2 bookings marked No-show')), findsOneWidget);
+    void result(String id, String count, String label) {
+      final tile = find.byKey(ValueKey('result-$id'));
+      expect(find.descendant(of: tile, matching: find.text(count)), findsOneWidget);
+      expect(find.descendant(of: tile, matching: find.text(label)), findsOneWidget);
+    }
+
+    result('incomplete', '1', 'visit marked Incomplete');
+    result('noshow', '2', 'bookings marked No-show');
+    result('kept', '1', 'booking kept to reschedule');
     final today = await source.todaysBookings();
     expect(today.where((b) => b.status == 'no_show'), hasLength(3));
   });
@@ -101,7 +106,7 @@ void main() {
     await _tap(tester, _close());
     await _tap(tester, find.descendant(of: find.byType(AlertDialog), matching: find.text('Close the day')));
     expect(find.text('A patient is still being served'), findsOneWidget);
-    expect(find.byType(DoorPanel), findsNothing);
+    expect(find.byType(DayClosedPanel), findsNothing);
   });
 
   test('the confirm note counts what changes and says it is final', () {

@@ -148,6 +148,8 @@ class SupabaseAdminSource implements AdminSource {
     '23503' => 'It is still used by other records. Deactivate it instead of deleting it.',
     '23514' => 'One of the values is not allowed. Check the numbers and times.',
     '42501' => 'This account is not allowed to change that. Only an admin can.',
+    // The database's own sentences, e.g. when a record is already linked.
+    'P0001' => e.message,
     _ => 'The change could not be saved. Please try again.',
   };
 }

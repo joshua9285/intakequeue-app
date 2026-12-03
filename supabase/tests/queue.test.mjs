@@ -206,6 +206,56 @@ test('a registered twin is flagged, and the admin can link it', async () => {
   });
 });
 
+test('three records of one person end under one record, and no pair is left in the list', async () => {
+  await day(async (run) => {
+    const copy = async () => (await run('desk', `insert into patients (first_name, last_name, birthdate, sex, barangay_psgc10, contact_number)
+      select first_name, last_name, birthdate, sex, barangay_psgc10, contact_number from patients where id = $1 returning id`, [patients.walk]))[0].id;
+    const second = await copy(), third = await copy();
+    const link = (id, into) => run('admin', 'update patients set merged_into_patient_id = $2 where id = $1', [id, into]);
+    const keptFor = async (id) => Number((await run('owner', 'select merged_into_patient_id m from patients where id = $1', [id]))[0].m);
+    const open = () => run('admin', `select 1 from patient_duplicate_flags where status = 'open' and (patient_id = any($1) or possible_match_id = any($1))`, [[second, third]]);
+    assert.equal((await open()).length, 3);
+    await link(second, patients.walk);
+    assert.equal((await open()).length, 2);
+    await assert.rejects(link(patients.walk, second), says('already linked'), 'no circle');
+    await assert.rejects(link(second, third), says('already linked to another record'));
+    await link(third, second);
+    assert.equal(await keptFor(third), Number(patients.walk), 'goes to the record that is kept');
+    assert.equal((await open()).length, 0);
+    await link(third, second);
+    assert.equal(await keptFor(third), Number(patients.walk), 'linking again changes nothing');
+    const [note] = await run('admin', `select count(*)::int n from patient_duplicate_flags where status = 'linked' and reviewed_by is not null and reviewed_at is not null and (patient_id = any($1) or possible_match_id = any($1))`, [[second, third]]);
+    assert.equal(note.n, 3);
+  });
+});
+
+test('when the kept record is linked to another, the records under it follow', async () => {
+  await day(async (run) => {
+    const copy = async () => (await run('desk', `insert into patients (first_name, last_name, birthdate, sex, barangay_psgc10, contact_number)
+      select first_name, last_name, birthdate, sex, barangay_psgc10, contact_number from patients where id = $1 returning id`, [patients.walk]))[0].id;
+    const second = await copy(), third = await copy();
+    await run('admin', 'update patients set merged_into_patient_id = $2 where id = $1', [third, second]);
+    await run('admin', 'update patients set merged_into_patient_id = $2 where id = $1', [second, patients.walk]);
+    const [r] = await run('owner', 'select merged_into_patient_id m from patients where id = $1', [third]);
+    assert.equal(Number(r.m), Number(patients.walk));
+    assert.equal((await run('admin', `select 1 from patient_duplicate_flags where status = 'open' and (patient_id = $1 or possible_match_id = $1)`, [third])).length, 0);
+  });
+});
+
+test('the queue history keeps a reason only with the event it was given for', async () => {
+  await day(async (run) => {
+    const e = await call(run, 'nurse', 'ST1');
+    for (let i = 0; i < 2; i++) {
+      await run('nurse', 'select * from skip_patient($1)', [e.id]);
+      await run('nurse', 'select * from requeue_patient($1, true, $2)', [e.id, 'Came back']);
+      await call(run, 'nurse', 'ST1');
+    }
+    const events = await run('owner', 'select event_type, reason from queue_events where queue_entry_id = $1 order by id', [e.id]);
+    assert.deepEqual(events.filter((x) => x.reason).map((x) => [x.event_type, x.reason]), [['requeue', 'Came back'], ['requeue', 'Came back']]);
+    assert.equal(events.filter((x) => x.event_type === 'call').length, 3);
+  });
+});
+
 test('erasing a record: the identity comes first, then the name is gone and the counts stay', async () => {
   await day(async (run) => {
     await run('desk', `select * from close_visit($1, 'left', 'Went home')`, [visits.ben]);
