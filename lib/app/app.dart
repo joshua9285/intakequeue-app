@@ -3,9 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/constants.dart';
 import '../core/widgets/account_created.dart';
+import '../core/i18n/language.dart';
 import '../core/widgets/idle_guard.dart';
 import '../data/repositories/connection_watch.dart';
 import '../data/repositories/desk_source.dart';
+import '../data/repositories/help_source.dart';
+import '../data/repositories/sample_help_source.dart';
 import '../data/repositories/my_queue_repository.dart';
 import '../data/repositories/queue_fix_source.dart';
 import '../data/repositories/admin_repository.dart';
@@ -38,6 +41,7 @@ class IntakeQueueApp extends StatefulWidget {
     super.key,
     required this.session,
     this.theme,
+    this.language,
     this.display = const SampleDisplaySource(),
     this.myQueue = const SampleMyQueueSource(),
     this.portal,
@@ -50,12 +54,16 @@ class IntakeQueueApp extends StatefulWidget {
     this.ownPassword,
     this.reports,
     this.connection,
+    this.help,
   });
 
   final SessionController session;
 
   /// The saved light or dark choice. Follows the device when not given.
   final ThemeController? theme;
+
+  /// The saved English or Filipino choice. English when not given.
+  final LanguageController? language;
 
   /// Data for the public display. Sample numbers until the live source is connected (roadmap J10).
   final DisplaySource display;
@@ -90,6 +98,9 @@ class IntakeQueueApp extends StatefulWidget {
   /// Data for the reports. Made-up numbers when not given (tests, previews).
   final ReportsSource? reports;
 
+  /// Opening hours and services for the Help page. Made-up when not given.
+  final HelpSource? help;
+
   /// Watches the server for the staff pages' offline banner (paper log). None in tests and previews.
   final ConnectionWatch? connection;
 
@@ -99,6 +110,7 @@ class IntakeQueueApp extends StatefulWidget {
 
 class _IntakeQueueAppState extends State<IntakeQueueApp> {
   late final ThemeController _theme = widget.theme ?? ThemeController();
+  late final LanguageController _language = widget.language ?? LanguageController();
   late final GoRouter _router = buildRouter(
     widget.session,
     display: widget.display,
@@ -112,6 +124,7 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
     reports: widget.reports ?? const SampleReportsSource(),
     admin: widget.admin ?? SampleAdminSource(),
     passwordReset: widget.passwordReset ?? SamplePasswordResetSource(),
+    help: widget.help ?? const SampleHelpSource(),
   );
 
   bool _popupOpen = false;
@@ -120,7 +133,15 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
   void initState() {
     super.initState();
     widget.session.addListener(_showAccountCreated);
+    widget.session.addListener(_staffInEnglish);
+    _staffInEnglish();
     _showAccountCreated();
+  }
+
+  /// The staff and admin pages are English only (the language choice is for patients and the public pages).
+  void _staffInEnglish() {
+    final kind = widget.session.snapshot.kind;
+    LanguageController.staffSignedIn = kind == UserKind.staff || kind == UserKind.inactiveStaff;
   }
 
   /// Shows the "Account created" popup once, after the router has opened the right page.
@@ -141,6 +162,7 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
   @override
   void dispose() {
     widget.session.removeListener(_showAccountCreated);
+    widget.session.removeListener(_staffInEnglish);
     _router.dispose();
     super.dispose();
   }
@@ -149,18 +171,21 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
   Widget build(BuildContext context) {
     final app = SessionScope(
       session: widget.session,
-      child: ThemeScope(
-        controller: _theme,
-        child: ValueListenableBuilder(
-          valueListenable: _theme,
-          builder: (context, mode, _) => MaterialApp.router(
-            title: AppText.appName,
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
-            darkTheme: AppTheme.dark,
-            themeMode: mode,
-            routerConfig: _router,
-            builder: (context, child) => IdleGuard(session: widget.session, child: child ?? const SizedBox()),
+      child: LanguageScope(
+        controller: _language,
+        child: ThemeScope(
+          controller: _theme,
+          child: ValueListenableBuilder(
+            valueListenable: _theme,
+            builder: (context, mode, _) => MaterialApp.router(
+              title: AppText.appName,
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.light,
+              darkTheme: AppTheme.dark,
+              themeMode: mode,
+              routerConfig: _router,
+              builder: (context, child) => IdleGuard(session: widget.session, child: child ?? const SizedBox()),
+            ),
           ),
         ),
       ),

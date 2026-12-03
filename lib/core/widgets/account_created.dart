@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../i18n/language.dart';
 import '../../app/session.dart';
 
 /// Tells the person that the new account is ready and what comes next. True when they pressed the button.
@@ -20,10 +21,10 @@ Future<bool> showAccountCreated(BuildContext context, SessionSnapshot session) a
     barrierDismissible: false,
     builder: (c) => AlertDialog(
       icon: Icon(Icons.check_circle_outline, size: 40, color: Theme.of(c).colorScheme.primary),
-      title: const Text('Account created successfully', textAlign: TextAlign.center),
+      title: Text(context.tr('Account created successfully'), textAlign: TextAlign.center),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
-        child: Text(message, textAlign: TextAlign.center),
+        child: Text(context.tr(message), textAlign: TextAlign.center),
       ),
       actionsAlignment: MainAxisAlignment.center,
       actions: [
@@ -31,7 +32,7 @@ Future<bool> showAccountCreated(BuildContext context, SessionSnapshot session) a
           key: const Key('account-created-ok'),
           autofocus: true,
           onPressed: () => Navigator.pop(c, true),
-          child: Text(button),
+          child: Text(context.tr(button)),
         ),
       ],
     ),

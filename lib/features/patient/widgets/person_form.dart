@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/app_notice.dart';
@@ -146,7 +147,7 @@ class _PersonFormState extends State<PersonForm> {
   Widget _field(String key, String label, {bool required = false, String? Function(String?)? validator}) => _pad(
     TextFormField(
       controller: _text[key],
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(labelText: context.tr(label)),
       keyboardType: key.contains('contact_number') ? TextInputType.phone : null,
       validator: validator ?? (required ? (v) => Validators.required(v, label: label) : null),
     ),
@@ -164,11 +165,11 @@ class _PersonFormState extends State<PersonForm> {
           if (widget.askRelationship)
             _pad(
               AppDropdown<String>(
-                label: 'Relationship to you',
+                label: context.tr('Relationship to you'),
                 value: _relationship,
                 items: Person.relationshipChoices,
                 onChanged: (v) => setState(() => _relationship = v),
-                validator: (v) => v == null ? 'Relationship is required' : null,
+                validator: (v) => v == null ? translate('Relationship is required') : null,
               ),
             ),
           FieldPair(
@@ -181,53 +182,53 @@ class _PersonFormState extends State<PersonForm> {
               TextFormField(
                 controller: _birthdateText,
                 decoration: InputDecoration(
-                  labelText: 'Birthdate (YYYY-MM-DD)',
+                  labelText: context.tr('Birthdate (YYYY-MM-DD)'),
                   suffixIcon: IconButton(
-                    tooltip: 'Choose a date',
+                    tooltip: context.tr('Choose a date'),
                     icon: const Icon(Icons.calendar_today),
                     onPressed: _pickDate,
                   ),
                 ),
                 onChanged: (v) => setState(() => _birthdate = Validators.parseDate(v)),
                 validator: (v) => Validators.parseDate(v) == null && (v ?? '').trim().isNotEmpty
-                    ? 'Use YYYY-MM-DD'
+                    ? translate('Use YYYY-MM-DD')
                     : Validators.birthdate(Validators.parseDate(v)),
               ),
             ),
             _pad(
               AppDropdown<String>(
-                label: 'Sex',
+                label: context.tr('Sex'),
                 value: _sex,
                 items: const [('F', 'Female'), ('M', 'Male')],
                 onChanged: (v) => setState(() => _sex = v),
-                validator: (v) => v == null ? 'Sex is required' : null,
+                validator: (v) => v == null ? translate('Sex is required') : null,
               ),
             ),
           ),
           if (widget.verifyNote != null)
-            _pad(Text(widget.verifyNote!, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))),
+            _pad(Text(context.tr(widget.verifyNote!), style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))),
           FieldPair(
             _field('contact_number', 'Contact number', validator: Validators.contactNumber),
             _pad(
               AppDropdown<String>(
-                label: 'Barangay',
+                label: context.tr('Barangay'),
                 value: _barangay,
                 items: [for (final b in widget.barangays) (b.code, b.name)],
                 onChanged: (v) => setState(() => _barangay = v),
-                validator: (v) => v == null ? 'Barangay is required' : null,
+                validator: (v) => v == null ? translate('Barangay is required') : null,
               ),
             ),
           ),
           if (_outside) _field('outside_address', 'Town or city', required: true),
           _field('street_purok', 'Street or purok (optional)'),
           if (_minor) ...[
-            _pad(Text('A parent or guardian is required below 18.', style: text.bodyLarge)),
+            _pad(Text(context.tr('A parent or guardian is required below 18.'), style: text.bodyLarge)),
             _field('guardian_name', 'Guardian name', required: true),
             _field('guardian_contact_number', 'Guardian contact number', validator: Validators.contactNumber),
             _field('guardian_relationship', 'Guardian relationship (optional)'),
           ],
           if (_error != null) _pad(AppNotice(_error!)),
-          FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Saving...' : widget.submitLabel)),
+          FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? context.tr('Saving...') : widget.submitLabel)),
         ],
       ),
     );

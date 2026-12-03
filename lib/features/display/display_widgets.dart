@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/language.dart';
 import '../../app/theme.dart';
 import '../../core/utils/formatting.dart';
 import 'display_board.dart';
@@ -19,9 +20,9 @@ class LiveStatus {
 
   /// "Live · last update 9:42 AM", "Sample numbers · …" or "Reconnecting · last update 9:42 AM".
   String get line {
-    final when = lastUpdate == null ? '' : ' · last update ${Fmt.time(lastUpdate!)}';
-    if (reconnecting) return 'Reconnecting$when';
-    return '${sample ? 'Sample numbers' : 'Live'}$when';
+    final when = lastUpdate == null ? '' : ' · ${translate('last update')} ${Fmt.time(lastUpdate!)}';
+    if (reconnecting) return '${translate('Reconnecting')}$when';
+    return '${translate(sample ? 'Sample numbers' : 'Live')}$when';
   }
 }
 
@@ -83,7 +84,7 @@ class _LiveDisplayState extends State<LiveDisplay> {
     if (snapshot == null) {
       return Center(
         child: _reconnecting
-            ? Text('Connecting to the queue…', style: Theme.of(context).textTheme.headlineSmall)
+            ? Text(context.tr('Connecting to the queue…'), style: Theme.of(context).textTheme.headlineSmall)
             : const CircularProgressIndicator(),
       );
     }
@@ -112,16 +113,17 @@ class DisplayHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final heading = GestureDetector(
       onLongPress: onLongPressTitle,
-      child: Text(title, style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w800)),
+      child: Text(context.tr(title), style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w800)),
     );
     return LayoutBuilder(
       builder: (context, size) => size.maxWidth >= 700
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: heading),
+                Expanded(flex: 2, child: heading),
                 const SizedBox(width: 16),
-                ClockAndStatus(status),
+                // Flexible: a long connection line (Filipino, large text) wraps instead of running off the screen.
+                Flexible(child: ClockAndStatus(status)),
               ],
             )
           : Column(
@@ -148,7 +150,8 @@ class ClockAndStatus extends StatelessWidget {
       children: [
         Text(Fmt.time(status.now), style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
         Text(
-          status.line,
+          context.tr(status.line),
+          textAlign: alignEnd ? TextAlign.end : TextAlign.start,
           style: text.titleMedium?.copyWith(
             color: status.reconnecting ? colors.skipped : Theme.of(context).colorScheme.onSurfaceVariant,
             fontWeight: status.reconnecting ? FontWeight.w700 : null,
@@ -223,7 +226,7 @@ class _FlashOnChangeState extends State<FlashOnChange> {
   Widget build(BuildContext context) => widget.builder(context, _flash);
 }
 
-/// Small coloured label: "Priority", "Paused".
+/// Small coloured label: context.tr('Priority'), "Paused".
 class DisplayBadge extends StatelessWidget {
   const DisplayBadge(this.label, this.color, {super.key});
 
@@ -235,7 +238,7 @@ class DisplayBadge extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
     decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
     child: Text(
-      label,
+      context.tr(label),
       style: TextStyle(
         fontSize: 18,
         fontWeight: FontWeight.w700,

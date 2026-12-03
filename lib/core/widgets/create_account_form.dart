@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
+import '../i18n/language.dart';
 import '../../app/session.dart';
 import '../../data/models/new_account.dart';
 import '../utils/validators.dart';
@@ -87,13 +88,13 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
     child: TextFormField(
       controller: controller,
       decoration: InputDecoration(
-        labelText: label,
+        labelText: context.tr(label),
         helperText: helper,
         helperMaxLines: 2,
         prefixIcon: Icon(icon),
         suffixIcon: secret
             ? IconButton(
-                tooltip: _showPassword ? 'Hide password' : 'Show password',
+                tooltip: context.tr(_showPassword ? 'Hide password' : 'Show password'),
                 icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                 onPressed: () => setState(() => _showPassword = !_showPassword),
               )
@@ -113,8 +114,8 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
       children: [
         if (widget.isStaff)
           FieldPair(
-            _field('Full name', Icons.person_outline, _name, (v) => Validators.required(v, label: 'Full name')),
-            _field('Position', Icons.work_outline, _position, (v) => Validators.required(v, label: 'Position')),
+            _field('Full name', Icons.person_outline, _name, (v) => Validators.required(v, label: context.tr('Full name'))),
+            _field('Position', Icons.work_outline, _position, (v) => Validators.required(v, label: context.tr('Position'))),
           ),
         _field('Email', Icons.mail_outline, _email, Validators.email, keyboard: TextInputType.emailAddress),
         FieldPair(
@@ -145,12 +146,12 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
             'Confirm password',
             Icons.lock_outline,
             _confirm,
-            (v) => v == _password.text ? null : 'Passwords do not match',
+            (v) => v == _password.text ? null : translate('Passwords do not match'),
             secret: true,
           ),
         ),
         if (_error != null) ...[AppNotice(_error!), const SizedBox(height: 12)],
-        FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Creating account...' : 'Create account')),
+        FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? context.tr('Creating account...') : context.tr('Create account'))),
       ],
     ),
   );

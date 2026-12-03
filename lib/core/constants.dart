@@ -9,6 +9,10 @@ class AppText {
   /// Must appear on every prediction output (AGENTS.md, Chapter I Definitions).
   static const simulatedLabel = 'Simulated data · possible trend for staff review · not a diagnosis';
 
+  /// Closing line of the Help page.
+  static const helpDisclaimer =
+      'This is general information about the website, not medical advice. For anything about your health, or if you are unsure, ask the RHU staff.';
+
   /// Shown before any patient information is saved (RA 10173). Final wording is approved by the RHU.
   static const consentNotice =
       'IntakeQueue collects your name, birthdate, sex, barangay, contact number and guardian (for minors) '

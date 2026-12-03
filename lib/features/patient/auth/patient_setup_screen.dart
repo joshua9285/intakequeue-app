@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../../../core/i18n/language.dart';
 import '../../../app/session.dart';
 import '../../../core/constants.dart';
 import '../../../core/utils/validators.dart';
@@ -159,14 +160,14 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
     final different = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Possible existing record'),
-        content: const Text(
-          'This looks like a patient who is already registered. Correct the details instead of creating a duplicate.\n\n'
-          'If you are a different person with the same name and birthdate, you may continue and the RHU will check it.',
+        title: Text(context.tr('Possible existing record')),
+        content: Text(
+          context.tr('This looks like a patient who is already registered. Correct the details instead of creating a duplicate.\n\n'
+          'If you are a different person with the same name and birthdate, you may continue and the RHU will check it.'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('I am a different person')),
-          FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Correct details')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(context.tr('I am a different person'))),
+          FilledButton(onPressed: () => Navigator.pop(context, false), child: Text(context.tr('Correct details'))),
         ],
       ),
     );
@@ -178,7 +179,7 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
   Widget _field(String key, String label, {bool required = false, String? Function(String?)? validator}) => _pad(
     TextFormField(
       controller: _text[key],
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(labelText: context.tr(label)),
       keyboardType: key.contains('contact_number') ? TextInputType.phone : null,
       validator: validator ?? (required ? (v) => Validators.required(v, label: label) : null),
     ),
@@ -190,8 +191,8 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
     step: 2,
     showOther: false,
     formWidth: 760,
-    title: 'Your basic information',
-    subtitle: 'Asked once and used on every visit. No medical questions here.',
+    title: context.tr('Your basic information'),
+    subtitle: context.tr('Asked once and used on every visit. No medical questions here.'),
     children: [
       Form(
         key: _formKey,
@@ -208,26 +209,26 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
                 TextFormField(
                   controller: _birthdateText,
                   decoration: InputDecoration(
-                    labelText: 'Birthdate (YYYY-MM-DD)',
+                    labelText: context.tr('Birthdate (YYYY-MM-DD)'),
                     suffixIcon: IconButton(
-                      tooltip: 'Choose a date',
+                      tooltip: context.tr('Choose a date'),
                       icon: const Icon(Icons.calendar_today),
                       onPressed: _pickDate,
                     ),
                   ),
                   onChanged: (v) => setState(() => _birthdate = _parse(v)),
                   validator: (v) => _parse(v) == null && (v ?? '').trim().isNotEmpty
-                      ? 'Use YYYY-MM-DD'
+                      ? translate('Use YYYY-MM-DD')
                       : Validators.birthdate(_parse(v)),
                 ),
               ),
               _pad(
                 AppDropdown<String>(
-                  label: 'Sex',
+                  label: context.tr('Sex'),
                   value: _sex,
                   items: const [('F', 'Female'), ('M', 'Male')],
                   onChanged: (v) => setState(() => _sex = v),
-                  validator: (v) => v == null ? 'Sex is required' : null,
+                  validator: (v) => v == null ? translate('Sex is required') : null,
                 ),
               ),
             ),
@@ -239,32 +240,32 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
                   value: _barangay,
                   items: [for (final b in _barangays ?? const <Barangay>[]) (b.code, b.name)],
                   onChanged: (v) => setState(() => _barangay = v),
-                  validator: (v) => v == null ? 'Barangay is required' : null,
+                  validator: (v) => v == null ? translate('Barangay is required') : null,
                 ),
               ),
             ),
             if (_outside) _field('outside_address', 'Town or city', required: true),
             _field('street_purok', 'Street or purok (optional)'),
             if (_minor) ...[
-              _pad(const Text('A parent or guardian is required below 18.')),
+              _pad(Text(context.tr('A parent or guardian is required below 18.'))),
               _field('guardian_name', 'Guardian name', required: true),
               _field('guardian_contact_number', 'Guardian contact number', validator: Validators.contactNumber),
               _field('guardian_relationship', 'Guardian relationship (optional)'),
             ],
-            const Text(AppText.consentNotice, textAlign: TextAlign.justify),
+            Text(context.tr(AppText.consentNotice), textAlign: TextAlign.justify),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               value: _agreed,
               onChanged: (v) => setState(() => _agreed = v ?? false),
-              title: Text(_minor ? 'I am the parent or guardian and I agree' : 'I agree to the privacy notice'),
+              title: Text(_minor ? context.tr('I am the parent or guardian and I agree') : context.tr('I agree to the privacy notice')),
             ),
             if (_error != null) _pad(AppNotice(_error!)),
             FilledButton(
               onPressed: _agreed && !_busy ? _save : null,
-              child: Text(_busy ? 'Saving...' : 'Save and continue'),
+              child: Text(_busy ? context.tr('Saving...') : context.tr('Save and continue')),
             ),
-            TextButton(onPressed: () => confirmLogOut(context), child: const Text('Log out')),
+            TextButton(onPressed: () => confirmLogOut(context), child: Text(context.tr('Log out'))),
           ],
         ),
       ),

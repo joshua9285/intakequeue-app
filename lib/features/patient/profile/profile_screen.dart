@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_notice.dart';
@@ -55,14 +56,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  void _saved(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  void _saved(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr(message))));
 
   @override
   Widget build(BuildContext context) {
     final me = _me;
     final account = _account;
     return PatientPage(
-      title: 'Account and profile',
+      title: context.tr('Account and profile'),
       subtitle: me == null ? 'Your basic information and login settings.' : 'Patient number ${me.patientNo}',
       maxWidth: 760,
       sample: widget.source.isSample,
@@ -74,7 +75,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         else ...[
           if (me != null)
             SectionCard(
-              title: 'My basic information',
+              title: context.tr('My basic information'),
               children: [
                 PersonForm(
                   barangays: _barangays!,
@@ -94,7 +95,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _LoginSection(source: widget.source, account: account, onSaved: () => _saved('Login settings saved.')),
           _PasswordSection(source: widget.source, onSaved: () => _saved('Your password was changed.')),
           SectionCard(
-            title: 'More',
+            title: context.tr('More'),
             children: [
               Wrap(
                 spacing: 12,
@@ -103,22 +104,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   OutlinedButton.icon(
                     onPressed: () => context.go(Routes.patientFamily),
                     icon: const Icon(Icons.family_restroom),
-                    label: const Text('Family members'),
+                    label: Text(context.tr('Family members')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => context.go(Routes.patientVisits),
                     icon: const Icon(Icons.history),
-                    label: const Text('Past visits'),
+                    label: Text(context.tr('Past visits')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => context.go(Routes.patientPrivacy),
                     icon: const Icon(Icons.privacy_tip_outlined),
-                    label: const Text('Privacy requests'),
+                    label: Text(context.tr('Privacy requests')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => confirmLogOut(context),
                     icon: const Icon(Icons.logout),
-                    label: const Text('Log out'),
+                    label: Text(context.tr('Log out')),
                   ),
                 ],
               ),
@@ -180,7 +181,7 @@ class _LoginSectionState extends State<_LoginSection> {
 
   @override
   Widget build(BuildContext context) => SectionCard(
-    title: 'Login settings',
+    title: context.tr('Login settings'),
     children: [
       Form(
         key: _formKey,
@@ -194,7 +195,7 @@ class _LoginSectionState extends State<_LoginSection> {
                 padding: const EdgeInsets.only(bottom: 14),
                 child: TextFormField(
                   controller: _username,
-                  decoration: const InputDecoration(labelText: 'Username (optional)'),
+                  decoration: InputDecoration(labelText: context.tr('Username (optional)')),
                   validator: Validators.username,
                 ),
               ),
@@ -203,13 +204,13 @@ class _LoginSectionState extends State<_LoginSection> {
                 child: TextFormField(
                   controller: _mobile,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Login mobile number (optional)'),
+                  decoration: InputDecoration(labelText: context.tr('Login mobile number (optional)')),
                   validator: Validators.mobileNumber,
                 ),
               ),
             ),
             Text(
-              'You can log in with your email, username or mobile number.',
+              context.tr('You can log in with your email, username or mobile number.'),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
@@ -218,7 +219,7 @@ class _LoginSectionState extends State<_LoginSection> {
               alignment: Alignment.centerLeft,
               child: FilledButton(
                 onPressed: _busy ? null : _save,
-                child: Text(_busy ? 'Saving...' : 'Save login settings'),
+                child: Text(_busy ? context.tr('Saving...') : context.tr('Save login settings')),
               ),
             ),
           ],
@@ -276,7 +277,7 @@ class _PasswordSectionState extends State<_PasswordSection> {
 
   @override
   Widget build(BuildContext context) => SectionCard(
-    title: 'Change password',
+    title: context.tr('Change password'),
     children: [
       Form(
         key: _formKey,
@@ -289,8 +290,8 @@ class _PasswordSectionState extends State<_PasswordSection> {
                 controller: _current,
                 obscureText: true,
                 autofillHints: const [AutofillHints.password],
-                decoration: const InputDecoration(labelText: 'Current password'),
-                validator: (v) => (v == null || v.isEmpty) ? 'Type your current password' : null,
+                decoration: InputDecoration(labelText: context.tr('Current password')),
+                validator: (v) => (v == null || v.isEmpty) ? translate('Type your current password') : null,
               ),
             ),
             FieldPair(
@@ -299,9 +300,9 @@ class _PasswordSectionState extends State<_PasswordSection> {
                 child: TextFormField(
                   controller: _password,
                   obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'New password',
-                    helperText: 'At least 8 characters, with a letter and a number',
+                  decoration: InputDecoration(
+                    labelText: context.tr('New password'),
+                    helperText: context.tr('At least 8 characters, with a letter and a number'),
                     helperMaxLines: 2,
                   ),
                   validator: Validators.password,
@@ -312,8 +313,8 @@ class _PasswordSectionState extends State<_PasswordSection> {
                 child: TextFormField(
                   controller: _again,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Type it again'),
-                  validator: (v) => v == _password.text ? null : 'The two passwords do not match',
+                  decoration: InputDecoration(labelText: context.tr('Type it again')),
+                  validator: (v) => v == _password.text ? null : translate('The two passwords do not match'),
                 ),
               ),
             ),
@@ -322,7 +323,7 @@ class _PasswordSectionState extends State<_PasswordSection> {
               alignment: Alignment.centerLeft,
               child: FilledButton(
                 onPressed: _busy ? null : _save,
-                child: Text(_busy ? 'Saving...' : 'Change password'),
+                child: Text(_busy ? context.tr('Saving...') : context.tr('Change password')),
               ),
             ),
           ],

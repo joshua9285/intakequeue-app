@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
 import '../../../app/theme.dart';
 import '../../../core/utils/formatting.dart';
@@ -90,12 +91,12 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('My queue', style: text.headlineMedium),
+              Text(context.tr('My queue'), style: text.headlineMedium),
               const SizedBox(height: 4),
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  snapshot == null ? 'Connecting to your queue…' : status.line,
+                  snapshot == null ? context.tr('Connecting to your queue…') : status.line,
                   style: text.bodyMedium?.copyWith(
                     color: _reconnecting ? colors.skipped : scheme.onSurfaceVariant,
                     fontWeight: _reconnecting ? FontWeight.w700 : null,
@@ -114,7 +115,7 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> {
               ] else
                 for (final card in snapshot.cards) ...[_PersonCard(card: card), const SizedBox(height: 32)],
               Text(
-                'Updates by itself. Estimates can change.',
+                context.tr('Updates by itself. Estimates can change.'),
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
@@ -141,11 +142,11 @@ class _NoVisit extends StatelessWidget {
           children: [
             Icon(Icons.confirmation_number_outlined, size: 40, color: scheme.secondary),
             const SizedBox(height: 12),
-            Text('No visit today', style: text.headlineSmall),
+            Text(context.tr('No visit today'), style: text.headlineSmall),
             const SizedBox(height: 4),
-            Text('You have no appointment or visit at the RHU today.', style: text.bodyLarge),
+            Text(context.tr('You have no appointment or visit at the RHU today.'), style: text.bodyLarge),
             const SizedBox(height: 16),
-            FilledButton(onPressed: () => context.go(Routes.patientBook), child: const Text('Book an appointment')),
+            FilledButton(onPressed: () => context.go(Routes.patientBook), child: Text(context.tr('Book an appointment'))),
           ],
         ),
       ),
@@ -312,7 +313,7 @@ class _Detail extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Flexible(child: Text(label, style: text)),
+          Flexible(child: Text(context.tr(label), style: text)),
           const SizedBox(width: 16),
           Expanded(
             child: Text(

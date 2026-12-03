@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/patient_portal.dart';
@@ -48,8 +49,8 @@ class _FamilyScreenState extends State<FamilyScreen> {
     final today = rhuToday();
     final people = _people;
     return PatientPage(
-      title: 'Family members',
-      subtitle: 'People who share this login, each with their own patient number.',
+      title: context.tr('Family members'),
+      subtitle: context.tr('People who share this login, each with their own patient number.'),
       sample: widget.source.isSample,
       children: [
         Align(
@@ -57,7 +58,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
           child: FilledButton.icon(
             onPressed: () => context.go(Routes.patientFamilyNew),
             icon: const Icon(Icons.person_add_alt),
-            label: const Text('Add a family member'),
+            label: Text(context.tr('Add a family member')),
           ),
         ),
         const SizedBox(height: 16),
@@ -67,7 +68,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
           const PageLoading()
         else ...[
           SectionCard(
-            title: 'People under this login',
+            title: context.tr('People under this login'),
             children: [
               for (final p in people)
                 Container(
@@ -93,7 +94,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                             style: text.bodyLarge,
                           ),
                           Text(
-                            'Patient number ${p.patientNo}',
+                            context.tr('Patient number {patientNo}', {'patientNo': p.patientNo}),
                             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                         ],
@@ -102,13 +103,13 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         onPressed: () =>
                             context.go(p.isHolder ? Routes.patientProfile : Routes.patientFamilyEdit(p.id)),
                         icon: const Icon(Icons.edit_outlined),
-                        label: Text(p.isHolder ? 'Edit my profile' : 'Edit'),
+                        label: Text(p.isHolder ? context.tr('Edit my profile') : context.tr('Edit')),
                       ),
                     ],
                   ),
                 ),
               Text(
-                'If someone is registered twice, the RHU admin checks it. Records are never merged automatically.',
+                context.tr('If someone is registered twice, the RHU admin checks it. Records are never merged automatically.'),
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],

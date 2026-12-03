@@ -39,6 +39,8 @@ migrations. Nobody has yet used the app logged in against the hosted project. Th
 - [ ] Light and dark both readable on `/display`. "One station" opens one station.
 - [ ] `/patient`, `/staff`, `/admin`, `/reports` while logged out go to a login page.
 - [ ] The staff login page does not show a way to see whether an account exists.
+- [ ] **Help** (`/help`, also the Help button in the top bar): opens logged out and logged in. Opening hours and services match what the admin entered (only confirmed services are listed). Switch off the internet: the questions still show.
+- [ ] **Language:** the globe button in the top bar switches English and Filipino at once on the first page, log in, register, Help, `/display` and every patient page. The choice stays after a reload. Read the Filipino aloud with a Filipino speaker (Jane) and write wrong or awkward words in the bug log. The staff pages and the staff log in page stay English and show no language button.
 
 ## 3. Patient
 

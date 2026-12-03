@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../i18n/language.dart';
 import '../../app/theme.dart';
 import '../constants.dart';
 
@@ -57,7 +58,7 @@ class AppLogo extends StatelessWidget {
               const SizedBox(width: 12),
               SizedBox(height: 22, child: VerticalDivider(width: 1, color: scheme.outline)),
               const SizedBox(width: 12),
-              Text(suffix!, style: Theme.of(context).textTheme.bodyLarge),
+              Text(context.tr(suffix!), style: Theme.of(context).textTheme.bodyLarge),
             ],
           ],
         ),

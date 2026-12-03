@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../i18n/language.dart';
 
 /// The queue ticket: a rounded card with a notch on each side, a very large queue number and
 /// where to go next. Used by the landing page (a sample number) and by My queue (real data).
@@ -47,7 +48,7 @@ class QueueTicket extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(caption, style: text.bodyMedium?.copyWith(color: scheme.onInverseSurface)),
+              Text(context.tr(caption), style: text.bodyMedium?.copyWith(color: scheme.onInverseSurface)),
               FittedBox(
                 child: Text(
                   number,
@@ -69,13 +70,13 @@ class QueueTicket extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    headline,
+                    context.tr(headline),
                     key: ValueKey(headline),
                     style: text.headlineSmall?.copyWith(color: scheme.onInverseSurface),
                   ),
                 ),
               ),
-              if (subline != null) Text(subline!, style: text.bodyMedium?.copyWith(color: scheme.onInverseSurface)),
+              if (subline != null) Text(context.tr(subline!), style: text.bodyMedium?.copyWith(color: scheme.onInverseSurface)),
               if (details.isNotEmpty) ...[const SizedBox(height: 16), ...details],
               if (footer != null) ...[const SizedBox(height: 20), footer!],
             ],
@@ -158,7 +159,7 @@ class TicketStep extends StatelessWidget {
                           border: Border.all(color: filled ? scheme.primary : scheme.outline, width: 2),
                         ),
                         child: state < 0
-                            ? Icon(Icons.check, color: scheme.onPrimary, semanticLabel: 'Done')
+                            ? Icon(Icons.check, color: scheme.onPrimary, semanticLabel: context.tr('Done'))
                             : Text(
                                 '$number',
                                 style: text.titleMedium?.copyWith(
@@ -187,13 +188,13 @@ class TicketStep extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          state == 0 ? '$name · now' : name,
+                          context.tr(state == 0 ? '$name · now' : name),
                           style: text.titleLarge?.copyWith(fontWeight: state == 0 ? FontWeight.w700 : FontWeight.w400),
                         ),
                         if (detail != null) ...[
                           const SizedBox(height: 2),
                           Text(
-                            detail!,
+                            context.tr(detail!),
                             textAlign: TextAlign.justify,
                             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                           ),

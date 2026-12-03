@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/routes.dart';
 import '../../app/theme_mode.dart';
+import '../i18n/language.dart';
 import 'app_logo.dart';
 
 /// Top bar of every public page: logo, then Home, Queue display and the theme.
@@ -25,9 +26,9 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
         ? TextButton(
             style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
             onPressed: onPressed,
-            child: Text(label),
+            child: Text(context.tr(label)),
           )
-        : IconButton(tooltip: label, onPressed: onPressed, icon: Icon(icon));
+        : IconButton(tooltip: context.tr(label), onPressed: onPressed, icon: Icon(icon));
 
     return AppBar(
       automaticallyImplyLeading: false,
@@ -36,7 +37,9 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
       title: const AppLogo(),
       actions: [
         item('Home', Icons.home_outlined, onHome ?? () => context.go(Routes.landing)),
+        item('Help', Icons.help_outline, () => context.go(Routes.help)),
         item('Queue Display', Icons.tv_outlined, () => context.go(Routes.display)),
+        const LanguageButton(),
         const ThemeButton(),
         SizedBox(width: edge - 12),
       ],

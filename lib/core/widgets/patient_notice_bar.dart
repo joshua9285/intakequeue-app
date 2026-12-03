@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../i18n/language.dart';
 import '../../app/theme.dart';
 import '../../data/repositories/connection_watch.dart';
 
@@ -59,17 +60,17 @@ class _PatientNoticeBarState extends State<PatientNoticeBar> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_paper)
-              const _Notice(
+              _Notice(
                 icon: Icons.edit_note_outlined,
-                title: 'The RHU is working on paper for now',
+                title: context.tr('The RHU is working on paper for now'),
                 message:
                     'Please go to the front desk. Staff will give you a queue number by hand. '
                     'The numbers on this site may not show your turn until the system is back.',
               ),
             if (offline)
-              const _Notice(
+              _Notice(
                 icon: Icons.wifi_off_outlined,
-                title: "Can't reach the server",
+                title: context.tr('Can\'t reach the server'),
                 message:
                     'The numbers below may be out of date. Check your internet connection. '
                     'If you are at the RHU, ask the front desk.',
@@ -111,9 +112,9 @@ class _Notice extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  Text(context.tr(title), style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 4),
-                  Text(message, style: text.bodyMedium),
+                  Text(context.tr(message), style: text.bodyMedium),
                 ],
               ),
             ),

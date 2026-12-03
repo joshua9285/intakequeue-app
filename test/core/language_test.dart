@@ -1,0 +1,158 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intakequeue_app/app/app.dart';
+import 'package:intakequeue_app/app/routes.dart';
+import 'package:intakequeue_app/app/session.dart';
+import 'package:intakequeue_app/core/i18n/filipino.dart';
+import 'package:intakequeue_app/core/i18n/language.dart';
+import 'package:intakequeue_app/core/utils/validators.dart';
+import 'package:intakequeue_app/data/models/staff_role.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/fake_session.dart';
+
+Future<void> open(
+  WidgetTester t,
+  SessionSnapshot who,
+  String route, {
+  AppLanguage language = AppLanguage.filipino,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  t.view.physicalSize = const Size(1280, 3000);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(IntakeQueueApp(session: FakeSession(who), language: LanguageController(language)));
+  await t.pumpAndSettle();
+  GoRouter.of(t.element(find.byType(Scaffold).first)).go(route);
+  await t.pumpAndSettle(const Duration(milliseconds: 100));
+}
+
+/// Every piece of text on the screen.
+List<String> shown(WidgetTester t) => [
+  for (final w in t.widgetList(find.byType(Text))) (w as Text).data ?? w.textSpan?.toPlainText() ?? '',
+];
+
+void main() {
+  // The language is remembered in one place for text built outside widgets; every test leaves it English.
+  tearDown(() => LanguageController(AppLanguage.english));
+
+  group('the Filipino catalogue', () {
+    test('has no empty text, and keeps every {name} the English text has', () {
+      final names = RegExp(r'\{\w+\}');
+      filipino.forEach((english, fil) {
+        expect(fil.trim(), isNotEmpty, reason: english);
+        expect(
+          names.allMatches(fil).map((m) => m.group(0)).toSet(),
+          names.allMatches(english).map((m) => m.group(0)).toSet(),
+          reason: english,
+        );
+      });
+    });
+
+    test('long sentences are really translated, not copied', () {
+      final copied = [
+        for (final e in filipino.entries)
+          if (e.key.length > 30 && e.key == e.value) e.key,
+      ];
+      expect(copied, isEmpty);
+    });
+  });
+
+  group('translate', () {
+    test('English stays as written, and unknown text is left alone', () {
+      expect(translate('Book an appointment', language: AppLanguage.english), 'Book an appointment');
+      expect(translate('Something new', language: AppLanguage.filipino), 'Something new');
+    });
+
+    test('Filipino finds the sentence, fills in names and numbers, and translates the words inside', () {
+      expect(translate('Book an appointment', language: AppLanguage.filipino), 'Mag-book ng appointment');
+      expect(translate('Hello, Maria', language: AppLanguage.filipino), 'Kumusta, Maria');
+      expect(translate('Step 2 of 5: Review', language: AppLanguage.filipino), 'Hakbang 2 sa 5: Suriin');
+      expect(
+        translate('Station {number} of {total}', values: {'number': 2, 'total': 5}, language: AppLanguage.filipino),
+        'Istasyon 2 sa 5',
+      );
+    });
+
+    test('form messages follow the chosen language', () {
+      LanguageController(AppLanguage.filipino);
+      expect(Validators.email(''), 'Kailangan ang email');
+      LanguageController(AppLanguage.english);
+      expect(Validators.email(''), 'Email is required');
+    });
+  });
+
+  group('on the screen', () {
+    testWidgets('the first page, log in and Help follow the choice', (t) async {
+      await open(t, const SessionSnapshot.guest(), Routes.landing);
+      expect(find.text('Pumasok bilang pasyente'), findsOneWidget);
+      expect(find.text('Enter as patient'), findsNothing);
+      await open(t, const SessionSnapshot.guest(), Routes.help);
+      expect(find.text('Paano ako magbo-book ng appointment?'), findsOneWidget);
+      expect(find.text('How do I book an appointment?'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('English is the default', (t) async {
+      await open(t, const SessionSnapshot.guest(), Routes.landing, language: AppLanguage.english);
+      expect(find.text('Enter as patient'), findsOneWidget);
+    });
+
+    testWidgets('the language button changes the page at once, and the patient pages follow', (t) async {
+      await open(t, const SessionSnapshot.guest(), Routes.landing, language: AppLanguage.english);
+      await t.tap(find.byTooltip('Language'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Filipino').last);
+      await t.pumpAndSettle();
+      expect(find.text('Pumasok bilang pasyente'), findsOneWidget);
+      GoRouter.of(t.element(find.byType(Scaffold).first)).go(Routes.help);
+      await t.pumpAndSettle();
+      expect(find.text('Paano ako magbo-book ng appointment?'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('the patient pages have no English left', (t) async {
+      // Words that appear only in English sentences. A leftover shows up here; names and sample data have none of them.
+      final english = RegExp(r'\b(the|your|you|please|this|that|with|from|have|will)\b', caseSensitive: false);
+      for (final route in [
+        Routes.patient,
+        Routes.patientBook,
+        Routes.patientAppointments,
+        Routes.patientQueue,
+        Routes.patientFamily,
+        Routes.patientFamilyNew,
+        Routes.patientProfile,
+        Routes.patientVisits,
+        Routes.patientPrivacy,
+        Routes.login,
+        Routes.register,
+        Routes.forgotPassword,
+        Routes.help,
+        Routes.landing,
+      ]) {
+        final who =
+            const [Routes.login, Routes.register, Routes.forgotPassword, Routes.help, Routes.landing].contains(route)
+            ? const SessionSnapshot.guest()
+            : const SessionSnapshot.patient();
+        await open(t, who, route);
+        final left = shown(t)
+            .where(english.hasMatch)
+            .where((s) => !s.startsWith('Sample') && !s.contains('RHU closed'))
+            .toList();
+        expect(left, isEmpty, reason: route);
+        expect(t.takeException(), isNull, reason: route);
+      }
+    });
+
+    testWidgets('the staff pages stay English whatever was chosen', (t) async {
+      await open(t, const SessionSnapshot.guest(), Routes.staffLogin);
+      expect(find.text('Admin / Staff log in'), findsOneWidget);
+      expect(find.byTooltip('Language'), findsNothing, reason: 'nothing to choose on the staff pages');
+      await open(t, staffSession(StaffRole.admin), Routes.desk);
+      final fil = filipino.entries.where((e) => e.key != e.value).map((e) => e.value).toSet();
+      expect(shown(t).where(fil.contains), isEmpty);
+      expect(find.byTooltip('Language'), findsNothing);
+    });
+  });
+}

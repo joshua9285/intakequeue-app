@@ -67,6 +67,8 @@ class Routes {
   static const adminSimulatedData = '/admin/simulated-data';
   static const adminAuditLog = '/admin/audit-log';
 
+  static const help = '/help';
+
   // Messages
   static const forbidden = '/forbidden';
   static const accountDisabled = '/account-disabled';

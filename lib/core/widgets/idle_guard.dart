@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../i18n/language.dart';
 import '../../app/session.dart';
 
 /// Logs people out after a period without use, so a phone or desk computer left open does not stay open
@@ -181,14 +182,14 @@ class _IdleGuardState extends State<IdleGuard> {
           widget.child,
           if (_warning)
             _Notice(
-              message: 'For your safety you will be logged out in ${left.inSeconds.clamp(0, 999)} seconds.',
+              message: context.tr('For your safety you will be logged out in {v} seconds.', {'v': left.inSeconds.clamp(0, 999)}),
               action: 'Stay logged in',
               onPressed: _stay,
             ),
           if (_endedAfter != null && !widget.session.snapshot.isLoggedIn)
             _Notice(
               message:
-                  'You were logged out after ${_endedAfter!.inMinutes} minutes without use. Log in again to continue.',
+                  context.tr('You were logged out after {inMinutes} minutes without use. Log in again to continue.', {'inMinutes': _endedAfter!.inMinutes}),
               action: 'Close',
               onPressed: () => setState(() => _endedAfter = null),
             ),
@@ -225,11 +226,11 @@ class _Notice extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(message, style: TextStyle(color: scheme.onInverseSurface)),
+                      child: Text(context.tr(message), style: TextStyle(color: scheme.onInverseSurface)),
                     ),
                     TextButton(
                       onPressed: onPressed,
-                      child: Text(action, style: TextStyle(color: scheme.inversePrimary)),
+                      child: Text(context.tr(action), style: TextStyle(color: scheme.inversePrimary)),
                     ),
                   ],
                 ),

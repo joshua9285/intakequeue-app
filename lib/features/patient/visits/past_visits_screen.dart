@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/page_parts.dart';
@@ -49,8 +50,8 @@ class _PastVisitsScreenState extends State<PastVisitsScreen> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     return PatientPage(
-      title: 'Past visits',
-      subtitle: 'Visits of you and your family members, newest first.',
+      title: context.tr('Past visits'),
+      subtitle: context.tr('Visits of you and your family members, newest first.'),
       maxWidth: 760,
       sample: widget.source.isSample,
       children: [
@@ -64,7 +65,7 @@ class _PastVisitsScreenState extends State<PastVisitsScreen> {
             icon: Icons.history,
             action: TextButton(
               onPressed: () => context.go(Routes.patientBook),
-              child: const Text('Book an appointment'),
+              child: Text(context.tr('Book an appointment')),
             ),
           )
         else
@@ -74,7 +75,7 @@ class _PastVisitsScreenState extends State<PastVisitsScreen> {
               for (final v in visits) _visitTile(context, v, text, scheme),
               const Divider(),
               Text(
-                'Clinical details are kept by RHU health workers and are not shown here.',
+                context.tr('Clinical details are kept by RHU health workers and are not shown here.'),
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
@@ -93,7 +94,7 @@ class _PastVisitsScreenState extends State<PastVisitsScreen> {
     });
     final stacked = MediaQuery.sizeOf(context).width < 600 || MediaQuery.textScalerOf(context).scale(16) > 20;
     final detail = Text(
-      '${v.personName}${v.queueLabel == null ? '' : ' · Queue ${v.queueLabel}'}',
+      '${v.personName}${v.queueLabel == null ? '' : ' · ${context.tr('Queue {number}', {'number': v.queueLabel})}'}',
       style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
     );
     return ListTile(

@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
 import '../../../core/constants.dart';
 import '../../../core/widgets/page_parts.dart';
@@ -58,7 +59,7 @@ class _FamilyMemberScreenState extends State<FamilyMemberScreen> {
   }
 
   void _back(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr(message))));
     context.go(Routes.patientFamily);
   }
 
@@ -78,7 +79,7 @@ class _FamilyMemberScreenState extends State<FamilyMemberScreen> {
           child: TextButton.icon(
             onPressed: () => context.go(Routes.patientFamily),
             icon: const Icon(Icons.arrow_back),
-            label: const Text('Family members'),
+            label: Text(context.tr('Family members')),
           ),
         ),
         if (_loadError != null)
@@ -91,7 +92,7 @@ class _FamilyMemberScreenState extends State<FamilyMemberScreen> {
             icon: Icons.info_outline,
             action: TextButton(
               onPressed: () => context.go(member == null ? Routes.patientFamily : Routes.patientProfile),
-              child: Text(member == null ? 'Back to family members' : 'Go to Account'),
+              child: Text(member == null ? context.tr('Back to family members') : context.tr('Go to Account')),
             ),
           )
         else if (_declined)
@@ -100,7 +101,7 @@ class _FamilyMemberScreenState extends State<FamilyMemberScreen> {
             icon: Icons.info_outline,
             action: TextButton(
               onPressed: () => context.go(Routes.patientFamily),
-              child: const Text('Back to family members'),
+              child: Text(context.tr('Back to family members')),
             ),
           )
         else if (_adding && !_agreed)
@@ -133,12 +134,12 @@ class _FamilyMemberScreenState extends State<FamilyMemberScreen> {
 
   /// The privacy notice comes before anything about the person is saved (RA 10173).
   Widget _consent(BuildContext context) => SectionCard(
-    title: 'Privacy notice',
+    title: context.tr('Privacy notice'),
     children: [
-      Text(AppText.consentNotice, style: Theme.of(context).textTheme.bodyLarge),
+      Text(context.tr(AppText.consentNotice), style: Theme.of(context).textTheme.bodyLarge),
       const SizedBox(height: 8),
       Text(
-        'You are agreeing on their behalf, as their parent or guardian.',
+        context.tr('You are agreeing on their behalf, as their parent or guardian.'),
         style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
       ),
       const SizedBox(height: 12),
@@ -146,8 +147,8 @@ class _FamilyMemberScreenState extends State<FamilyMemberScreen> {
         spacing: 12,
         runSpacing: 12,
         children: [
-          FilledButton(onPressed: () => setState(() => _agreed = true), child: const Text('I agree on their behalf')),
-          OutlinedButton(onPressed: () => setState(() => _declined = true), child: const Text('I do not agree')),
+          FilledButton(onPressed: () => setState(() => _agreed = true), child: Text(context.tr('I agree on their behalf'))),
+          OutlinedButton(onPressed: () => setState(() => _declined = true), child: Text(context.tr('I do not agree'))),
         ],
       ),
     ],

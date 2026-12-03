@@ -4,10 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app/app.dart';
 import 'app/session.dart';
 import 'app/theme_mode.dart';
+import 'core/i18n/language.dart';
 import 'config/supabase_config.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/connection_watch.dart';
 import 'data/repositories/desk_repository.dart';
+import 'data/repositories/help_source.dart';
 import 'data/repositories/display_repository.dart';
 import 'data/repositories/my_queue_repository.dart';
 import 'data/repositories/admin_repository.dart';
@@ -34,6 +36,7 @@ Future<void> main() async {
     IntakeQueueApp(
       session: session,
       theme: await ThemeController.load(),
+      language: await LanguageController.load(),
       display: SupabaseDisplaySource(client),
       myQueue: SupabaseMyQueueSource(Supabase.instance.client),
       portal: SupabasePatientPortalSource(Supabase.instance.client),
@@ -46,6 +49,7 @@ Future<void> main() async {
       connection: connection,
       admin: SupabaseAdminSource(Supabase.instance.client),
       passwordReset: SupabasePasswordResetSource(client),
+      help: SupabaseHelpSource(client),
     ),
   );
 }

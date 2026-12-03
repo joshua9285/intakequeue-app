@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/luisiana_shapes.dart';
@@ -103,7 +104,7 @@ class _LandingMapState extends State<LandingMap> with TickerProviderStateMixin {
       children: [
         Semantics(
           image: true,
-          label: 'Map of the 23 barangays of Luisiana. Use the barangay list below to choose one.',
+          label: context.tr('Map of the 23 barangays of Luisiana. Use the barangay list below to choose one.'),
           child: widget.height == null
               ? map
               : SizedBox(
@@ -116,7 +117,7 @@ class _LandingMapState extends State<LandingMap> with TickerProviderStateMixin {
           width: 300,
           child: AppDropdown<int>(
             key: ValueKey(_selected),
-            label: 'Find your barangay',
+            label: context.tr('Find your barangay'),
             value: _selected,
             items: [for (final (i, b) in luisianaBarangays.indexed) (i, b.name)],
             onChanged: _select,
@@ -127,7 +128,7 @@ class _LandingMapState extends State<LandingMap> with TickerProviderStateMixin {
           liveRegion: true,
           child: Text(
             switch (chosen) {
-              null => 'Choose a barangay on the map or in the list.',
+              null => context.tr('Choose a barangay on the map or in the list.'),
               BarangayShape(inTown: true) => '${chosen.name} is in the town center.',
               _ => 'Coming from ${chosen.name}? Book before you travel to town.',
             },
