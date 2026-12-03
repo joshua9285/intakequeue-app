@@ -150,7 +150,7 @@ class ClockAndStatus extends StatelessWidget {
         Text(
           status.line,
           style: text.titleMedium?.copyWith(
-            color: status.reconnecting ? colors.skipped : Colors.white70,
+            color: status.reconnecting ? colors.skipped : Theme.of(context).colorScheme.onSurfaceVariant,
             fontWeight: status.reconnecting ? FontWeight.w700 : null,
           ),
         ),
@@ -236,14 +236,30 @@ class DisplayBadge extends StatelessWidget {
     decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
     child: Text(
       label,
-      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white),
+      style: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        color: _textOn(Color.alphaBlend(color, Theme.of(context).colorScheme.surface)),
+      ),
     ),
   );
 }
 
 /// The panel look shared by station cards.
-BoxDecoration displayPanel({required bool flash, required Color flashColor}) => BoxDecoration(
-  color: flash ? flashColor.withValues(alpha: .22) : Colors.white.withValues(alpha: .05),
+/// [ink] is the text colour of the current theme (white on the dark display, dark on the light one).
+BoxDecoration displayPanel({required bool flash, required Color flashColor, required Color ink}) => BoxDecoration(
+  color: flash ? flashColor.withValues(alpha: .22) : ink.withValues(alpha: .05),
   borderRadius: BorderRadius.circular(20),
-  border: Border.all(color: flash ? flashColor : Colors.white12, width: 3),
+  border: Border.all(color: flash ? flashColor : ink.withValues(alpha: .14), width: 3),
 );
+
+/// White or dark text, whichever reads better on [background] (status colours are pale in light mode).
+Color _textOn(Color background) {
+  const dark = Color(0xFF1B3A44);
+  double ratio(Color a, Color b) {
+    final la = a.computeLuminance(), lb = b.computeLuminance();
+    return (la > lb ? la + 0.05 : lb + 0.05) / (la > lb ? lb + 0.05 : la + 0.05);
+  }
+
+  return ratio(Colors.white, background) >= ratio(dark, background) ? Colors.white : dark;
+}

@@ -76,13 +76,19 @@ class AppTheme {
     ),
   );
 
-  /// For the public display: dark background, very large numbers, readable from across the room.
-  static ThemeData get display => dark.copyWith(
-    textTheme: dark.textTheme.copyWith(
-      displayLarge: dark.textTheme.displayLarge?.copyWith(fontSize: 120, fontWeight: FontWeight.w700, height: 1),
-      displayMedium: dark.textTheme.displayMedium?.copyWith(fontSize: 64, fontWeight: FontWeight.w700),
-    ),
-  );
+  /// For the public display: very large numbers, readable from across the room. Dark by default (a TV in a
+  /// waiting area); light when the person chooses light mode with the sun or moon button.
+  static ThemeData get display => displayFor(Brightness.dark);
+
+  static ThemeData displayFor(Brightness brightness) {
+    final base = brightness == Brightness.dark ? dark : light;
+    return base.copyWith(
+      textTheme: base.textTheme.copyWith(
+        displayLarge: base.textTheme.displayLarge?.copyWith(fontSize: 120, fontWeight: FontWeight.w700, height: 1),
+        displayMedium: base.textTheme.displayMedium?.copyWith(fontSize: 64, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
 
   static ThemeData _build(ColorScheme scheme) {
     final dark = scheme.brightness == Brightness.dark;

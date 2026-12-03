@@ -1,7 +1,7 @@
-# IntakeQueue project audit, 3 December 2026 (updated after pull requests #20 to #25)
+# IntakeQueue project audit, 3 December 2026 (updated after pull requests #20 to #27 and the live display)
 
 Written for the three team members (Jane, Mark Joshua, Daniel) so we agree on what is left before pilot testing.
-It covers `main` at commit `2d9f3b3`. It comes from running the checks and reading the code. Nothing here was
+It covers `main` at commit `3cc4b48` plus the pull request that connects the public display to the database. It comes from running the checks and reading the code. Nothing here was
 tried against the live Supabase project, and the sections say where that matters.
 
 What changed since the earlier versions: forgot password and the reset page (#20), the hardening pull request
@@ -15,9 +15,9 @@ on pull requests) are now closed.
 | Check | Result |
 |---|---|
 | `flutter analyze` | No issues |
-| `flutter test` | 387 passed (32 test files) |
+| `flutter test` | 394 passed (34 test files) |
 | Database access tests (`supabase/tests`) | 44 passed, run on a throwaway database built from the migrations |
-| Size | 144 Dart files, about 27,900 lines |
+| Size | 145 Dart files, about 28,000 lines |
 | Open pull requests | None at the time of writing |
 | Checks on every pull request | Yes: analyze, tests, web build, secret scan and the database access tests (`.github/workflows/checks.yml`) |
 | Secrets in git | None. Only the Supabase URL and publishable key are in code, as intended. `env.json` is gitignored. |
@@ -25,7 +25,7 @@ on pull requests) are now closed.
 What exists in the code (tests use sample data):
 
 - **Patient site (Jane):** landing, register, log in, forgot password and reset password, basic information, Home, Book, My appointments, Family, Account, My queue, Privacy requests, Past visits.
-- **Public display:** queue numbers by station, no patient names.
+- **Public display:** queue numbers by station, no patient names. **Correction:** until the live display pull request, the real app only had the made-up `SampleDisplaySource` and the TV board showed "Sample numbers". It now reads `stations`, `queue_board` and open disruptions and follows changes with Realtime (`display_repository.dart`). This is untested against the real project (see section 3).
 - **Staff (Mark):** station queue, plus the front desk tabs: Front desk, Check in, Walk-in, Exceptions, Corrections, Close the day, Outage log. Check in, walk-in and emergencies call the real database functions.
 - **Reports (Daniel):** dashboard, barangay map, possible trends from simulated data, simulated visits for 2020 to 2026 and year comparisons.
 - **Admin (Jane):** home, staff accounts, services and routes, stations, schedules, lists, settings, duplicates, data privacy requests, audit log, patient records, simulated datasets.
@@ -54,7 +54,7 @@ project. These parts are written but untested live, and a first real run will pr
 - Embedded selects (for example Past visits reading patient and service names).
 - `update_my_login`, `complete_privacy_request`, and linking duplicates (`merged_into_patient_id`) as called from the app.
 - The front desk calls: check in, walk-in, emergency, disruption, close the day.
-- Live updates (Realtime) on My queue and the station queue under row-level security.
+- Live updates (Realtime) on My queue and the station queue under row-level security, and on the public display for a person who is not logged in (it listens to `public_queue_board` and `stations`; disruptions are read again every 30 seconds because Realtime cannot follow a table with limited columns).
 - The password reset end to end: the emailed link, the redirect address and the email limits.
 - Everything depends on `supabase/samples/1_setup.sql` being run first. Without it the services, stations and schedules tables are empty and Book has nothing to offer.
 - The hosted project must have every migration applied, including `20261203140000_medical_history_staff_only.sql` (run `supabase db push`). The access tests cannot see changes made by hand in the dashboard.
@@ -76,6 +76,8 @@ relies on is among them.
 7. **Not audited by a person:** screen-reader use and real phones. Automated checks cover contrast, tap targets, names for screen readers and phone-width layout (`test/accessibility_test.dart`).
 8. **Privacy items still open (RHU decisions):** a named data protection officer, retention periods, an approved breach procedure, whether NPC registration applies, and whether storing data in Tokyo (Supabase region) is acceptable. Drafts are in `docs/privacy/rhu-privacy-package.md`.
 9. **Database tests do not cover everything:** they use stand-ins for Supabase's login, skip the two pgaudit migrations, and do not check Realtime or the app's embedded selects.
+
+10. **Sort order bug, found on the live display and fixed.** `supabase_flutter` sorts **descending** when `ascending` is left out, so `.order('step_order')` showed the stations in reverse, and about 23 other queries (queue arrival order, appointment times, lists) were written as if they sorted ascending. The sample data hid it. Every `.order()` in `lib/data` now says which way it sorts, and `test/data/order_direction_test.dart` fails if one does not. This is the kind of fault only a run against the real project finds, which is why the live test in section 3 matters.
 
 ## 5. Missing or limited functions by area
 
@@ -122,5 +124,6 @@ relies on is among them.
 | 7 | Try the release build on a slow connection | Jane |
 | 8 | Add Dependabot alerts in GitHub, and send the host headers in `docs/security/hosting-headers.md` when the app is hosted | Daniel |
 | 9 | Confirm services, schedules and deletion rules with RHU Luisiana and its data protection officer | Whole team |
+| 10 | Rehearse the adviser demo end to end (patient books, desk, stations, display) following `docs/demo/demo-script.md`, and keep a bug list | Whole team |
 
 Owners are suggestions based on who owns each folder (see `lib/README.md`); change them as needed.
