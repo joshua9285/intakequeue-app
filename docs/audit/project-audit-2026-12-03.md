@@ -33,13 +33,16 @@ What exists in the code (tests use sample data):
 
 ## 2. Screens still placeholders
 
-Three screens are still placeholders, all in Mark's area. None is on an open branch.
+Two screens are still placeholders, both in Mark's area. None is on an open branch.
 
 | Screen | File | Needed for |
 |---|---|---|
 | Staff change password | `staff/auth/change_password_screen.dart` | First login after an admin approves or resets an account (Mark) |
-| Staff home ("Choose your station") | `staff/home/staff_home_screen.dart` | Health workers choosing today's station after login (Mark) |
 | Serving a patient | `staff/service/service_screen.dart` | Service station detail, Fig. 14 (Mark). The station queue may already cover part of this; Mark to confirm whether it is still needed. |
+
+Staff home ("Choose your station") is covered by the station queue and its placeholder was removed: a health worker
+lands on it after login, picks a station from the cards at the top (RHU order, waiting count, Paused tag), and
+stations they are not assigned to are view only.
 
 The patient forgot password screen is finished. Staff can also use it to reset their own password.
 
@@ -112,7 +115,7 @@ relies on is among them.
 |---|---|---|
 | 1 | Run the sample SQL, apply every migration (`supabase db push`), then test every role end to end on Supabase and list failures | Whole team, one person drives |
 | 2 | Set the Supabase redirect URLs, email limits and password settings (`docs/database/auth-email-setup.md`) | Daniel |
-| 3 | Finish the remaining placeholders: staff home, staff change password, serving a patient (or confirm it is covered) | Mark |
+| 3 | Finish the remaining placeholders: staff change password, serving a patient (or confirm it is covered) | Mark |
 | 4 | Add CAPTCHA once a Turnstile site key exists | Jane, with Daniel for the login function |
 | 5 | Have the RHU data protection officer review and complete `docs/privacy/rhu-privacy-package.md` | Whole team with the RHU |
 | 6 | Test the main flows with a screen reader and on a real phone | Jane |
