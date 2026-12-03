@@ -15,6 +15,7 @@ import '../features/admin/settings/settings_screen.dart';
 import '../features/admin/simulated_data/simulated_data_screen.dart';
 import '../features/admin/staff_accounts/staff_accounts_screen.dart';
 import '../features/admin/stations/stations_screen.dart';
+import '../data/repositories/desk_source.dart';
 import '../data/repositories/my_queue_repository.dart';
 import '../data/repositories/patient_portal_repository.dart';
 import '../features/display/display_board.dart';
@@ -69,6 +70,7 @@ GoRouter buildRouter(
   required MyQueueSource myQueue,
   required PatientPortalSource portal,
   required StationQueueSource queue,
+  required DeskSource desk,
   required ReportsSource reports,
 }) {
   GoRoute page(String path, Widget Function(GoRouterState s) build) =>
@@ -157,7 +159,7 @@ GoRouter buildRouter(
           // Mark Joshua: desk and stations
           // "My station" opens the station queue, which has every station one tap away.
           page(Routes.staff, (_) => StationQueueScreen(source: queue)),
-          page(Routes.desk, (_) => const DeskScreen()),
+          page(Routes.desk, (_) => DeskScreen(source: desk)),
           page(Routes.deskCheckIn, (_) => const CheckInScreen()),
           page(Routes.deskWalkIn, (_) => const WalkInScreen()),
           page(Routes.deskCloseDay, (_) => const CloseDayScreen()),

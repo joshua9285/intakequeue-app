@@ -7,6 +7,7 @@ import 'app/theme_mode.dart';
 import 'config/supabase_config.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/connection_watch.dart';
+import 'data/repositories/desk_repository.dart';
 import 'data/repositories/my_queue_repository.dart';
 import 'data/repositories/patient_portal_repository.dart';
 import 'data/repositories/reports_repository.dart';
@@ -30,6 +31,7 @@ Future<void> main() async {
       myQueue: SupabaseMyQueueSource(Supabase.instance.client),
       portal: SupabasePatientPortalSource(Supabase.instance.client),
       queue: SupabaseStationQueueSource(Supabase.instance.client),
+      desk: SupabaseDeskSource(client),
       reports: SupabaseReportsSource(Supabase.instance.client),
       connection: connection,
     ),

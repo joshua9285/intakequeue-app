@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/constants.dart';
 import '../data/repositories/connection_watch.dart';
+import '../data/repositories/desk_source.dart';
 import '../data/repositories/my_queue_repository.dart';
 import '../data/repositories/patient_portal_repository.dart';
 import '../data/repositories/sample_patient_portal_source.dart';
+import '../data/repositories/sample_desk_source.dart';
 import '../data/repositories/sample_my_queue_source.dart';
 import '../features/display/display_board.dart';
 import '../data/repositories/reports_source.dart';
@@ -29,6 +31,7 @@ class IntakeQueueApp extends StatefulWidget {
     this.myQueue = const SampleMyQueueSource(),
     this.portal,
     this.queue,
+    this.desk,
     this.reports,
     this.connection,
   });
@@ -50,6 +53,9 @@ class IntakeQueueApp extends StatefulWidget {
   /// Data for the staff station queue. Made-up numbers when not given (tests, previews).
   final StationQueueSource? queue;
 
+  /// Data for the front desk tabs (Front desk, Check in, Walk-in, Close the day, Outage log). Made-up when not given.
+  final DeskSource? desk;
+
   /// Data for the reports. Made-up numbers when not given (tests, previews).
   final ReportsSource? reports;
 
@@ -68,6 +74,7 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
     myQueue: widget.myQueue,
     portal: widget.portal ?? SamplePatientPortalSource(),
     queue: widget.queue ?? SampleStationQueueSource(),
+    desk: widget.desk ?? SampleDeskSource(),
     reports: widget.reports ?? const SampleReportsSource(),
   );
 
