@@ -99,7 +99,9 @@ Prediction is required by the locked scope. Rules:
   `--dart-define-from-file=env.json`; `env.example.json` shows the shape.
 - Use **made-up patient data only** during development. Real patient data is covered by the
   Data Privacy Act of 2012 (RA 10173); patient registration must show a consent notice.
-- Staff accounts are created by an admin, not by public sign-up (no "create account" on the staff login).
+- Staff may request an account on the staff sign-up page (GUI Fig. 10), but a new staff account is **pending** and has no
+  access until an admin approves it and sets the role. The role is never taken from the sign-up form. A patient account
+  can never open the staff site.
 - The public display reads only a view exposing queue number, station and status, so names
   cannot leak even by mistake.
 - Do not use real names from site photos or RHU documents (staff or patients) in seed data or screens.

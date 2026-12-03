@@ -200,7 +200,10 @@ class _Hero extends StatelessWidget {
             const SizedBox(width: 48),
             Expanded(
               flex: 11,
-              child: LandingMap(side: side, height: (size.height - (size.width >= 1200 ? 396 : 472)).clamp(190.0, 1000.0)),
+              child: LandingMap(
+                side: side,
+                height: (size.height - (size.width >= 1200 ? 396 : 472)).clamp(190.0, 1000.0),
+              ),
             ),
           ],
         ),
@@ -265,7 +268,8 @@ class _Door extends StatelessWidget {
       (s) => s.contains(WidgetState.focused) ? BorderSide(color: foreground, width: 3) : null,
     );
     // On wide screens the buttons sit beside the words and fill the door.
-    final beside = MediaQuery.sizeOf(context).width >= 1200;
+    // Larger text needs the stacked layout too, or the buttons run out of the door (WCAG 1.4.4).
+    final beside = MediaQuery.sizeOf(context).width >= 1200 && MediaQuery.textScalerOf(context).scale(16) <= 20;
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

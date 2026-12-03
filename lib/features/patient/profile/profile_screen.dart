@@ -287,7 +287,11 @@ class _PasswordSectionState extends State<_PasswordSection> {
                 child: TextFormField(
                   controller: _password,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'New password'),
+                  decoration: const InputDecoration(
+                    labelText: 'New password',
+                    helperText: 'At least 8 characters, with a letter and a number',
+                    helperMaxLines: 2,
+                  ),
                   validator: Validators.password,
                 ),
               ),

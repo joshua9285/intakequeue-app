@@ -81,12 +81,15 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
     String? Function(String?) validator, {
     bool secret = false,
     TextInputType? keyboard,
+    String? helper,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
     child: TextFormField(
       controller: controller,
       decoration: InputDecoration(
         labelText: label,
+        helperText: helper,
+        helperMaxLines: 2,
         prefixIcon: Icon(icon),
         suffixIcon: secret
             ? IconButton(
@@ -130,7 +133,14 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
           ),
         ),
         FieldPair(
-          _field('Password', Icons.lock_outline, _password, Validators.password, secret: true),
+          _field(
+            'Password',
+            Icons.lock_outline,
+            _password,
+            Validators.password,
+            secret: true,
+            helper: 'At least 8 characters, with a letter and a number',
+          ),
           _field(
             'Confirm password',
             Icons.lock_outline,

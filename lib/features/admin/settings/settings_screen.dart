@@ -121,30 +121,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.info_outline,
           )
         else
-          SectionCard(
-            title: 'Rules',
-            children: [
-              for (final r in rows)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(_readable(r['setting_key']), style: text.titleMedium),
-                  subtitle: Text(
-                    '${r['description']}',
-                    style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-                  trailing: Wrap(
-                    spacing: 12,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(_show(r['setting_value']), style: text.titleMedium),
-                      Text(confirmationLabel(r['status']), style: text.bodyMedium),
-                      OutlinedButton(onPressed: () => _edit(r), child: const Text('Edit')),
-                    ],
-                  ),
-                ),
-            ],
-          ),
+          SectionCard(title: 'Rules', children: [for (final r in rows) _ruleTile(context, r, text, scheme)]),
       ],
+    );
+  }
+}
+
+extension on _SettingsScreenState {
+  /// One rule. The value, status and Edit button sit beside the text on a wide screen and under it on a phone
+  /// or with large text, where a side-by-side tile would run out of room (WCAG 1.4.4).
+  Widget _ruleTile(BuildContext context, Map<String, dynamic> r, TextTheme text, ColorScheme scheme) {
+    final stacked = MediaQuery.sizeOf(context).width < 700 || MediaQuery.textScalerOf(context).scale(16) > 20;
+    final controls = Wrap(
+      spacing: 12,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(_show(r['setting_value']), style: text.titleMedium),
+        Text(confirmationLabel(r['status']), style: text.bodyMedium),
+        OutlinedButton(onPressed: () => _edit(r), child: const Text('Edit')),
+      ],
+    );
+    final detail = Text('${r['description']}', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant));
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(_readable(r['setting_key']), style: text.titleMedium),
+      subtitle: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [detail, const SizedBox(height: 8), controls],
+            )
+          : detail,
+      trailing: stacked ? null : controls,
     );
   }
 }
