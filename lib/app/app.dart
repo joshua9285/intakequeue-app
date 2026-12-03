@@ -8,7 +8,9 @@ import '../data/repositories/my_queue_repository.dart';
 import '../data/repositories/queue_fix_source.dart';
 import '../data/repositories/admin_repository.dart';
 import '../data/repositories/patient_portal_repository.dart';
+import '../data/repositories/password_reset_source.dart';
 import '../data/repositories/sample_admin_source.dart';
+import '../data/repositories/sample_password_reset_source.dart';
 import '../data/repositories/sample_patient_portal_source.dart';
 import '../data/repositories/sample_desk_source.dart';
 import '../data/repositories/sample_my_queue_source.dart';
@@ -35,6 +37,7 @@ class IntakeQueueApp extends StatefulWidget {
     this.myQueue = const SampleMyQueueSource(),
     this.portal,
     this.admin,
+    this.passwordReset,
     this.queue,
     this.desk,
     this.fixes,
@@ -58,6 +61,9 @@ class IntakeQueueApp extends StatefulWidget {
 
   /// Data for the admin pages. Made-up data when not given (tests, previews).
   final AdminSource? admin;
+
+  /// Forgot password and the reset page. Made-up (nothing is sent) when not given.
+  final PasswordResetSource? passwordReset;
 
   /// Data for the staff station queue. Made-up numbers when not given (tests, previews).
   final StationQueueSource? queue;
@@ -90,6 +96,7 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
     fixes: widget.fixes ?? SampleQueueFixSource(),
     reports: widget.reports ?? const SampleReportsSource(),
     admin: widget.admin ?? SampleAdminSource(),
+    passwordReset: widget.passwordReset ?? SamplePasswordResetSource(),
   );
 
   @override

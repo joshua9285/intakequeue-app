@@ -29,6 +29,8 @@ import '../features/patient/auth/forgot_password_screen.dart';
 import '../features/patient/auth/login_screen.dart';
 import '../features/patient/auth/patient_setup_screen.dart';
 import '../features/patient/auth/register_screen.dart';
+import '../features/patient/auth/reset_password_screen.dart';
+import '../data/repositories/password_reset_source.dart';
 import '../features/patient/booking/book_appointment_screen.dart';
 import '../features/patient/dashboard/patient_dashboard_screen.dart';
 import '../features/patient/family/family_member_screen.dart';
@@ -68,7 +70,7 @@ import 'theme.dart';
 /// [portal] feeds the other patient pages (Home, Book, My appointments, Family, Account);
 /// [queue] feeds the staff station queue; [desk] feeds the front desk tabs; [fixes] feeds Exceptions and Corrections;
 /// [reports] feeds the dashboard, the barangay map and the possible trends;
-/// [admin] feeds the admin pages.
+/// [admin] feeds the admin pages; [passwordReset] feeds forgot password and the reset page.
 GoRouter buildRouter(
   SessionController session, {
   required DisplaySource display,
@@ -79,6 +81,7 @@ GoRouter buildRouter(
   required QueueFixSource fixes,
   required ReportsSource reports,
   required AdminSource admin,
+  required PasswordResetSource passwordReset,
 }) {
   GoRoute page(String path, Widget Function(GoRouterState s) build) =>
       GoRoute(path: path, builder: (context, state) => build(state));
@@ -98,7 +101,8 @@ GoRouter buildRouter(
       page(Routes.landing, (_) => const LandingScreen()),
       page(Routes.login, (_) => const LoginScreen()),
       page(Routes.register, (_) => const RegisterScreen()),
-      page(Routes.forgotPassword, (_) => const _Plain(bar: true, child: ForgotPasswordScreen())),
+      page(Routes.forgotPassword, (_) => ForgotPasswordScreen(source: passwordReset)),
+      page(Routes.resetPassword, (_) => ResetPasswordScreen(source: passwordReset)),
       page(Routes.staffLogin, (_) => const StaffLoginScreen()),
       page(Routes.staffRegister, (_) => const StaffRegisterScreen()),
       page(Routes.patientSetup, (_) => const PatientSetupScreen()),
