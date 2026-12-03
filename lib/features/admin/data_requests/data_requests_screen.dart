@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/formatting.dart';
@@ -5,6 +6,7 @@ import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/record_editor.dart';
+import 'copy_of_record.dart';
 
 /// Data privacy requests (Fig. 17, RA 10173). Owner: Jane Arianne A. Gaela.
 ///
@@ -100,7 +102,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
       'The patient account will be deactivated and no new data will be collected. Past counts stay.',
     'erase_data' => 'The patient\'s personal details will be removed and blanked in the audit log. Anonymous counts by barangay and service stay. This cannot be undone.',
     'correct_data' => 'Open Patient records to correct the details, then complete this request.',
-    _ => 'Give the patient or guardian their record, then complete this request.',
+    _ => 'Use View copy to read or copy their record, give it to the patient or guardian in person, then complete this request.',
   };
 
   Future<void> _complete(DbRow r) async {
@@ -114,6 +116,61 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
     if (note == null || !mounted) return;
     _say('Request completed.');
     await _load();
+  }
+
+  /// Gathers what an admin may read about the patient and shows it as plain text that can be copied (RA 10173 access).
+  Future<void> _viewCopy(DbRow r) async {
+    final id = r['patient_id'] as Object;
+    try {
+      final results = await Future.wait([
+        widget.source.rows('patients', equals: {'id': id}, limit: 1),
+        widget.source.rows('appointments', equals: {'patient_id': id}, orderBy: const ['appointment_date']),
+        widget.source.rows('visits', equals: {'patient_id': id}, orderBy: const ['visit_date']),
+        widget.source.rows('patient_consents', equals: {'patient_id': id}, orderBy: const ['consented_at']),
+        widget.source.rows('services'),
+        widget.source.rows('ref_barangay'),
+      ]);
+      if (results[0].isEmpty) {
+        _say('This record could not be found.');
+        return;
+      }
+      final text = buildCopyOfRecord(
+        patient: results[0].first,
+        appointments: results[1],
+        visits: results[2],
+        consents: results[3],
+        serviceNames: {
+          for (final s in results[4]) '${s['service_id']}': '${s['service_name'] ?? s['name'] ?? s['service_id']}',
+        },
+        barangayNames: {for (final b in results[5]) '${b['psgc10']}': '${b['rhu_label'] ?? b['barangay_name']}'},
+        preparedAt: DateTime.now(),
+      );
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Copy of the record'),
+          content: SizedBox(width: 520, child: SingleChildScrollView(child: SelectableText(text))),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: text));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(const SnackBar(content: Text('Copied. Paste it into a document to print.')));
+                }
+              },
+              child: const Text('Copy to clipboard'),
+            ),
+            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+          ],
+        ),
+      );
+    } on AdminException catch (e) {
+      if (mounted) _say(e.message);
+    } catch (_) {
+      if (mounted) _say('The record could not be read. Check your internet connection.');
+    }
   }
 
   Future<void> _decline(DbRow r) async {
@@ -205,8 +262,11 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
             children: [
               if (status == 'received')
                 FilledButton(onPressed: () => _verify(r), child: const Text('Verify identity'))
-              else
+              else ...[
+                if (r['request_type'] == 'copy_of_data')
+                  OutlinedButton(onPressed: () => _viewCopy(r), child: const Text('View copy')),
                 FilledButton(onPressed: () => _complete(r), child: const Text('Complete request')),
+              ],
               OutlinedButton(onPressed: () => _decline(r), child: const Text('Decline with a note')),
             ],
           ),

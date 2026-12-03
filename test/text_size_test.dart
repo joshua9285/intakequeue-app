@@ -56,6 +56,7 @@ void main() {
       Routes.reportsMap,
       Routes.reportsPrediction,
       Routes.outage,
+      Routes.staffChangePassword,
     ])
       'staff $p': (staffSession(StaffRole.admin), p),
   };

@@ -15,9 +15,9 @@ on pull requests) are now closed.
 | Check | Result |
 |---|---|
 | `flutter analyze` | No issues |
-| `flutter test` | 549 passed (40 test files) |
-| Database access tests (`supabase/tests`) | 64 passed (48 access rules, 16 for a day in the queue), run on a throwaway database built from the migrations |
-| Size | 144 Dart files, about 28,000 lines |
+| `flutter test` | 561 passed (42 test files) |
+| Database access tests (`supabase/tests`) | 65 passed (49 access rules, 16 for a day in the queue), run on a throwaway database built from the migrations |
+| Size | 152 Dart files, about 28,000 lines |
 | Open pull requests | None at the time of writing |
 | Checks on every pull request | Yes: analyze, tests, web build, secret scan and the database access tests (`.github/workflows/checks.yml`) |
 | Secrets in git | None. Only the Supabase URL and publishable key are in code, as intended. `env.json` is gitignored. |
@@ -57,11 +57,8 @@ Not checked: Realtime between two browsers, and the screens used by a person in 
 
 ## 2. Screens still placeholders
 
-One screen is still a placeholder, in Mark's area. (Serving a patient was built in #33.)
-
-| Screen | File | Needed for |
-|---|---|---|
-| Staff change password | `staff/auth/change_password_screen.dart` | First login after an admin approves or resets an account (Mark) |
+None. The last one, Set your password (Fig. 7), was built by Mark in #36: a staff account the admin created or reset must choose its own
+password (same rules as everywhere) before any staff page opens. Serving a patient was built in #33.
 
 Staff home ("Choose your station") is covered by the station queue and its placeholder was removed: a health worker
 lands on it after login, picks a station from the cards at the top (RHU order, waiting count, Paused tag), and
@@ -109,10 +106,10 @@ relies on is among them.
 - Creating a staff account and resetting another person's password are not in the app. Both need the Supabase service key, which must never be in the app. Staff sign up themselves and the admin approves them. Staff who forget their own password can use the Forgot password page.
 - No reason field when correcting a patient record (there is no column for it). The audit trigger still logs the change.
 - No visits CSV upload; only weekly counts are supported, which is what the trends panel uses.
-- No copy-of-data export when completing a "copy of my data" request.
+- Copy of data: for a verified "copy of my data" request the admin gets **View copy**, a plain-text record (basic information, appointments, visits, consents; clinical records are not readable by the admin and the text says to ask the health staff) that can be copied and handed over in person. There is no file download, to avoid adding a package.
 
 **Patient site (Jane)**
-- Both flowchart items are now built: registration shows "Possible existing record" (GUI Fig. 25) when the name and birthdate are already registered, and every patient page shows a notice when the RHU is working on paper (an open outage) or when the phone cannot reach the server for a while. Both need migration `20261203180000_patient_site_gaps.sql` on the hosted project (`supabase db push`). The check answers only yes or no and the person may still continue as a different person, because the system never merges people: an admin decides. Someone with an account could still try name and birthdate pairs one by one to learn who is registered; Supabase's rate limits and a CAPTCHA are the brakes.
+- Both flowchart items are now built: registration shows "Possible existing record" (GUI Fig. 25) when the name and birthdate are already registered, and every patient page shows a notice when the RHU is working on paper (an open outage) or when the phone cannot reach the server for a while. Both need migration `20261203200000_patient_site_gaps.sql` on the hosted project (`supabase db push`). The check answers only yes or no and the person may still continue as a different person, because the system never merges people: an admin decides. Someone with an account could still try name and birthdate pairs one by one to learn who is registered; Supabase's rate limits and a CAPTCHA are the brakes.
 
 **Reports and prediction (Daniel)**
 - Uses simulated data only, labelled "Simulated data · possible trend for staff review · not a diagnosis". This is correct for the thesis scope.
@@ -139,9 +136,9 @@ relies on is among them.
 
 | # | Task | Suggested owner |
 |---|---|---|
-| 1 | Run the SQL of `20261203180000_undo_transfer_keeps_route.sql` on the hosted project, then test every role end to end on Supabase and list failures | Whole team, one person drives |
+| 1 | Run `supabase db push` (it applies `20261203180000_undo_transfer_keeps_route.sql` and `20261203200000_patient_site_gaps.sql`), then test every role end to end on Supabase and list failures | Whole team, one person drives |
 | 2 | Done for localhost: Supabase redirect URLs, email and password settings. Change the address when the app is hosted | Daniel |
-| 3 | Finish the remaining placeholder: staff change password | Mark |
+| 3 | Try the staff change-password screen with a real account whose `must_change_password` is set | Mark |
 | 4 | Add CAPTCHA once a Turnstile site key exists | Jane, with Daniel for the login function |
 | 5 | Have the RHU data protection officer review and complete `docs/privacy/rhu-privacy-package.md` | Whole team with the RHU |
 | 6 | Test the main flows with a screen reader and on a real phone | Jane |

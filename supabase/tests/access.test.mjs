@@ -1,5 +1,6 @@
 // Who may read and change what. Run with: npm ci, then npm test (in supabase/tests).
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { appointments, as, asOwner, patients, slot, users, visits } from './setup.mjs';
 
@@ -27,6 +28,13 @@ const clinical = ['service_encounters', 'vital_signs', 'pedia_measurements', 'ph
 const noAccess = ['pending', 'rejected', 'offStaff'];
 const everyone = ['anon', ...Object.keys(users)];
 const tables = (await asOwner(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' order by 1`)).map((r) => r.relname);
+
+// Migrations -------------------------------------------------------------------------------------------
+test('every migration has its own version number, or `supabase db push` fails', () => {
+  const versions = readdirSync(new URL('../migrations/', import.meta.url)).filter((f) => f.endsWith('.sql')).map((f) => f.split('_')[0]);
+  const twice = versions.filter((v, i) => versions.indexOf(v) !== i);
+  assert.deepEqual(twice, [], 'two migration files start with the same number');
+});
 
 // Every table ------------------------------------------------------------------------------
 test('row level security is on for every table', async () => {
