@@ -15,9 +15,9 @@ on pull requests) are now closed.
 | Check | Result |
 |---|---|
 | `flutter analyze` | No issues |
-| `flutter test` | 555 passed (42 test files) |
+| `flutter test` | 561 passed (42 test files) |
 | Database access tests (`supabase/tests`) | 65 passed (49 access rules, 16 for a day in the queue), run on a throwaway database built from the migrations |
-| Size | 151 Dart files, about 28,000 lines |
+| Size | 152 Dart files, about 28,000 lines |
 | Open pull requests | None at the time of writing |
 | Checks on every pull request | Yes: analyze, tests, web build, secret scan and the database access tests (`.github/workflows/checks.yml`) |
 | Secrets in git | None. Only the Supabase URL and publishable key are in code, as intended. `env.json` is gitignored. |
@@ -57,9 +57,8 @@ Not checked: Realtime between two browsers, and the screens used by a person in 
 
 ## 2. Screens still placeholders
 
-None. The last one, Staff change password (Fig. 7), is built: a staff account the admin created or reset must choose its own
-password (same rules as everywhere) before any staff page opens, then goes on to the staff home. Serving a patient was built in #33.
-Before this, a staff account with `must_change_password` set would have been stuck on the placeholder page.
+None. The last one, Set your password (Fig. 7), was built by Mark in #36: a staff account the admin created or reset must choose its own
+password (same rules as everywhere) before any staff page opens. Serving a patient was built in #33.
 
 Staff home ("Choose your station") is covered by the station queue and its placeholder was removed: a health worker
 lands on it after login, picks a station from the cards at the top (RHU order, waiting count, Paused tag), and

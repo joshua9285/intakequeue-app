@@ -45,10 +45,10 @@ void main() {
     expect(find.text('Book an appointment'), findsWidgets);
   });
 
-  testWidgets('the set-your-password page is the real screen, not a placeholder', (tester) async {
-    await open(tester, FakeSession(staffSession(StaffRole.healthWorker)), Routes.staffChangePassword);
-    expect(find.text('Set your password'), findsWidgets);
-    expect(find.text('Save password and continue'), findsOneWidget);
+  testWidgets('staff with a temporary password must set their own before anything else', (tester) async {
+    await open(tester, FakeSession(staffSession(StaffRole.healthWorker, mustChangePassword: true)), Routes.staff);
+    expect(find.text('Set your password'), findsOneWidget);
+    expect(find.text('Station queues'), findsNothing);
   });
 
   testWidgets('the station queue opens at the station in the address, with every station listed', (tester) async {

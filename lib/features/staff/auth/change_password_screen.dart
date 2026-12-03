@@ -1,33 +1,31 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthApiException, AuthWeakPasswordException;
 
-import '../../../app/routes.dart';
+import '../../../app/role_guard.dart';
 import '../../../app/session.dart';
 import '../../../core/utils/password_rules.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/auth_page.dart';
-import '../../../data/repositories/auth_repository.dart';
-import '../../../data/supabase_client.dart';
+import '../../../core/widgets/confirm_log_out.dart';
+import '../../../data/repositories/own_password_source.dart';
+import '../../../data/repositories/password_reset_source.dart' show PasswordResetException;
 
-/// Set your password (Fig. 7). Owner: Mark Joshua B. Cajayon; built by Jane Arianne A. Gaela at Mark's request.
+/// Set your password (Fig. 7). Owner: Mark Joshua B. Cajayon.
 ///
-/// A staff account the admin just created or reset must choose its own password before anything else: the role
-/// guard sends every page here while `must_change_password` is set. Saving changes the password in Supabase Auth,
-/// a database trigger clears the flag, and the session is read again so the guard lets the person through.
-/// The same rules as everywhere else ([PasswordRules]). "Log out" is always possible.
+/// Staff whose account was made with a temporary password (`must_change_password`) are sent here by the
+/// role guard and cannot open anything else until they choose their own. Same rules and look as the
+/// reset-password page. After saving they stay logged in on this computer, other devices are logged out,
+/// a database trigger clears the flag, and they go to their home page.
 class ChangePasswordScreen extends StatefulWidget {
-  const ChangePasswordScreen({super.key, this.save});
+  const ChangePasswordScreen({super.key, required this.source});
 
-  /// Replaced in tests. Throws when the password could not be changed.
-  final Future<void> Function(String newPassword)? save;
+  final OwnPasswordSource source;
 
   @override
   State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
 }
 
 class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
-  late final Future<void> Function(String) _save = widget.save ?? AuthRepository(supabase).changeOwnPassword;
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _show = false;
@@ -49,39 +47,45 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     super.dispose();
   }
 
-  String? get _mismatch =>
-      _confirm.text.isNotEmpty && _confirm.text != _password.text ? 'The two passwords are not the same' : null;
+  String? get _mismatch => (_tried || _confirm.text.isNotEmpty) && _confirm.text != _password.text
+      ? 'The two passwords are not the same'
+      : null;
 
-  String _messageFor(Object e) {
-    if (e is AuthWeakPasswordException) return 'That password is too easy to guess. Choose a stronger one.';
-    if (e is AuthApiException && e.code == 'same_password') return 'Choose a password different from your current one.';
-    return 'Could not change the password. Check your internet connection and try again.';
-  }
-
-  Future<void> _submit() async {
+  Future<void> _save() async {
     setState(() => _tried = true);
     final password = _password.text;
-    if (!PasswordRules.isStrong(password) || password != _confirm.text) return;
+    if (!PasswordRules.isStrong(password, email: widget.source.email) || password != _confirm.text) return;
     final session = SessionScope.of(context);
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
-      await _save(password);
-      await session.refresh(); // the guard now sees must_change_password cleared and opens the staff home
-    } catch (e) {
-      if (mounted) setState(() => _error = _messageFor(e));
-    } finally {
-      if (mounted) setState(() => _saving = false);
+      await widget.source.setOwnPassword(password);
+      // The trigger cleared must_change_password; reload so the role guard lets them in.
+      await session.refresh();
+    } on PasswordResetException catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = e.message;
+        });
+      }
+      return;
+    } catch (_) {
+      // The password is saved but the profile did not reload: logging in again shows the right page.
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Your password is saved, but the page could not continue. Log out and log in again.';
+        });
+      }
+      return;
     }
-  }
-
-  Future<void> _logOut() async {
-    final session = SessionScope.of(context);
-    final router = GoRouter.of(context);
-    await session.signOut();
-    router.go(Routes.landing);
+    messenger.showSnackBar(const SnackBar(content: Text('Password saved. Use it from now on.')));
+    router.go(homeFor(session.snapshot));
   }
 
   @override
@@ -89,12 +93,15 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final password = _password.text;
-    final checks = PasswordRules.check(password);
+    final checks = PasswordRules.check(password, email: widget.source.email);
     final tooLong = password.length > PasswordRules.maxLength;
+    final name = SessionScope.of(context).snapshot.staff?.fullName;
     return AuthPage(
       side: AuthSide.staff,
       title: 'Set your password',
-      subtitle: 'Your account was created or reset by the admin. Choose your own password before you continue.',
+      subtitle:
+          '${name == null || name.isEmpty ? 'Your' : '$name, your'} account has a temporary password. '
+          'Choose your own before you start.',
       showOther: false,
       children: [
         AutofillGroup(
@@ -102,13 +109,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextField(
+                key: const Key('new-password'),
                 controller: _password,
                 enabled: !_saving,
                 obscureText: !_show,
+                autofocus: true,
                 autofillHints: const [AutofillHints.newPassword],
                 maxLength: PasswordRules.maxLength + 1,
+                textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
                   labelText: 'New password',
+                  prefixIcon: const Icon(Icons.lock_outline),
                   counterText: '',
                   errorText: tooLong ? 'Use at most ${PasswordRules.maxLength} characters' : null,
                   suffixIcon: IconButton(
@@ -118,20 +129,26 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               TextField(
+                key: const Key('confirm-password'),
                 controller: _confirm,
                 enabled: !_saving,
                 obscureText: !_show,
                 autofillHints: const [AutofillHints.newPassword],
                 maxLength: PasswordRules.maxLength + 1,
-                decoration: InputDecoration(labelText: 'Type it again', counterText: '', errorText: _mismatch),
-                onSubmitted: (_) => _submit(),
+                decoration: InputDecoration(
+                  labelText: 'Type it again',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  counterText: '',
+                  errorText: _mismatch,
+                ),
+                onSubmitted: (_) => _save(),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Semantics(
           label: 'Password requirements',
           child: Column(
@@ -145,9 +162,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       Icon(
                         c.met ? Icons.check_circle : Icons.radio_button_unchecked,
                         size: 18,
-                        color: c.met
-                            ? scheme.primary
-                            : (_tried && password.isNotEmpty ? scheme.error : scheme.onSurfaceVariant),
+                        color: c.met ? scheme.primary : (_tried ? scheme.error : scheme.onSurfaceVariant),
                       ),
                       const SizedBox(width: 8),
                       Expanded(child: Text('${c.label}${c.met ? ' (done)' : ''}', style: text.bodyMedium)),
@@ -157,16 +172,21 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
         if (_error != null) ...[AppNotice(_error!), const SizedBox(height: 16)],
         FilledButton(
-          onPressed: _saving ? null : _submit,
+          onPressed: _saving ? null : _save,
           child: _saving
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Save password and continue'),
+              : const Text('Save and continue'),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'You stay logged in here. Any other device logged in with the temporary password is logged out.',
+          style: text.bodySmall,
         ),
         const Divider(height: 28),
-        TextButton(onPressed: _saving ? null : _logOut, child: const Text('Log out')),
+        TextButton(onPressed: _saving ? null : () => confirmLogOut(context), child: const Text('Log out')),
       ],
     );
   }
