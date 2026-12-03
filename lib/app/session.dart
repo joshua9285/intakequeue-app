@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthChangeEvent, AuthState;
 
 import '../data/models/new_account.dart';
 import '../data/models/staff_profile.dart';
@@ -23,6 +25,10 @@ enum UserKind {
 
   /// Logged in as staff who may not work yet: waiting for admin approval, rejected or deactivated.
   inactiveStaff,
+
+  /// Opened a password-reset link. The link proves the email, but nothing else opens until a new password
+  /// is chosen (or the reset is cancelled), even after the page is reloaded.
+  recovering,
 }
 
 /// An unchanging picture of the session, easy to test.
@@ -35,6 +41,7 @@ class SessionSnapshot {
   const SessionSnapshot.patient({bool needsDetails = false}) : this._(UserKind.patient, needsDetails: needsDetails);
   const SessionSnapshot.staff(StaffProfile profile) : this._(UserKind.staff, staff: profile);
   const SessionSnapshot.inactiveStaff(StaffProfile profile) : this._(UserKind.inactiveStaff, staff: profile);
+  const SessionSnapshot.recovering() : this._(UserKind.recovering);
 
   final UserKind kind;
 
@@ -68,9 +75,12 @@ abstract class SessionController extends ChangeNotifier {
 /// The real session, backed by Supabase Auth and `user_profiles` / `staff_profiles`.
 class SupabaseSessionController extends SessionController {
   SupabaseSessionController(this._auth);
-
   final AuthRepository _auth;
-  StreamSubscription<Object>? _subscription;
+  StreamSubscription<AuthState>? _subscription;
+
+  /// Saved on this browser so a reload cannot skip choosing the new password.
+  static const _recoveryKey = 'password_recovery_pending';
+  bool _recovering = false;
   SessionSnapshot _snapshot = const SessionSnapshot.loading();
 
   @override
@@ -78,13 +88,47 @@ class SupabaseSessionController extends SessionController {
 
   /// Reads the saved login, then follows every sign-in, sign-out and token refresh.
   Future<void> start() async {
+    _recovering = await _readRecoveryFlag();
     await _reload();
-    _subscription = _auth.authChanges.listen((_) => _reload(), onError: (_) {});
+    _subscription = _auth.authChanges.listen(_onAuthChange, onError: (_) {});
+  }
+
+  Future<void> _onAuthChange(AuthState state) async {
+    if (state.event == AuthChangeEvent.passwordRecovery) {
+      _recovering = true;
+      await _writeRecoveryFlag(true);
+    } else if (state.event == AuthChangeEvent.signedOut) {
+      _recovering = false;
+      await _writeRecoveryFlag(false);
+    }
+    await _reload();
+  }
+
+  Future<bool> _readRecoveryFlag() async {
+    try {
+      return (await SharedPreferences.getInstance()).getBool(_recoveryKey) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _writeRecoveryFlag(bool value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      value ? await prefs.setBool(_recoveryKey, true) : await prefs.remove(_recoveryKey);
+    } catch (_) {
+      // Nothing to do: the flag only adds protection on top of the reset page.
+    }
   }
 
   Future<void> _reload() async {
     if (_auth.currentSession == null) {
+      _recovering = false;
       _set(const SessionSnapshot.guest());
+      return;
+    }
+    if (_recovering) {
+      _set(const SessionSnapshot.recovering());
       return;
     }
     try {
@@ -126,6 +170,8 @@ class SupabaseSessionController extends SessionController {
   @override
   Future<void> signOut() async {
     await _auth.signOut();
+    _recovering = false;
+    await _writeRecoveryFlag(false);
     _set(const SessionSnapshot.guest());
   }
 

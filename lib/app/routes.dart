@@ -12,6 +12,9 @@ class Routes {
   static const login = '/login';
   static const register = '/register';
   static const forgotPassword = '/forgot-password';
+
+  /// Where the link in the reset email lands: choose a new password. Only open while recovering.
+  static const resetPassword = '/reset-password';
   static const display = '/display';
   static String displayFor(String stationId) => '/display/$stationId';
 

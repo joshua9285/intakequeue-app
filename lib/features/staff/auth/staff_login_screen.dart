@@ -23,11 +23,7 @@ class StaffLoginScreen extends StatelessWidget {
         const Divider(height: 28),
         OutlinedButton(onPressed: () => context.go(Routes.staffRegister), child: const Text('Create staff account')),
         const SizedBox(height: 12),
-        Text(
-          'Forgot your password? Ask the RHU admin to reset it.',
-          style: Theme.of(context).textTheme.bodyMedium,
-          textAlign: TextAlign.justify,
-        ),
+        TextButton(onPressed: () => context.go(Routes.forgotPassword), child: const Text('Forgot password?')),
       ],
     );
   }

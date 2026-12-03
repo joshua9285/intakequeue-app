@@ -10,6 +10,7 @@ import 'data/repositories/connection_watch.dart';
 import 'data/repositories/desk_repository.dart';
 import 'data/repositories/my_queue_repository.dart';
 import 'data/repositories/admin_repository.dart';
+import 'data/repositories/password_reset_source.dart';
 import 'data/repositories/patient_portal_repository.dart';
 import 'data/repositories/queue_fix_repository.dart';
 import 'data/repositories/reports_repository.dart';
@@ -38,6 +39,7 @@ Future<void> main() async {
       reports: SupabaseReportsSource(Supabase.instance.client),
       connection: connection,
       admin: SupabaseAdminSource(Supabase.instance.client),
+      passwordReset: SupabasePasswordResetSource(client),
     ),
   );
 }

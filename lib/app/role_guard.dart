@@ -15,6 +15,9 @@ enum Access {
 
   /// A staff account; [RouteRule.roles] narrows it further.
   staff,
+
+  /// Only while a password-reset link is being used (the page that sets the new password).
+  recovery,
 }
 
 class RouteRule {
@@ -44,6 +47,7 @@ const routeRules = <RouteRule>[
   RouteRule(Routes.login, Access.guestOnly),
   RouteRule(Routes.register, Access.guestOnly),
   RouteRule(Routes.forgotPassword, Access.guestOnly),
+  RouteRule(Routes.resetPassword, Access.recovery),
   RouteRule(Routes.staffLogin, Access.guestOnly),
   RouteRule(Routes.staffRegister, Access.guestOnly),
   RouteRule(Routes.patient, Access.patient),
@@ -78,6 +82,8 @@ String homeFor(SessionSnapshot s) {
       };
     case UserKind.inactiveStaff:
       return Routes.accountDisabled;
+    case UserKind.recovering:
+      return Routes.resetPassword;
     case UserKind.loading:
     case UserKind.guest:
       return Routes.landing;
@@ -97,6 +103,8 @@ bool canOpen(String path, SessionSnapshot s) {
       return s.kind == UserKind.patient;
     case Access.staff:
       return s.kind == UserKind.staff && (rule.roles.isEmpty || rule.roles.contains(s.role));
+    case Access.recovery:
+      return s.kind == UserKind.recovering;
   }
 }
 
@@ -105,7 +113,16 @@ String? guardRedirect(Uri uri, SessionSnapshot s) {
   final path = uri.path.isEmpty ? Routes.landing : uri.path;
   final rule = ruleFor(path);
 
-  if (s.kind == UserKind.loading || rule == null) return null;
+  if (s.kind == UserKind.loading) return null;
+
+  // Someone who opened a reset link can do one thing only: choose a new password. The public display
+  // stays open because it shows no personal data.
+  if (s.kind == UserKind.recovering) {
+    if (path == Routes.resetPassword || path == Routes.display || path.startsWith('${Routes.display}/')) return null;
+    return Routes.resetPassword;
+  }
+
+  if (rule == null) return null;
 
   // Staff who are pending, rejected or deactivated can only see the public pages.
   if (s.kind == UserKind.inactiveStaff) {
@@ -134,6 +151,10 @@ String? guardRedirect(Uri uri, SessionSnapshot s) {
       }
       if (!s.isLoggedIn) return _withFrom(Routes.login, uri);
       return homeFor(s); // staff opening a patient page
+
+    case Access.recovery:
+      // The reset page means nothing without a reset link: send people to ask for one.
+      return s.isLoggedIn ? homeFor(s) : Routes.forgotPassword;
 
     case Access.staff:
       if (!s.isLoggedIn) return _withFrom(Routes.staffLogin, uri);
