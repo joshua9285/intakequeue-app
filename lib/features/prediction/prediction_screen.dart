@@ -371,7 +371,7 @@ class _Result extends StatelessWidget {
         if (dashed && i < 2) const SizedBox(width: 3),
       ],
       const SizedBox(width: 8),
-      Text(label, style: Theme.of(context).textTheme.bodySmall),
+      Flexible(child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
     ],
   );
 }

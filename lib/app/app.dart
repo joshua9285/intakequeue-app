@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants.dart';
+import '../core/widgets/idle_guard.dart';
 import '../data/repositories/connection_watch.dart';
 import '../data/repositories/desk_source.dart';
 import '../data/repositories/my_queue_repository.dart';
@@ -120,6 +121,7 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
             darkTheme: AppTheme.dark,
             themeMode: mode,
             routerConfig: _router,
+            builder: (context, child) => IdleGuard(session: widget.session, child: child ?? const SizedBox()),
           ),
         ),
       ),

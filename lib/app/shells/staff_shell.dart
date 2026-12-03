@@ -54,17 +54,14 @@ class StaffShell extends StatelessWidget {
       appBar: AppBar(
         title: const AppLogo(suffix: 'Admin / Staff'),
         actions: [
-          if (session.staff != null)
+          // On a phone the name would not fit beside the buttons; the menu shows it there.
+          if (session.staff != null && MediaQuery.sizeOf(context).width >= 700)
             Padding(
               padding: const EdgeInsets.only(right: 4),
               child: Center(child: Text('${session.staff!.fullName} · ${session.staff!.role?.label ?? 'No role yet'}')),
             ),
           const ThemeButton(),
-          IconButton(
-            tooltip: 'Log out',
-            icon: const Icon(Icons.logout),
-            onPressed: () => confirmLogOut(context),
-          ),
+          IconButton(tooltip: 'Log out', icon: const Icon(Icons.logout), onPressed: () => confirmLogOut(context)),
           const SizedBox(width: 8),
         ],
       ),
@@ -94,7 +91,17 @@ class _StaffMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final selected = selectedNavIndex(items, location);
     final scheme = Theme.of(context).colorScheme;
-    final children = <Widget>[];
+    final children = <Widget>[
+      // The top bar has no room for the name on a phone, so the menu says who is logged in.
+      if (closeOnTap && session.staff != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 16, 0),
+          child: Text(
+            '${session.staff!.fullName} · ${session.staff!.role?.label ?? 'No role yet'}',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+    ];
     String? group;
     for (var i = 0; i < items.length; i++) {
       final item = items[i];
