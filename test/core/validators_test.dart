@@ -6,6 +6,13 @@ void main() {
   final today = DateTime(2026, 12, 2);
 
   group('Validators', () {
+    test('a new password needs 8 characters, a letter and a number', () {
+      expect(Validators.password('abc123'), 'Use at least 8 characters');
+      expect(Validators.password('abcdefgh'), 'Use at least one letter and one number');
+      expect(Validators.password('12345678'), 'Use at least one letter and one number');
+      expect(Validators.password('abcdefg1'), isNull);
+    });
+
     test('mobile number accepts PH formats only', () {
       expect(Validators.mobileNumber('09171234567'), isNull);
       expect(Validators.mobileNumber('+639171234567'), isNull);

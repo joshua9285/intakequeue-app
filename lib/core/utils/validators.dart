@@ -1,3 +1,5 @@
+import 'password_rules.dart';
+
 /// Form validators shared by the patient site and the front desk.
 /// Each returns an error message, or null when the value is fine (Flutter's FormField style).
 class Validators {
@@ -39,7 +41,10 @@ class Validators {
   }
 
   static String? password(String? value) {
-    if (value == null || value.length < 8) return 'Use at least 8 characters';
+    if (value == null || value.length < PasswordRules.minLength) {
+      return 'Use at least ${PasswordRules.minLength} characters';
+    }
+    if (!PasswordRules.hasLetterAndNumber(value)) return 'Use at least one letter and one number';
     return null;
   }
 

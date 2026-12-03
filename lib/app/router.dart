@@ -89,7 +89,7 @@ GoRouter buildRouter(
   return GoRouter(
     initialLocation: Routes.landing,
     refreshListenable: session,
-    redirect: (context, state) => guardRedirect(state.uri, session.snapshot),
+    redirect: (context, state) => guardRedirect(state.uri, session.snapshot, accountCreated: session.accountCreated),
     errorBuilder: (context, state) => const MessagePage(
       icon: Icons.search_off,
       title: 'Page not found',

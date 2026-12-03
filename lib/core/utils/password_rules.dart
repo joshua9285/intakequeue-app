@@ -49,9 +49,13 @@ class PasswordRules {
     'dragon123',
   };
 
+  /// Supabase asks for the same ("Letters and digits").
+  static bool hasLetterAndNumber(String password) =>
+      RegExp(r'[A-Za-z]').hasMatch(password) && RegExp(r'\d').hasMatch(password);
+
   static List<PasswordCheck> check(String password, {String? email}) => [
     PasswordCheck('At least $minLength characters', password.length >= minLength),
-    PasswordCheck('A letter and a number', RegExp(r'[A-Za-z]').hasMatch(password) && RegExp(r'\d').hasMatch(password)),
+    PasswordCheck('A letter and a number', hasLetterAndNumber(password)),
     PasswordCheck('Not a common password', password.isNotEmpty && !_isCommon(password)),
     if (email != null)
       PasswordCheck('Does not contain your email name', password.isNotEmpty && !_hasEmailName(password, email)),
