@@ -53,6 +53,7 @@ import '../features/staff/desk/desk_screen.dart';
 import '../features/staff/exceptions/exceptions_screen.dart';
 import '../features/staff/outage/outage_screen.dart';
 import '../data/repositories/reports_source.dart';
+import '../data/repositories/service_record_source.dart';
 import '../data/repositories/station_queue_source.dart';
 import '../features/staff/queue/station_queue_screen.dart';
 import '../features/staff/service/service_screen.dart';
@@ -69,6 +70,7 @@ import 'theme.dart';
 /// [display] feeds the public queue display; [myQueue] feeds the patient's My queue page;
 /// [portal] feeds the other patient pages (Home, Book, My appointments, Family, Account);
 /// [queue] feeds the staff station queue; [desk] feeds the front desk tabs; [fixes] feeds Exceptions and Corrections;
+/// [records] feeds Serving a patient (each station's record);
 /// [reports] feeds the dashboard, the barangay map and the possible trends;
 /// [admin] feeds the admin pages; [passwordReset] feeds forgot password and the reset page.
 GoRouter buildRouter(
@@ -79,6 +81,7 @@ GoRouter buildRouter(
   required StationQueueSource queue,
   required DeskSource desk,
   required QueueFixSource fixes,
+  required ServiceRecordSource records,
   required ReportsSource reports,
   required AdminSource admin,
   required PasswordResetSource passwordReset,
@@ -190,7 +193,11 @@ GoRouter buildRouter(
           ),
           page(
             '/staff/station/:stationId/visit/:visitId',
-            (s) => ServiceScreen(stationId: s.pathParameters['stationId']!, visitId: s.pathParameters['visitId']!),
+            (s) => ServiceScreen(
+              source: records,
+              stationId: s.pathParameters['stationId']!,
+              visitId: s.pathParameters['visitId']!,
+            ),
           ),
           page(Routes.exceptions, (_) => ExceptionsScreen(fixes: fixes, desk: desk, stations: queue)),
           page(Routes.corrections, (_) => CorrectionsScreen(fixes: fixes)),
