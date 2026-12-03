@@ -1,81 +1,88 @@
-# IntakeQueue project audit, 3 December 2026 (updated after pull requests #17 and #18)
+# IntakeQueue project audit, 3 December 2026 (updated after pull requests #20 to #25)
 
 Written for the three team members (Jane, Mark Joshua, Daniel) so we agree on what is left before pilot testing.
-It covers `main` at commit `de71fc8`. It comes from running the checks and reading the code. Nothing here was
+It covers `main` at commit `2d9f3b3`. It comes from running the checks and reading the code. Nothing here was
 tried against the live Supabase project, and the sections say where that matters.
 
-What changed since the first version of this audit: Mark's front desk screens (#17) and Daniel's simulated years
-and comparison pages (#18) were merged. The biggest gap in the first version is now closed.
+What changed since the earlier versions: forgot password and the reset page (#20), the hardening pull request
+(#23: idle logout, security policy, accessibility test, privacy package), one checks workflow on every pull request
+(#22 and #24), and Daniel's database access tests plus a fix keeping medical history to health staff (#25).
+The biggest gaps in the first version (no way to create a queue number, no tests for the database rules, no checks
+on pull requests) are now closed.
 
 ## 1. Where we are
 
 | Check | Result |
 |---|---|
 | `flutter analyze` | No issues |
-| `flutter test` | 314 passed (27 test files) |
-| Size | 151 Dart files, about 31,100 lines |
+| `flutter test` | 387 passed (32 test files) |
+| Database access tests (`supabase/tests`) | 44 passed, run on a throwaway database built from the migrations |
+| Size | 144 Dart files, about 27,900 lines |
 | Open pull requests | None at the time of writing |
+| Checks on every pull request | Yes: analyze, tests, web build, secret scan and the database access tests (`.github/workflows/checks.yml`) |
 | Secrets in git | None. Only the Supabase URL and publishable key are in code, as intended. `env.json` is gitignored. |
 
 What exists in the code (tests use sample data):
 
-- **Patient site (Jane):** landing, register, log in, basic information, Home, Book, My appointments, Family, Account, My queue, Privacy requests, Past visits.
+- **Patient site (Jane):** landing, register, log in, forgot password and reset password, basic information, Home, Book, My appointments, Family, Account, My queue, Privacy requests, Past visits.
 - **Public display:** queue numbers by station, no patient names.
-- **Staff (Mark):** station queue, plus the front desk tabs: Front desk, Check in, Walk-in, Exceptions, Corrections, Close the day, Outage log. Check in, walk-in and emergencies now call the real database functions (`check_in_appointment`, `register_walk_in`, `record_emergency`).
-- **Reports (Daniel):** dashboard, barangay map, possible trends from simulated data, with simulated visits for 2020 to 2026 and year comparisons.
+- **Staff (Mark):** station queue, plus the front desk tabs: Front desk, Check in, Walk-in, Exceptions, Corrections, Close the day, Outage log. Check in, walk-in and emergencies call the real database functions.
+- **Reports (Daniel):** dashboard, barangay map, possible trends from simulated data, simulated visits for 2020 to 2026 and year comparisons.
 - **Admin (Jane):** home, staff accounts, services and routes, stations, schedules, lists, settings, duplicates, data privacy requests, audit log, patient records, simulated datasets.
+- **Protection in the app:** idle auto-logout (15 minutes staff, 30 minutes patients, with a warning), a Content Security Policy, a password reset that sends the same answer for every email, limits requests and ends all logins after a change.
 
 ## 2. Screens still placeholders
 
-Four screens are still placeholders. None is on an open branch.
+Three screens are still placeholders, all in Mark's area. None is on an open branch.
 
 | Screen | File | Needed for |
 |---|---|---|
-| Patient forgot password | `patient/auth/forgot_password_screen.dart` | Patients who forget their password (Jane) |
 | Staff change password | `staff/auth/change_password_screen.dart` | First login after an admin approves or resets an account (Mark) |
 | Staff home ("Choose your station") | `staff/home/staff_home_screen.dart` | Health workers choosing today's station after login (Mark) |
 | Serving a patient | `staff/service/service_screen.dart` | Service station detail, Fig. 14 (Mark). The station queue may already cover part of this; Mark to confirm whether it is still needed. |
 
-The queue can now be fed from the app: a front desk user can check in a booked patient or register a walk-in and
-get a queue number. That was the main blocker in the first version of this audit.
+The patient forgot password screen is finished. Staff can also use it to reset their own password.
 
 ## 3. Things not yet verified against the real database
 
-All 314 tests use sample data. These parts are written but untested live, and a first real run will probably need
-small fixes:
+All Flutter tests use sample data. The database access tests check the rules in the migrations, not the hosted
+project. These parts are written but untested live, and a first real run will probably need small fixes:
 
-- Row-level-security rules as seen by a patient, a staff member and an admin.
 - Embedded selects (for example Past visits reading patient and service names).
-- Insert rules on `data_privacy_requests` (needs `requested_by = auth.uid()`, status `received`, and a granted privacy consent).
-- `update_my_login`, `complete_privacy_request`, and linking duplicates (`merged_into_patient_id`).
-- The new front desk calls: check in, walk-in, emergency, disruption, close the day.
+- `update_my_login`, `complete_privacy_request`, and linking duplicates (`merged_into_patient_id`) as called from the app.
+- The front desk calls: check in, walk-in, emergency, disruption, close the day.
 - Live updates (Realtime) on My queue and the station queue under row-level security.
+- The password reset end to end: the emailed link, the redirect address and the email limits.
 - Everything depends on `supabase/samples/1_setup.sql` being run first. Without it the services, stations and schedules tables are empty and Book has nothing to offer.
+- The hosted project must have every migration applied, including `20261203140000_medical_history_staff_only.sql` (run `supabase db push`). The access tests cannot see changes made by hand in the dashboard.
+
+The row-level-security rules as seen by a patient, a staff member and an admin are now covered by the 44 access
+tests (on stand-ins for Supabase's login). The insert rule on `data_privacy_requests` that the Privacy requests page
+relies on is among them.
 
 **Action:** one person runs the full flow once per role (patient, front desk, health staff, admin) against Supabase and logs what fails.
 
 ## 4. Weaknesses and risks
 
-1. **No automated checks on pull requests.** There is still no `.github/workflows`, so `flutter analyze` and `flutter test` only run when someone remembers.
-2. **No tests for the database policies.** The admin pages edit tables straight from the browser, so security depends entirely on the row-level-security rules. A mistake in one rule would be a real exposure, and nothing tests the rules.
-3. **The role guard in the app only hides pages.** The database rules are the real protection, which is why point 2 matters.
-4. **Free-plan limits could affect the pilot.** Supabase's built-in email is rate-limited, which affects sign-up confirmation and password reset. Free projects can pause after a period of no activity. The site URL used in confirmation emails is not set anywhere in the repo.
-5. **Slow first load on a weak connection.** The release build has a 3.7 MB main script plus about 26 MB of CanvasKit files. The RHU is rural, so this should be tested on the connection the RHU actually has.
-6. **Two interfaces in one repo.** The old preview (`lib/preview` and `lib/main_preview.dart`, about 4,300 lines) sits next to the real app and can confuse anyone reading the code.
-7. **Placeholder configuration.** Services, schedules, priority rules and diagnosis categories are unconfirmed with RHU Luisiana. They live in the database, so changing them needs no new code.
-8. **Not audited:** screen-reader use, dark-mode contrast on every page, and how the admin tables and the new front desk tabs look on a phone (the admin tables scroll sideways).
-9. **Privacy items still open:** deletion rules need confirmation from the RHU data protection officer; no data-retention rule is written down; no session timeout is stated for the patient site.
+1. **Free-plan limits could affect the pilot.** Supabase's built-in email is rate-limited, which affects sign-up confirmation and password reset. Free projects can pause after a period of no activity. The site URL and redirect addresses must be set in the dashboard (checklist in `docs/database/auth-email-setup.md`); without the redirect address the reset link will not land correctly.
+2. **No CAPTCHA.** Login, sign-up and reset can be tried by bots; Supabase's rate limits and the app's send limit are the only brakes. Needs a Turnstile or hCaptcha site key (decided to add later).
+3. **The role guard in the app only hides pages.** The database rules are the real protection, and they are now tested. They are tested against the migrations, so changes made by hand in the dashboard are not seen.
+4. **Host headers.** The page sets a Content Security Policy, but HTTPS-only and anti-framing headers must be sent by the host (`docs/security/hosting-headers.md`).
+5. **Slow first load on a weak connection.** An earlier build measured a 3.7 MB main script plus about 26 MB of CanvasKit files. The RHU is rural, so this should be tested on the connection the RHU actually has.
+6. **Placeholder configuration.** Services, schedules, priority rules and diagnosis categories are unconfirmed with RHU Luisiana. They live in the database, so changing them needs no new code.
+7. **Not audited by a person:** screen-reader use and real phones. Automated checks cover contrast, tap targets, names for screen readers and phone-width layout (`test/accessibility_test.dart`).
+8. **Privacy items still open (RHU decisions):** a named data protection officer, retention periods, an approved breach procedure, whether NPC registration applies, and whether storing data in Tokyo (Supabase region) is acceptable. Drafts are in `docs/privacy/rhu-privacy-package.md`.
+9. **Database tests do not cover everything:** they use stand-ins for Supabase's login, skip the two pgaudit migrations, and do not check Realtime or the app's embedded selects.
 
 ## 5. Missing or limited functions by area
 
 **Admin (Jane)**
-- Creating a staff account and resetting a password are not in the app. Both need the Supabase service key, which must never be in the app. Staff sign up themselves and the admin approves them.
+- Creating a staff account and resetting another person's password are not in the app. Both need the Supabase service key, which must never be in the app. Staff sign up themselves and the admin approves them. Staff who forget their own password can use the Forgot password page.
 - No reason field when correcting a patient record (there is no column for it). The audit trigger still logs the change.
 - No visits CSV upload; only weekly counts are supported, which is what the trends panel uses.
 - No copy-of-data export when completing a "copy of my data" request.
 
 **Patient site (Jane)**
-- Forgot password is a placeholder.
 - Two flowchart items could not be confirmed in the code: the "Possible existing record" message when registering a duplicate (GUI Fig. 25), and any outage handling on the patient side.
 
 **Reports and prediction (Daniel)**
@@ -92,25 +99,25 @@ small fixes:
 | `supabase_flutter` 2.18 | database, login, live updates | current |
 | `go_router` 18 | navigation | current |
 | `material_ui` 1.1 | UI components | current |
-| `shared_preferences` | saves the light or dark choice | current |
-| `cupertino_icons` | icons | **unused**; version 2.0.0 is available. Safe to remove. |
+| `shared_preferences` | saves the light or dark choice, the reset-request limit and the last activity time | current |
 | `flutter_lints` | code checks (dev only) | current |
 
-- The code needs Dart 3.14 or newer, so everyone must build with the same Flutter. The version is not written in the README. Add it.
+- Everyone builds with Flutter 3.50.1 (Dart 3.14 or newer). The version is in the README and in `checks.yml`.
+- `cupertino_icons` and the old `lib/preview` app were removed.
 - No chart, map or CSV packages: the map and exports are drawn by hand, which keeps the code explainable at defense.
 
 ## 7. Proposed next steps
 
 | # | Task | Suggested owner |
 |---|---|---|
-| 1 | Run the sample SQL, then test every role end to end on Supabase and list failures | Whole team, one person drives |
-| 2 | Finish the remaining placeholders: staff home, staff change password, serving a patient (or confirm it is covered) | Mark |
-| 3 | Patient forgot password screen | Jane |
-| 4 | Add a GitHub workflow running `flutter analyze` and `flutter test` on pull requests | Daniel |
-| 5 | Write database policy tests (patient, staff, admin) | Daniel |
-| 6 | Remove `lib/preview` and `cupertino_icons`; write the Flutter version in the README | Jane |
-| 7 | Set the site URL for confirmation emails and check Supabase email limits | Daniel |
-| 8 | Try the release build on a slow connection and on a phone | Jane |
+| 1 | Run the sample SQL, apply every migration (`supabase db push`), then test every role end to end on Supabase and list failures | Whole team, one person drives |
+| 2 | Set the Supabase redirect URLs, email limits and password settings (`docs/database/auth-email-setup.md`) | Daniel |
+| 3 | Finish the remaining placeholders: staff home, staff change password, serving a patient (or confirm it is covered) | Mark |
+| 4 | Add CAPTCHA once a Turnstile site key exists | Jane, with Daniel for the login function |
+| 5 | Have the RHU data protection officer review and complete `docs/privacy/rhu-privacy-package.md` | Whole team with the RHU |
+| 6 | Test the main flows with a screen reader and on a real phone | Jane |
+| 7 | Try the release build on a slow connection | Jane |
+| 8 | Add Dependabot alerts in GitHub, and send the host headers in `docs/security/hosting-headers.md` when the app is hosted | Daniel |
 | 9 | Confirm services, schedules and deletion rules with RHU Luisiana and its data protection officer | Whole team |
 
 Owners are suggestions based on who owns each folder (see `lib/README.md`); change them as needed.
