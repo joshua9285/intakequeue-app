@@ -163,6 +163,21 @@ test('a patient gives consent only for their family, and cannot sign as staff or
   await refused('ben', `update patient_consents set withdrawn_at = now(), withdrawal_recorded_by = '${users.desk}'`);
 });
 
+test('the time of a consent given online cannot be backdated', async () => {
+  const [row] = await as('ben', `insert into patient_consents (patient_id, consent_type, is_granted, channel, consented_at)
+    values (${patients.ben}, 'contact_messages', true, 'online', '2020-01-01') returning consented_at = now() as is_now`);
+  assert.equal(row.is_now, true);
+});
+
+test('staff name only themselves as the interviewer of a consent', async () => {
+  const take = `insert into patient_consents (patient_id, consent_type, is_granted, channel, interviewer_staff_id, consented_at)
+    values (${patients.ben}, 'contact_messages', true, 'front_desk', $1, now() - interval '1 day')`;
+  await allowed('desk', take, [users.desk]);
+  await allowed('desk', take, [null]);
+  await refused('desk', take, [users.admin]);
+  await refused('admin', take, [users.desk]);
+});
+
 test('a patient asks for their own data only, and cannot mark it as done', async () => {
   const ask = `insert into data_privacy_requests (patient_id, request_type, requested_by, requested_by_name, status, identity_verified_by) values ($1, 'copy_of_data', $2, 'Sample', $3, $4)`;
   await allowed('ana', ask, [patients.ana, users.ana, 'received', null]);
@@ -360,6 +375,16 @@ test('only the author corrects a clinical record', async () => {
   await refused('doctor', fix('vital_signs'));
   await allowed('doctor', fix('consultation_diagnoses'));
   await refused('nurse', fix('consultation_diagnoses'));
+  for (const table of ['patient_menstrual_histories', 'patient_pregnancy_histories']) {
+    await allowed('nurse', fix(table));
+    await refused('doctor', fix(table));
+  }
+  await allowed('nurse', `update physical_exam_findings set specify = 'x'`);
+  await refused('doctor', `update physical_exam_findings set specify = 'x'`);
+  await refused('doctor', `insert into physical_exam_findings select id, 'other' from physical_exams`);
+  await allowed('nurse', `insert into physical_exam_findings select id, 'other' from physical_exams`);
+  // One shared row per patient: any health staff of the patient, always with a reason.
+  await allowed('doctor', fix('patient_health_profiles'));
 });
 
 test('an admin sees that a clinical record changed, but not its values', async () => {
@@ -379,7 +404,6 @@ test('every table is closed to someone with no access, except the public lists',
   for (const table of tables.filter((t) => !lists.includes(t))) {
     for (const who of ['rejected', 'offStaff', 'offPatient']) {
       const own = ['user_profiles', 'staff_profiles'].includes(table) ? `user_id <> '${users[who]}'` : 'true';
-      if (who === 'rejected' && (await asOwner(`select 1 from pg_policies where tablename = $1 and policyname = 'read_signed_in'`, [table])).length) continue;
       assert.equal(await count(who, table, own), 0, `${who} ${table}`);
     }
   }
