@@ -61,7 +61,7 @@ class _CloseDayScreenState extends State<CloseDayScreen> {
       context,
       title: 'Close the day?',
       yes: 'Close the day',
-      note: 'This cannot be undone here. Use Corrections, with a reason.',
+      note: closeNote(_preview?.toNoShow.length ?? 0, _preview?.toIncomplete.length ?? 0),
     );
     if (!ok || !mounted) return;
     final noShow = _preview?.toNoShow.length ?? 0;
@@ -245,4 +245,15 @@ class _Closed extends StatelessWidget {
       },
     ),
   );
+}
+
+/// The confirm box: what closing changes, in counts. Nothing in the app reverses it (no database function does),
+/// so the desk is told plainly instead of being sent to Corrections.
+String closeNote(int noShow, int incomplete) {
+  final changes = [
+    if (noShow > 0) '$noShow ${noShow == 1 ? 'booking becomes' : 'bookings become'} No-show',
+    if (incomplete > 0) '$incomplete ${incomplete == 1 ? 'visit becomes' : 'visits become'} Incomplete',
+  ];
+  final what = changes.isEmpty ? 'No booking or visit changes.' : '${changes.join(' and ')}.';
+  return '$what This cannot be undone, so check the lists first.';
 }

@@ -80,7 +80,13 @@ void main() {
     final source = SampleDeskSource();
     await _pump(tester, source);
     await _tap(tester, _close());
-    expect(find.text('This cannot be undone here. Use Corrections, with a reason.'), findsOneWidget);
+    expect(
+      find.text(
+        '2 bookings become No-show and 1 visit becomes Incomplete. This cannot be undone, so check the lists first.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Corrections'), findsNothing);
     await _tap(tester, find.descendant(of: find.byType(AlertDialog), matching: find.text('Close the day')));
     final door = find.byType(DoorPanel);
     expect(find.descendant(of: door, matching: find.text('Day closed')), findsOneWidget);
@@ -96,5 +102,11 @@ void main() {
     await _tap(tester, find.descendant(of: find.byType(AlertDialog), matching: find.text('Close the day')));
     expect(find.text('A patient is still being served'), findsOneWidget);
     expect(find.byType(DoorPanel), findsNothing);
+  });
+
+  test('the confirm note counts what changes and says it is final', () {
+    expect(closeNote(1, 0), '1 booking becomes No-show. This cannot be undone, so check the lists first.');
+    expect(closeNote(0, 3), '3 visits become Incomplete. This cannot be undone, so check the lists first.');
+    expect(closeNote(0, 0), 'No booking or visit changes. This cannot be undone, so check the lists first.');
   });
 }
