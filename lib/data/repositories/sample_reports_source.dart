@@ -82,6 +82,45 @@ class SampleReportsSource implements ReportsSource {
     return out;
   }
 
+  /// At most the last 120 days, so that a long period stays quick.
+  @override
+  Future<DashboardFigures> simulatedFigures(
+    DateTime from,
+    DateTime to,
+    ReportData data,
+    List<StationInfo> stations, {
+    String? service,
+    String? station,
+  }) async {
+    final start = DateTime(to.year, to.month, to.day - 119);
+    final first = from.isBefore(start) ? start : from;
+    return DashboardFigures(
+      [
+        for (final v in await visits(first, to, data))
+          if (service == null || v.serviceId == service) v,
+      ],
+      [
+        for (final s in stations)
+          if (station == null || s.id == station) s,
+      ],
+      first,
+      to,
+    );
+  }
+
+  @override
+  Future<List<MonthCount>> months(ReportData data) async => [
+    if (data.isSimulated)
+      for (var y = 2020; y <= 2026; y++)
+        for (var m = 1; m <= (y == 2026 ? 11 : 12); m++)
+          for (final (i, s) in _services.indexed)
+            MonthCount(y, m, s.$2, (60 * (y - 2015) * _noise(y * 12 + m, i)).round(), DateTime(y, m, 27)),
+  ];
+
+  @override
+  Future<List<(DateTime, int)>> dailyCases(ReportData data, {required String category, String? barangay}) async =>
+      const [];
+
   @override
   Future<int?> noShows(DateTime from, DateTime to, ReportData data) async => data.isSimulated ? null : 3;
 
@@ -112,11 +151,11 @@ class SampleReportsSource implements ReportsSource {
   Future<List<WeeklyCount>> weeklyCounts(ReportData data) async => [
     for (final (c, category) in _categories.indexed)
       for (final (b, barangay) in luisianaBarangays.indexed)
-        for (var w = 0; w < 152; w++)
+        for (var w = 0; w < 208; w++)
           WeeklyCount(
             barangay.name,
             category.$1,
-            2024 + w ~/ 52,
+            2023 + w ~/ 52,
             1 + w % 52,
             (category.$2 *
                     (0.5 + 1.4 * _noise(b, 40)) *

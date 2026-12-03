@@ -12,8 +12,24 @@ abstract class ReportsSource {
   /// Active stations in RHU order.
   Future<List<StationInfo>> stations();
 
-  /// Visits from [from] to [to], both included. Row level security limits what each role gets.
+  /// Pilot visits from [from] to [to], both included. Row level security limits what each role gets.
   Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data);
+
+  /// The dashboard figures of a simulated dataset, added up in the database.
+  Future<DashboardFigures> simulatedFigures(
+    DateTime from,
+    DateTime to,
+    ReportData data,
+    List<StationInfo> stations, {
+    String? service,
+    String? station,
+  });
+
+  /// Patients per month and service of a simulated dataset, to compare the years. Empty for the pilot records.
+  Future<List<MonthCount>> months(ReportData data);
+
+  /// Simulated cases of a category per day. Empty when the weekly counts did not come from simulated visits.
+  Future<List<(DateTime, int)>> dailyCases(ReportData data, {required String category, String? barangay});
 
   /// Booked patients who did not come, or null for simulated data.
   Future<int?> noShows(DateTime from, DateTime to, ReportData data);

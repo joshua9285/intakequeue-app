@@ -12,6 +12,7 @@ import '../../data/repositories/reports_source.dart';
 import '../reports/widgets/charts.dart';
 import '../reports/widgets/report_page.dart';
 import '../reports/widgets/save_csv.dart';
+import 'case_history.dart';
 import 'trend_chart.dart';
 
 /// Possible disease trends (Fig. 19). Simulated data only, for staff to review.
@@ -193,6 +194,16 @@ class _PredictionScreenState extends State<PredictionScreen> {
             breakAt: 1000,
           ),
           const SizedBox(height: 16),
+          CaseHistory(
+            key: ValueKey((_data, _barangay, category)),
+            source: widget.source,
+            data: _data!,
+            barangay: _barangay,
+            category: category,
+            weeks: weeks,
+            byCategory: {for (final c in categories) c: _train(c).$1},
+          ),
+          const SizedBox(height: 16),
           _Weeks(weeks, forecast),
         ],
       ],
@@ -201,7 +212,7 @@ class _PredictionScreenState extends State<PredictionScreen> {
 }
 
 /// Weeks drawn. The model is trained on all of them.
-const _shownWeeks = 52;
+const _shownWeeks = 104;
 
 List<WeekPoint> _recent(List<WeekPoint> weeks) => weeks.sublist(math.max(0, weeks.length - _shownWeeks));
 
@@ -220,63 +231,66 @@ class _Categories extends StatelessWidget {
     return ReportPanel(
       title: 'Categories',
       note: 'Last $_shownWeeks weeks, each on its own scale',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final MapEntry(key: c, value: (weeks, forecast)) in categories.entries)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Builder(
-                builder: (context) {
-                  final up = forecast?.isPossibleIncrease ?? false;
-                  return Material(
-                    color: c == selected ? scheme.primaryContainer : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                    child: InkWell(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 560),
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final MapEntry(key: c, value: (weeks, forecast)) in categories.entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Builder(
+                  builder: (context) {
+                    final up = forecast?.isPossibleIncrease ?? false;
+                    return Material(
+                      color: c == selected ? scheme.primaryContainer : Colors.transparent,
                       borderRadius: BorderRadius.circular(10),
-                      onTap: () => onSelect(c),
-                      child: Semantics(
-                        button: true,
-                        selected: c == selected,
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                c,
-                                style: text.bodyMedium?.copyWith(
-                                  height: 1.25,
-                                  fontWeight: c == selected ? FontWeight.w700 : FontWeight.w400,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => onSelect(c),
+                        child: Semantics(
+                          button: true,
+                          selected: c == selected,
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  c,
+                                  style: text.bodyMedium?.copyWith(
+                                    height: 1.25,
+                                    fontWeight: c == selected ? FontWeight.w700 : FontWeight.w400,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 6),
-                              Sparkline([for (final w in _recent(weeks)) w.cases]),
-                              if (up) ...[
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    Icon(Icons.trending_up, size: 18, color: forecastColor(context)),
-                                    const SizedBox(width: 6),
-                                    Flexible(
-                                      child: Text(
-                                        'Possible increase',
-                                        style: text.bodySmall?.copyWith(color: scheme.onSurface),
+                                const SizedBox(height: 6),
+                                Sparkline([for (final w in _recent(weeks)) w.cases]),
+                                if (up) ...[
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      Icon(Icons.trending_up, size: 18, color: forecastColor(context)),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          'Possible increase',
+                                          style: text.bodySmall?.copyWith(color: scheme.onSurface),
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
+                                    ],
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -317,7 +331,8 @@ class _Result extends StatelessWidget {
                         style: text.headlineSmall,
                       ),
                       Text(
-                        'Next ${ForecastRules.horizon} weeks: about ${f.nextAverage.toStringAsFixed(1)} a week. '
+                        'Next ${ForecastRules.horizon} weeks: about ${f.nextAverage.toStringAsFixed(1)} a week, '
+                        '${f.next.fold<double>(0, (a, b) => a + b).round()} in all. '
                         'Last ${ForecastRules.averageWeeks} weeks: ${f.recentAverage.toStringAsFixed(1)} a week.',
                         style: text.bodyLarge,
                       ),
@@ -417,7 +432,7 @@ class _Learned extends StatelessWidget {
     ];
     final most = math.max(0.01, inputs.map((i) => i.$2.abs()).reduce(math.max));
     String amount(String name, double v) =>
-        '${name == 'Time of year' ? '±' : (v < 0 ? '−' : '+')}${v.abs().toStringAsFixed(1)}';
+        '${name == 'Time of year' ? '±' : (v < 0 ? '−' : '+')}${v.abs().toStringAsFixed(2)}';
     return ReportPanel(
       title: 'What the model learned',
       note:
@@ -502,7 +517,7 @@ class _Weeks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final test = weeks.length - ForecastRules.testWeeks;
-    final from = math.max(0, weeks.length - 2 * ForecastRules.testWeeks);
+    final from = math.max(0, weeks.length - ForecastRules.testWeeks);
     return Card(
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(

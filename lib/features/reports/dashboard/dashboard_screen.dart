@@ -11,6 +11,7 @@ import '../../../data/repositories/reports_source.dart';
 import '../widgets/charts.dart';
 import '../widgets/report_page.dart';
 import '../widgets/save_csv.dart';
+import 'compare_years.dart';
 import 'station_journey.dart';
 
 /// Dashboard (Fig. 18): patient volume and waiting time, by day, service and station.
@@ -29,6 +30,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<ReportData> _choices = const [ReportData.pilot];
   List<StationInfo> _stations = const [];
   List<VisitRecord>? _visits;
+
+  /// Simulated data comes already added up, so a filter asks the database again.
+  DashboardFigures? _simulated;
+  List<MonthCount> _months = const [];
+  Grain? _grain;
   int? _noShows;
   String? _service, _station;
   bool _failed = false;
@@ -44,22 +50,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final request = ++_request;
     setState(() {
       _visits = null;
+      _simulated = null;
       _failed = false;
     });
     try {
-      final (choices, stations, visits, noShows) = await (
+      final data = _data;
+      final stations = await widget.source.stations();
+      final (choices, visits, simulated, months, noShows) = await (
         widget.source.visitData(),
-        widget.source.stations(),
-        widget.source.visits(_span.from, _span.to, _data),
-        widget.source.noShows(_span.from, _span.to, _data),
+        data.isSimulated ? Future.value(const <VisitRecord>[]) : widget.source.visits(_span.from, _span.to, data),
+        data.isSimulated
+            ? widget.source.simulatedFigures(
+                _span.from,
+                _span.to,
+                data,
+                [
+                  for (final s in stations)
+                    if (_station == null || s.id == _station) s,
+                ],
+                service: _service,
+                station: _station,
+              )
+            : Future<DashboardFigures?>.value(),
+        widget.source.months(data),
+        widget.source.noShows(_span.from, _span.to, data),
       ).wait;
       if (!mounted || request != _request) return;
       setState(() {
         _choices = choices;
         _stations = stations;
         _visits = visits;
+        _simulated = simulated;
+        _months = months;
         _noShows = noShows;
-        if (!visits.any((v) => v.serviceId == _service)) _service = null;
+        if (!data.isSimulated && !visits.any((v) => v.serviceId == _service)) _service = null;
       });
     } on Object {
       if (mounted && request == _request) setState(() => _failed = true);
@@ -68,10 +92,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _show(DateSpan span) {
     _span = span;
+    _grain = null;
     _load();
   }
 
+  void _filter(VoidCallback change) {
+    setState(change);
+    if (_data.isSimulated) _load();
+  }
+
+  /// Days of the chart; a year or more is added up.
+  Grain get _shownGrain =>
+      _grain ??
+      (_span.period == Period.year || _span.period == Period.all
+          ? Grain.month
+          : switch (_span.to.difference(_span.from).inDays) {
+              <= 31 => Grain.day,
+              <= 200 => Grain.week,
+              _ => Grain.month,
+            });
+
   DashboardFigures get _figures {
+    if (_simulated case final figures?) return figures;
     // A visit counts at a station once the patient got there.
     bool there(VisitRecord v) =>
         v.steps.any((s) => s.stationId == _station && !const {'pending', 'not_needed', 'cancelled'}.contains(s.status));
@@ -89,12 +131,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  String? _serviceName(DashboardFigures f) => f.services.where((s) => s.$1 == _service).firstOrNull?.$2;
+
   Future<void> _export() async {
     final f = _figures;
     final saved = saveCsv('intakequeue-dashboard-${_span.from.toIso8601String().substring(0, 10)}.csv', [
       ['IntakeQueue dashboard', _span.label],
       ['Data', _data.isSimulated ? 'SIMULATED: ${_data.name}' : _data.name],
-      ['Service', _service == null ? 'All services' : f.visits.firstOrNull?.serviceName],
+      ['Service', _service == null ? 'All services' : _serviceName(f)],
       ['Patients', f.patients],
       ['Booked', f.booked],
       ['Walk-in', f.walkIns],
@@ -107,6 +151,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       [],
       ['Date', 'Patients'],
       for (final (d, n) in f.byDay) [Fmt.date(d), n],
+      if (_months.isNotEmpty) ...[[], ...yearRows(_months, total: 'All services')],
       [],
       ['Service', 'Patients'],
       for (final (s, n) in f.byService) [s, n],
@@ -139,8 +184,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final visits = _visits;
-    final services = {for (final v in visits ?? const <VisitRecord>[]) v.serviceId: v.serviceName}.entries.toList()
-      ..sort((a, b) => a.value.compareTo(b.value));
+    final services =
+        _simulated?.services ?? DashboardFigures(visits ?? const [], const [], _span.from, _span.to).services;
     final isHealthStaff = SessionScope.of(context).snapshot.role == StaffRole.healthWorker;
 
     return ReportPage(
@@ -149,33 +194,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
       actions: [
         IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: _load),
         OutlinedButton.icon(
-          onPressed: visits == null || visits.isEmpty ? null : _export,
+          onPressed: visits == null || _figures.patients == 0 ? null : _export,
           icon: const Icon(Icons.download_outlined),
           label: const Text('Export CSV'),
         ),
       ],
       filters: [
-        PeriodFilter(span: _span, onChanged: _show),
+        PeriodFilter(span: _span, onChanged: _show, years: {for (final m in _months) m.year}.toList()),
         AppDropdown<String>(
           key: ValueKey(('service', _service, services.length)),
           label: 'Service',
           value: _service ?? '',
-          items: [('', 'All services'), for (final s in services) (s.key, s.value)],
-          onChanged: (s) => setState(() => _service = s == '' ? null : s),
+          items: [('', 'All services'), ...services],
+          onChanged: (s) => _filter(() => _service = s == '' ? null : s),
         ),
         AppDropdown<String>(
           key: ValueKey(('station', _station, _stations.length)),
           label: 'Station',
           value: _station ?? '',
           items: [('', 'All stations'), for (final s in _stations) (s.id, s.name)],
-          onChanged: (s) => setState(() => _station = s == '' ? null : s),
+          onChanged: (s) => _filter(() => _station = s == '' ? null : s),
         ),
         DataFilter(
           choices: _choices,
           value: _data,
           onChanged: (d) {
+            if (d == _data) return;
             _data = d;
-            _load();
+            _service = null;
+            _show(DateSpan.startOf(d));
           },
         ),
       ],
@@ -208,7 +255,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           icon: Icons.event_busy_outlined,
           title: 'No records for this period',
           message: '${_span.label}. Change the filters, or look further back.',
-          action: _span.period == Period.quarter
+          action: _span.period == Period.quarter || _data.isSimulated
               ? null
               : FilledButton(
                   onPressed: () => _show(DateSpan.of(Period.quarter)),
@@ -236,9 +283,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final services = ReportPanel(
       title: 'Services availed',
       note: 'Patients by the service they came for',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [for (final (name, n) in f.byService) BarRow(name: name, value: '$n', share: n / most)],
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // A long list is read down, in columns when there is room.
+          final columns = f.byService.length > 8 ? (box.maxWidth / 360).floor().clamp(1, 3) : 1;
+          final rows = (f.byService.length / columns).ceil();
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var c = 0; c < columns; c++) ...[
+                if (c > 0) const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (name, n) in f.byService.skip(c * rows).take(rows))
+                        BarRow(name: name, value: thousands(n), share: n / most),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
     final table = ReportPanel(
@@ -250,7 +317,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           for (final s in f.stations)
             [
               s.station.name,
-              '${s.served}',
+              thousands(s.served),
               '${s.waitingNow}',
               minutesLabel(s.wait),
               minutesLabel(s.service),
@@ -267,21 +334,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
       else ...[
         ReportRow(
           ReportPanel(
-            title: 'Patients per day',
+            title: 'Patients per ${_shownGrain.label.toLowerCase()}',
             note: _span.label,
-            child: ColumnChart(
-              unit: 'patients',
-              points: [
-                for (final (d, n) in f.byDay) ColumnPoint(Fmt.date(d).replaceAll(' ${d.year}', ''), Fmt.date(d), n),
-              ],
+            trailing: GrainPicker(
+              value: _shownGrain,
+              // More days than the chart has room for.
+              off: {if (f.byDay.length > 400) Grain.day},
+              onChanged: (g) => setState(() => _grain = g),
             ),
+            child: ColumnChart(unit: 'patients', points: grainPoints(_shownGrain, f.byDay)),
           ),
           hours,
           flex: const (7, 5),
         ),
       ],
       const SizedBox(height: 16),
-      if (_span.isOneDay) table else ReportRow(table, services, flex: const (7, 5)),
+      if (_span.isOneDay)
+        table
+      else if (f.byService.length > 8) ...[
+        table,
+        const SizedBox(height: 16),
+        services,
+      ] else
+        ReportRow(table, services, flex: const (7, 5)),
+      if (_data.isSimulated && _months.isNotEmpty) ...[
+        const SizedBox(height: 24),
+        CompareYears(_months, service: _serviceName(f)),
+      ],
       const SizedBox(height: 24),
       _Separate(_separate(f)),
       const SizedBox(height: 24),

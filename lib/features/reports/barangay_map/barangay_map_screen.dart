@@ -27,6 +27,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
   ReportData _data = ReportData.pilot;
   List<ReportData> _choices = const [ReportData.pilot];
   List<BarangayCount>? _counts;
+  List<int> _years = const [];
   String? _service, _selected;
   bool _table = false, _showAll = false, _failed = false;
   int _request = 0;
@@ -51,14 +52,16 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
       _failed = false;
     });
     try {
-      final (choices, counts) = await (
+      final (choices, counts, months) = await (
         widget.source.visitData(),
         widget.source.barangayCounts(_span.from, _span.to, _data),
+        widget.source.months(_data),
       ).wait;
       if (!mounted || request != _request) return;
       setState(() {
         _choices = choices;
         _counts = counts;
+        _years = {for (final m in months) m.year}.toList();
         if (!counts.any((c) => c.service == _service)) _service = null;
       });
     } on Object {
@@ -133,6 +136,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
       filters: [
         PeriodFilter(
           span: _span,
+          years: _years,
           onChanged: (s) {
             _span = s;
             _load();
@@ -149,7 +153,9 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
           choices: _choices,
           value: _data,
           onChanged: (d) {
+            if (d == _data) return;
             _data = d;
+            _span = DateSpan.startOf(d);
             _load();
           },
         ),
@@ -193,7 +199,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
         ? 'No records for this period'
         : total == 0
         ? 'Patients from $reached of 23 barangays, too few to count'
-        : '${plural(total, 'patient')} from $reached of 23 barangays';
+        : '${thousands(total)} ${total == 1 ? 'patient' : 'patients'} from $reached of 23 barangays';
     final note =
         '${_service ?? 'All services'}, ${_span.label}. '
         '${_service == null ? 'A patient who availed two services is counted once in each. ' : ''}'

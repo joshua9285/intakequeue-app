@@ -85,6 +85,9 @@ class StationFigures {
     unserved = all.where((s) => s.status == 'skipped' || s.status == 'not_served').length;
   }
 
+  /// Already added up by the database.
+  StationFigures.counted(this.station, {required this.served, this.wait, this.service}) : waitingNow = 0, unserved = 0;
+
   final StationInfo station;
   late final int served, waitingNow, unserved;
   late final double? wait, service;
@@ -93,10 +96,11 @@ class StationFigures {
 /// Everything the dashboard shows, worked out from the visits of the chosen period and service.
 class DashboardFigures {
   DashboardFigures(this.visits, List<StationInfo> stations, this.from, this.to)
-    : stations = [for (final s in stations) StationFigures(s, visits)];
+    : _stationFigures = [for (final s in stations) StationFigures(s, visits)];
 
   final List<VisitRecord> visits;
-  final List<StationFigures> stations;
+  final List<StationFigures> _stationFigures;
+  List<StationFigures> get stations => _stationFigures;
   final DateTime from, to;
 
   int get patients => visits.length;
@@ -115,7 +119,8 @@ class DashboardFigures {
       averageOf([for (final v in visits.where((v) => v.isTimed)) ...v.steps.map((s) => s.waitMin)]);
 
   /// Visits of each day, with every day of the period present.
-  late final List<(DateTime, int)> byDay = () {
+  List<(DateTime, int)> get byDay => _byDay;
+  late final List<(DateTime, int)> _byDay = () {
     final counts = <DateTime, int>{};
     for (final v in visits) {
       counts[v.date] = (counts[v.date] ?? 0) + 1;
@@ -124,7 +129,8 @@ class DashboardFigures {
   }();
 
   /// Arrivals in each hour from 7 AM to 4 PM, wider when someone arrived outside it.
-  late final List<(int, int)> byHour = () {
+  List<(int, int)> get byHour => _byHour;
+  late final List<(int, int)> _byHour = () {
     final counts = <int, int>{};
     for (final v in visits) {
       final h = v.arrivedAt?.hour;
@@ -138,13 +144,131 @@ class DashboardFigures {
     return [for (var h = first; h <= last; h++) (h, counts[h] ?? 0)];
   }();
 
-  late final List<(String, int)> byService = () {
+  /// Choices of the service filter: id and name.
+  List<(String, String)> get services => _services;
+  late final List<(String, String)> _services = {
+    for (final v in visits) v.serviceId: v.serviceName,
+  }.entries.map((e) => (e.key, e.value)).toList()..sort((a, b) => a.$2.compareTo(b.$2));
+
+  List<(String, int)> get byService => _byService;
+  late final List<(String, int)> _byService = () {
     final counts = <String, int>{};
     for (final v in visits) {
       counts[v.serviceName] = (counts[v.serviceName] ?? 0) + 1;
     }
     return [for (final e in counts.entries) (e.key, e.value)]..sort((a, b) => b.$2.compareTo(a.$2));
   }();
+}
+
+/// Figures of simulated visits, already added up by the database (`simulated_dashboard`).
+class SimulatedFigures extends DashboardFigures {
+  SimulatedFigures(this._json, this._stations, DateTime from, DateTime to) : super(const [], const [], from, to);
+
+  final Map<String, dynamic> _json;
+  final List<StationInfo> _stations;
+
+  static double? _number(Object? v) => (v as num?)?.toDouble();
+  List<List<dynamic>> _rows(String key) => [for (final r in _json[key] as List) r as List<dynamic>];
+
+  @override
+  int get patients => _json['patients'] as int;
+  @override
+  int get booked => _json['booked'] as int;
+  @override
+  double? get averageTotal => _number(_json['total']);
+  @override
+  double? get averageWait => _number(_json['wait']);
+
+  @override
+  List<StationFigures> get stations => _counted;
+  late final List<StationFigures> _counted = [
+    for (final s in _stations)
+      if (_rows('stations').where((r) => r[0] == s.id).firstOrNull case final r?)
+        StationFigures.counted(s, served: r[1] as int, wait: _number(r[2]), service: _number(r[3]))
+      else
+        StationFigures.counted(s, served: 0),
+  ];
+
+  /// From the first to the last day with a visit, every day between present.
+  @override
+  List<(DateTime, int)> get byDay => _byDayRows;
+  late final List<(DateTime, int)> _byDayRows = () {
+    final counts = {for (final r in _rows('days')) DateTime.parse(r[0] as String): r[1] as int};
+    if (counts.isEmpty) return <(DateTime, int)>[];
+    final last = counts.keys.last;
+    return [
+      for (var d = counts.keys.first; !d.isAfter(last); d = DateTime(d.year, d.month, d.day + 1)) (d, counts[d] ?? 0),
+    ];
+  }();
+
+  @override
+  List<(int, int)> get byHour => _byHourRows;
+  late final List<(int, int)> _byHourRows = [for (final r in _rows('hours')) (r[0] as int, r[1] as int)];
+
+  @override
+  List<(String, int)> get byService => _byServiceRows;
+  late final List<(String, int)> _byServiceRows = [for (final r in _rows('by_service')) (r[0] as String, r[1] as int)];
+
+  @override
+  List<(String, String)> get services => _servicesRows;
+  late final List<(String, String)> _servicesRows = [
+    for (final r in _rows('services')) (r[0] as String, r[1] as String),
+  ];
+}
+
+/// Patients of one service in one month. [lastDay] is the last day with a visit.
+class MonthCount {
+  const MonthCount(this.year, this.month, this.service, this.patients, this.lastDay);
+  final int year, month, patients;
+  final String service;
+  final DateTime lastDay;
+}
+
+/// How days are added up in a chart.
+enum Grain {
+  day('Day'),
+  week('Week'),
+  month('Month'),
+  year('Year');
+
+  const Grain(this.label);
+  final String label;
+
+  DateTime startOf(DateTime d) => switch (this) {
+    Grain.day => d,
+    Grain.week => DateTime(d.year, d.month, d.day - (d.weekday - 1)),
+    Grain.month => DateTime(d.year, d.month),
+    Grain.year => DateTime(d.year),
+  };
+
+  DateTime after(DateTime d) => switch (this) {
+    Grain.day => DateTime(d.year, d.month, d.day + 1),
+    Grain.week => DateTime(d.year, d.month, d.day + 7),
+    Grain.month => DateTime(d.year, d.month + 1),
+    Grain.year => DateTime(d.year + 1),
+  };
+
+  /// Totals of each day, week, month or year from the first to the last, with empty ones as zero.
+  List<(DateTime, int)> total(Iterable<(DateTime, int)> days) {
+    final counts = <DateTime, int>{};
+    DateTime? first, last;
+    for (final (d, n) in days) {
+      final k = startOf(d);
+      counts[k] = (counts[k] ?? 0) + n;
+      if (first == null || k.isBefore(first)) first = k;
+      if (last == null || k.isAfter(last)) last = k;
+    }
+    return [
+      if (first != null)
+        for (var d = first; !d.isAfter(last!); d = after(d)) (d, counts[d] ?? 0),
+    ];
+  }
+}
+
+/// Monday of an ISO week.
+DateTime mondayOf(int year, int week) {
+  final jan4 = DateTime(year, 1, 4);
+  return DateTime(year, 1, 4 - (jan4.weekday - 1) + (week - 1) * 7);
 }
 
 /// Patients of one barangay who availed one service. [patients] is null when the count is too small to show.
