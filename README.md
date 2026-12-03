@@ -16,7 +16,7 @@ Pilot site: RHU Luisiana, Laguna. Flutter (web only) + Supabase.
 ## Start here
 
 Use Flutter **3.50.1** (stable, Dart 3.14 or newer) so everyone builds the same app. The same version runs the
-automatic checks on every pull request (`.github/workflows/ci.yml`).
+automatic checks on every pull request (`.github/workflows/checks.yml`).
 
 ```
 flutter pub get

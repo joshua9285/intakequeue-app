@@ -34,3 +34,14 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build web
+      # No secret lives in the app. Fail if a Supabase secret key, or a token that says service_role,
+      # ever reaches the code (the URL and publishable key are meant to be there).
+      - name: Look for secrets
+        run: |
+          fail=0
+          if grep -rEn "sb_secret_[A-Za-z0-9_-]{10,}" lib web supabase/functions; then fail=1; fi
+          for token in $(grep -rEoh "eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+" lib web supabase/functions || true); do
+            payload=$(echo "$token" | cut -d. -f2 | tr '_-' '/+')
+            if echo "$payload" | base64 -d 2>/dev/null | grep -q service_role; then echo "A service_role token is in the code."; fail=1; fi
+          done
+          if [ "$fail" = 1 ]; then echo "Remove it and rotate the key."; exit 1; fi
