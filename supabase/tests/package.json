@@ -2,6 +2,6 @@
   "name": "intakequeue-access-tests",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test" },
+  "scripts": { "test": "node --test", "preflight": "node preflight.mjs" },
   "devDependencies": { "@electric-sql/pglite": "0.6.1" }
 }

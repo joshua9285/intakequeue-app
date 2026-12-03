@@ -136,7 +136,7 @@ relies on is among them.
 
 | # | Task | Suggested owner |
 |---|---|---|
-| 1 | Run `supabase db push` (it applies `20261203180000_undo_transfer_keeps_route.sql` and `20261203200000_patient_site_gaps.sql`), then test every role end to end on Supabase and list failures | Whole team, one person drives |
+| 1 | Run `supabase db push` (it applies `20261203180000_undo_transfer_keeps_route.sql` and `20261203200000_patient_site_gaps.sql`), then test every role end to end on Supabase and list failures, following `docs/testing/live-test-checklist.md` | Whole team, one person drives |
 | 2 | Done for localhost: Supabase redirect URLs, email and password settings. Change the address when the app is hosted | Daniel |
 | 3 | Try the staff change-password screen with a real account whose `must_change_password` is set | Mark |
 | 4 | Add CAPTCHA once a Turnstile site key exists | Jane, with Daniel for the login function |
