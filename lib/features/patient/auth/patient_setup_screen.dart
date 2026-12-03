@@ -7,6 +7,7 @@ import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/auth_page.dart';
+import '../../../core/widgets/confirm_log_out.dart';
 import '../../../data/models/new_account.dart';
 import '../../../data/repositories/patient_repository.dart';
 import '../../../data/supabase_client.dart';
@@ -221,7 +222,7 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
               onPressed: _agreed && !_busy ? _save : null,
               child: Text(_busy ? 'Saving...' : 'Save and continue'),
             ),
-            TextButton(onPressed: () => SessionScope.of(context).signOut(), child: const Text('Log out')),
+            TextButton(onPressed: () => confirmLogOut(context), child: const Text('Log out')),
           ],
         ),
       ),

@@ -2,8 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/app_logo.dart';
+import '../../core/widgets/confirm_log_out.dart';
 import '../routes.dart';
-import '../session.dart';
 import '../theme_mode.dart';
 import 'nav_item.dart';
 
@@ -36,7 +36,7 @@ class PatientShell extends StatelessWidget {
           IconButton(
             tooltip: 'Log out',
             icon: const Icon(Icons.logout),
-            onPressed: () => SessionScope.of(context).signOut(),
+            onPressed: () => confirmLogOut(context),
           ),
           const SizedBox(width: 8),
         ],
