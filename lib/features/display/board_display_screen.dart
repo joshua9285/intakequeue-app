@@ -7,7 +7,7 @@ import 'display_board.dart';
 import 'display_widgets.dart';
 
 /// Public queue display, all stations on one screen (Fig. 15). Owner: Jane Arianne A. Gaela.
-/// Layout follows Alexander's design in lib/preview (DisplayPage).
+/// Layout follows Daniel's display design.
 ///
 /// The waiting-area TV: each station's number now serving and the next numbers. Queue numbers only,
 /// never names. No login. For a TV at one station, use "One station" (StationDisplayScreen).
@@ -196,8 +196,8 @@ class _Footer extends StatelessWidget {
         'Queue numbers only. Names are never shown. (P) = priority lane.',
         style: TextStyle(color: Colors.white70, fontSize: 16),
       ),
-      Row(
-        mainAxisSize: MainAxisSize.min,
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           PopupMenuButton<String>(
             tooltip: 'Show one station on this screen',
@@ -205,9 +205,12 @@ class _Footer extends StatelessWidget {
             itemBuilder: (_) => [
               for (final s in stations) PopupMenuItem(value: s.stationId, child: Text(s.stationName)),
             ],
-            child: const Padding(
-              padding: EdgeInsets.all(8),
-              child: Text('One station', style: TextStyle(color: Colors.white70)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12),
+                child: Center(child: Text('One station', style: TextStyle(color: Colors.white70))),
+              ),
             ),
           ),
           TextButton(

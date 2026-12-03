@@ -1,8 +1,8 @@
 # Front-end pages
 
-Screen designs in `lib/preview/`, separate from the real app (`lib/main.dart`). Run with `flutter run -d chrome -t lib/main_preview.dart`. When building a real screen in `lib/features/`, reuse its layout from here.
+The first screen designs lived in `lib/preview/`, a separate preview app. It was removed on 3 Dec 2026 because every screen now exists in the real app (`lib/features/`); it stays in git history. The list below is kept as a map of the screens and the flowchart figures.
 
-User interface only. Addresses below are the preview's own. Sample data comes from `lib/preview/sample_data.dart`; nothing is saved, login is not checked, and any address can be opened. Do not deploy the preview or enter real patient data. Figures refer to the system flowchart; tables are described in `docs/database/`.
+Addresses below were the preview's own; the real addresses are in `lib/app/routes.dart`. Figures refer to the system flowchart; tables are described in `docs/database/`.
 
 | Address | Purpose | Flowchart | Main tables |
 |---|---|---|---|

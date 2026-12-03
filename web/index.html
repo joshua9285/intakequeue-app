@@ -17,6 +17,14 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <!--
+    Content Security Policy: the page may load code only from itself (plus the Flutter engine files from
+    gstatic.com) and talk only to Supabase. This limits the damage if a script is ever injected.
+    A meta tag cannot set frame-ancestors, X-Frame-Options or HSTS: the host must send those headers
+    (see docs/security/hosting-headers.md).
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com https://www.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.gstatic.com https://fonts.gstatic.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="IntakeQueue: queue management and barangay health service mapping for the Rural Health Unit of Luisiana, Laguna. Thesis prototype.">
 
