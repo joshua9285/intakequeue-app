@@ -110,7 +110,7 @@ class _StationCard extends StatelessWidget {
       fit: BoxFit.scaleDown,
       child: Text(
         current?.label ?? '—',
-        style: text.displayLarge?.copyWith(color: Colors.white, fontSize: big ? 120 : 80),
+        style: text.displayLarge?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: big ? 120 : 80),
       ),
     );
 
@@ -119,7 +119,7 @@ class _StationCard extends StatelessWidget {
       builder: (context, flash) => AnimatedContainer(
         duration: const Duration(milliseconds: 400),
         padding: EdgeInsets.all(compact ? 12 : 20),
-        decoration: displayPanel(flash: flash, flashColor: colors.called),
+        decoration: displayPanel(flash: flash, flashColor: colors.called, ink: Theme.of(context).colorScheme.onSurface),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -171,7 +171,7 @@ class _StationCard extends StatelessWidget {
                 Text(
                   '+ $more more',
                   textAlign: TextAlign.center,
-                  style: text.titleMedium?.copyWith(color: Colors.white70),
+                  style: text.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
             ],
           ],
@@ -192,9 +192,9 @@ class _Footer extends StatelessWidget {
     crossAxisAlignment: WrapCrossAlignment.center,
     spacing: 16,
     children: [
-      const Text(
+      Text(
         'Queue numbers only. Names are never shown. (P) = priority lane.',
-        style: TextStyle(color: Colors.white70, fontSize: 16),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 16),
       ),
       Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -207,15 +207,17 @@ class _Footer extends StatelessWidget {
             ],
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12),
-                child: Center(child: Text('One station', style: TextStyle(color: Colors.white70))),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Center(
+                  child: Text('One station', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                ),
               ),
             ),
           ),
           TextButton(
             onPressed: () => context.go(Routes.landing),
-            child: const Text('Exit display', style: TextStyle(color: Colors.white70)),
+            child: Text('Exit display', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
         ],
       ),

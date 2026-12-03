@@ -109,17 +109,23 @@ GoRouter buildRouter(
       // Public display: dark theme, no login. All stations, or one station per TV.
       GoRoute(
         path: Routes.display,
-        builder: (context, state) => Theme(
-          data: AppTheme.display,
-          child: _Plain(bar: true, child: BoardDisplayScreen(source: display)),
+        // Dark on the waiting-area TV, light when the person picks light mode. The Builder makes the page
+        // follow the sun/moon button at once.
+        builder: (context, state) => Builder(
+          builder: (context) => Theme(
+            data: AppTheme.displayFor(Theme.of(context).brightness),
+            child: _Plain(bar: true, child: BoardDisplayScreen(source: display)),
+          ),
         ),
       ),
       GoRoute(
         path: '${Routes.display}/:stationId',
-        builder: (context, state) => Theme(
-          data: AppTheme.display,
-          child: _Plain(
-            child: StationDisplayScreen(stationId: state.pathParameters['stationId']!, source: display),
+        builder: (context, state) => Builder(
+          builder: (context) => Theme(
+            data: AppTheme.displayFor(Theme.of(context).brightness),
+            child: _Plain(
+              child: StationDisplayScreen(stationId: state.pathParameters['stationId']!, source: display),
+            ),
           ),
         ),
       ),

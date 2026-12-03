@@ -141,7 +141,7 @@ class SupabaseMyQueueSource implements MyQueueSource {
             .from('service_stations')
             .select('service_id, station_id, step_order')
             .inFilter('service_id', serviceIds.toList())
-            .order('step_order'),
+            .order('step_order', ascending: true),
       );
       for (final r in route) {
         routes.putIfAbsent(r['service_id'] as String, () => []).add(r['station_id'] as String);

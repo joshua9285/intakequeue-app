@@ -106,7 +106,7 @@ class SupabasePatientPortalSource implements PatientPortalSource {
 
   @override
   Future<List<Person>> family() => _run(() async {
-    final data = await _client.from('patients').select().isFilter('archived_at', null).order('id');
+    final data = await _client.from('patients').select().isFilter('archived_at', null).order('id', ascending: true);
     final people = [for (final r in _rows(data)) Person.fromRow(r)];
     people.sort((a, b) => a.isHolder == b.isHolder ? a.id.compareTo(b.id) : (a.isHolder ? -1 : 1));
     return people;
@@ -125,14 +125,14 @@ class SupabasePatientPortalSource implements PatientPortalSource {
           )
           .eq('is_active', true)
           .eq('is_online_bookable', true)
-          .order('sort_order'),
+          .order('sort_order', ascending: true),
     );
     final purposes = _rows(
       await _client
           .from('visit_purposes')
           .select('purpose_code, label, service_id, asks_details, is_urgent')
           .eq('is_active', true)
-          .order('sort_order'),
+          .order('sort_order', ascending: true),
     );
     final hours = _rows(await _client.from('rhu_hours').select('weekday, is_open'));
     final today = rhuToday();
@@ -227,7 +227,7 @@ class SupabasePatientPortalSource implements PatientPortalSource {
         .from('appointments')
         .select(_appointmentColumns)
         .order('appointment_date', ascending: false)
-        .order('starts_at');
+        .order('starts_at', ascending: true);
     return [
       for (final r in _rows(data))
         AppointmentItem.fromRow(r, personName: names[(r['patient_id'] as num).toInt()] ?? ''),

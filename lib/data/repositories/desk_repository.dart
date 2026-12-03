@@ -43,7 +43,7 @@ class SupabaseDeskSource extends DeskSource {
     final first = words.first;
     query = query.or('first_name.ilike.%$first%,last_name.ilike.%$first%,patient_no.ilike.%$first%');
     if (birthdate != null) query = query.eq('birthdate', birthdate.toIso8601String().substring(0, 10));
-    final rows = await query.order('last_name').order('first_name').limit(100);
+    final rows = await query.order('last_name', ascending: true).order('first_name', ascending: true).limit(100);
     final found = [for (final r in rows) DeskPatient.fromRow(r)].where((p) {
       final hay = '${p.firstName} ${p.lastName} ${p.patientNo}'.toLowerCase();
       return words.skip(1).every(hay.contains);
@@ -94,8 +94,8 @@ class SupabaseDeskSource extends DeskSource {
         .from('priority_groups')
         .select('priority_group_code, label, min_age_years')
         .eq('is_active', true)
-        .order('min_age_years', nullsFirst: false)
-        .order('label');
+        .order('min_age_years', ascending: true, nullsFirst: false)
+        .order('label', ascending: true);
     return [
       for (final r in rows)
         PriorityGroup(
@@ -138,8 +138,8 @@ class SupabaseDeskSource extends DeskSource {
         .from('appointments')
         .select(DeskBooking.columns)
         .eq('appointment_date', _today)
-        .order('starts_at')
-        .order('reference_no');
+        .order('starts_at', ascending: true)
+        .order('reference_no', ascending: true);
     return [for (final r in rows) DeskBooking.fromRow(r)];
   });
 
@@ -231,7 +231,7 @@ class SupabaseDeskSource extends DeskSource {
         .select('station:stations(name)')
         .eq('visit_id', id)
         .eq('status', 'waiting')
-        .order('step_order')
+        .order('step_order', ascending: true)
         .limit(1)
         .maybeSingle();
     return IssuedNumber(
@@ -251,7 +251,7 @@ class SupabaseDeskSource extends DeskSource {
           'service_id, name, queue_prefix, service_schedules(weekday, effective_from, effective_to, is_active, walk_in_capacity)',
         )
         .eq('is_active', true)
-        .order('sort_order');
+        .order('sort_order', ascending: true);
     final closures = await _client
         .from('calendar_exceptions')
         .select('service_id')
@@ -303,7 +303,7 @@ class SupabaseDeskSource extends DeskSource {
         .from('services')
         .select('service_id, name, queue_prefix')
         .eq('is_active', true)
-        .order('sort_order');
+        .order('sort_order', ascending: true);
     return [
       for (final s in rows)
         DeskService(
@@ -383,7 +383,7 @@ class SupabaseDeskSource extends DeskSource {
         .from('visits')
         .select(EncodedVisit.columns)
         .eq('outage_id', outageId)
-        .order('arrived_at');
+        .order('arrived_at', ascending: true);
     return [for (final r in rows) EncodedVisit.fromRow(r)];
   });
 

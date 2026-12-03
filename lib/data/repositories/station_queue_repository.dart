@@ -27,7 +27,7 @@ class SupabaseStationQueueSource implements StationQueueSource {
         .from('stations')
         .select('station_id, name, step_order, servers, is_paused')
         .eq('is_active', true)
-        .order('step_order');
+        .order('step_order', ascending: true);
     final entries = await _todaysOpenEntries();
     final pauses = await _client
         .from('station_pauses')
@@ -101,7 +101,7 @@ class SupabaseStationQueueSource implements StationQueueSource {
         .from('service_stations')
         .select('service_id, step_order, services(name, queue_prefix)')
         .eq('station_id', stationId)
-        .order('service_id');
+        .order('service_id', ascending: true);
     final services = [
       for (final r in routeRows)
         StationService(
