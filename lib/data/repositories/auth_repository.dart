@@ -54,6 +54,9 @@ class AuthRepository {
     return response.session != null;
   }
 
+  /// Emails the confirmation link again. Supabase answers the same way for an address with no account.
+  Future<void> resendConfirmation(String email) => _client.auth.resend(type: OtpType.signup, email: email.trim());
+
   /// True once the patient's own record and privacy consent are saved.
   Future<bool> hasOwnPatientRecord() async {
     final userId = _client.auth.currentUser?.id;

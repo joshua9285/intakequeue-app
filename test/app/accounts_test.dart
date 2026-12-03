@@ -13,6 +13,7 @@ import 'package:intakequeue_app/data/repositories/staff_repository.dart';
 import 'package:intakequeue_app/features/admin/staff_accounts/staff_accounts_screen.dart';
 import 'package:intakequeue_app/features/patient/auth/patient_setup_screen.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../helpers/fake_session.dart';
@@ -150,6 +151,7 @@ void main() {
 
   testWidgets('patient sign-up needs the privacy notice and valid fields', (t) async {
     size(t);
+    SharedPreferences.setMockInitialValues({});
     final session = FakeSession()..signUpLogsIn = false;
     await open(t, session, Routes.register);
     expect(find.text('Password'), findsNothing);
@@ -166,6 +168,10 @@ void main() {
     await press(t, 'Create account');
     expect(find.text('Check your email'), findsOneWidget);
     expect(session.lastAccount!.metadata, {'account_type': 'patient', 'mobile_number': '09170000001'});
+    // The page says where the link went, and can send it again.
+    expect(find.textContaining('We sent a link to juan@example.com'), findsOneWidget);
+    await press(t, 'Send the link again');
+    expect(session.resent, ['juan@example.com']);
   });
 
   testWidgets('declining the notice stops registration', (t) async {
