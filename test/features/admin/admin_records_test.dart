@@ -85,10 +85,13 @@ void main() {
 
   testWidgets('audit log shows entries and hides clinical values', (t) async {
     await open(t, Routes.adminAuditLog);
-    expect(find.textContaining('Changed · system_settings'), findsOneWidget);
-    await tap(t, find.textContaining('Changed · system_settings'));
-    expect(find.textContaining('"setting_value":45'), findsOneWidget);
-    await tap(t, find.textContaining('Added · consultations'));
+    expect(find.text('Changed · System setting: Booking window days'), findsOneWidget);
+    await tap(t, find.text('Changed · System setting: Booking window days'));
+    for (final w in ['Setting value', 'Before', 'After', '30', '45']) {
+      expect(find.text(w), findsOneWidget);
+    }
+    expect(find.textContaining('{'), findsNothing, reason: 'words, not code');
+    await tap(t, find.textContaining('Added · Consultation'));
     expect(find.textContaining('not shown to the admin'), findsOneWidget);
   });
 

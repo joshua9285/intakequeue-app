@@ -7,6 +7,7 @@ import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/record_editor.dart';
 import 'copy_of_record.dart';
+import 'copy_of_record_form.dart';
 
 /// Data privacy requests (Fig. 17, RA 10173). Owner: Jane Arianne A. Gaela.
 ///
@@ -118,7 +119,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
     await _load();
   }
 
-  /// Gathers what an admin may read about the patient and shows it as plain text that can be copied (RA 10173 access).
+  /// Gathers what an admin may read about the patient and shows it as a form that can be copied as text (RA 10173 access).
   Future<void> _viewCopy(DbRow r) async {
     final id = r['patient_id'] as Object;
     try {
@@ -134,7 +135,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
         _say('This record could not be found.');
         return;
       }
-      final text = buildCopyOfRecord(
+      final copy = buildCopyOfRecord(
         patient: results[0].first,
         appointments: results[1],
         visits: results[2],
@@ -150,11 +151,12 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Copy of the record'),
-          content: SizedBox(width: 520, child: SingleChildScrollView(child: SelectableText(text))),
+          insetPadding: const EdgeInsets.all(16),
+          content: SizedBox(width: 860, child: SingleChildScrollView(child: CopyOfRecordForm(copy))),
           actions: [
             TextButton(
               onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: text));
+                await Clipboard.setData(ClipboardData(text: copy.asText));
                 if (context.mounted) {
                   ScaffoldMessenger.of(context)
                       .showSnackBar(const SnackBar(content: Text('Copied. Paste it into a document to print.')));

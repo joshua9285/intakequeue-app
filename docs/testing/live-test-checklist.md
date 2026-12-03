@@ -3,7 +3,7 @@
 Written for the three of us (Jane, Mark Joshua, Daniel) to run once, together, before the demo. Target: **Fri 11 Dec 2026**
 (full run-through), with fixes frozen **Sat 12 Dec** and the adviser verification on **Mon 14 Dec**.
 
-Why this exists: every Flutter test uses made-up sample data, and the 65 database tests run on a throwaway copy built from the
+Why this exists: every Flutter test uses made-up sample data, and the 68 database tests run on a throwaway copy built from the
 migrations. Nobody has yet used the app logged in against the hosted project. This list finds what only a real run finds
 (an example already found that way: stations came back in reverse order because of a default sort).
 
@@ -18,10 +18,10 @@ migrations. Nobody has yet used the app logged in against the hosted project. Th
 ## 1. Before the run (Daniel, then everyone)
 
 - [ ] **Pre-flight:** in `supabase/tests` run `npm run preflight`. Every line must say PASS. (On 3 Dec it passed: logged-out visitors
-  see only the stations and the numbers, the `login` function is deployed, and `20261203200000_patient_site_gaps` is applied.
+  see only the stations and the numbers, the `login` function is deployed, and `20261203220000_link_duplicates_once` is applied.
   It warns that `login` still allows every origin until `ALLOWED_ORIGIN` is set.) Run it again with the app's address once hosted:
   `node preflight.mjs https://...` also checks the security headers.
-- [ ] `supabase db push` says nothing is left. (On 3 Dec all 21 migrations were live, identical to git, and in the migration history.)
+- [ ] `supabase db push` says nothing is left. (On 3 Dec all 22 migrations were live, identical to git, and in the migration history.)
 - [ ] `supabase/seed.sql` and `samples/1_setup.sql` were run (services, stations, schedules, barangays exist).
 - [ ] The first admin was made by SQL and can log in at `/staff/login`.
 - [ ] `login` function deployed: `supabase functions deploy login --no-verify-jwt`. Secret `ALLOWED_ORIGIN` set to the app's address.
