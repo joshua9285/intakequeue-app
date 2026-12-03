@@ -1,7 +1,7 @@
-# Database access tests
+# Database tests
 
 They check who may read and change what: someone not logged in, a patient, another patient, front desk, health staff,
-admin, and pending, rejected or deactivated accounts.
+admin, and pending, rejected or deactivated accounts. They also check that a day in the queue works.
 
 ```
 cd supabase/tests
@@ -14,6 +14,7 @@ from `supabase/migrations`, adds made-up people, and every check is undone after
 
 - `setup.mjs`: the database and the made-up people.
 - `access.test.mjs`: the rules, one sentence each.
+- `queue.test.mjs`: a day in the queue, through the functions the screens call.
 
 Limits: the parts Supabase provides (logins, `auth.uid()`, roles) are small stand-ins, and the two pgaudit migrations are
 skipped. The tests cover the migrations in git, so a change made by hand in the Supabase dashboard is not seen.

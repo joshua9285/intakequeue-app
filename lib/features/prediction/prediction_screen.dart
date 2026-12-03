@@ -85,6 +85,8 @@ class _PredictionScreenState extends State<PredictionScreen> {
       for (final (i, name) in TrendModel.inputs.indexed) ['Weight: $name', f.model.weights[i].toStringAsFixed(4)],
       ['MAE, moving average', f.maeBaseline.toStringAsFixed(2)],
       ['MAE, linear regression', f.maeModel.toStringAsFixed(2)],
+      ['Usual error of the ${ForecastRules.horizon}-week average', f.usualError.toStringAsFixed(2)],
+      ['Possible increase (rise above the usual error)', f.isPossibleIncrease ? 'yes' : 'no'],
       [],
       ['Year', 'Week', 'Part', 'Simulated cases', 'Moving average', 'Linear regression'],
       for (final (i, w) in weeks.indexed)
@@ -327,7 +329,11 @@ class _Result extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        up ? 'Possible increasing trend, for review' : 'No increase in the forecast',
+                        up
+                            ? 'Possible increasing trend, for review'
+                            : f.rise > 1e-9
+                            ? 'No clear increase in the forecast'
+                            : 'No increase in the forecast',
                         style: text.headlineSmall,
                       ),
                       Text(
@@ -336,6 +342,13 @@ class _Result extends StatelessWidget {
                         'Last ${ForecastRules.averageWeeks} weeks: ${f.recentAverage.toStringAsFixed(1)} a week.',
                         style: text.bodyLarge,
                       ),
+                      if (f.rise > 1e-9)
+                        Text(
+                          'A rise of ${f.rise.toStringAsFixed(2)} a week is ${up ? 'more' : 'not more'} than the usual '
+                          'error of this forecast (${f.usualError.toStringAsFixed(2)})'
+                          '${up ? '.' : ', so it may be chance.'}',
+                          style: text.bodyMedium,
+                        ),
                     ],
                   ),
                 ),
@@ -474,6 +487,7 @@ class _Steps extends StatelessWidget {
       'Train the linear regression on the weeks before them. It learns from the recent weeks and the time of year.',
       'Test it and the ${ForecastRules.averageWeeks}-week moving average: ${ForecastRules.testRounds} rounds of ${ForecastRules.horizon} weeks each.',
       'Use the method with the lower error, trained again on all weeks, to forecast the next ${ForecastRules.horizon}.',
+      'Mark a possible increase only when the rise is more than the usual error of that method in the test.',
     ];
     return ReportPanel(
       title: 'How it was computed',

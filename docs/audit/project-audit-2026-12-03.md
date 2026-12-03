@@ -15,8 +15,8 @@ on pull requests) are now closed.
 | Check | Result |
 |---|---|
 | `flutter analyze` | No issues |
-| `flutter test` | 520 passed (37 test files) |
-| Database access tests (`supabase/tests`) | 44 passed, run on a throwaway database built from the migrations |
+| `flutter test` | 541 passed (39 test files) |
+| Database access tests (`supabase/tests`) | 62 passed (46 access rules, 16 for a day in the queue), run on a throwaway database built from the migrations |
 | Size | 144 Dart files, about 28,000 lines |
 | Open pull requests | None at the time of writing |
 | Checks on every pull request | Yes: analyze, tests, web build, secret scan and the database access tests (`.github/workflows/checks.yml`) |
@@ -31,14 +31,37 @@ What exists in the code (tests use sample data):
 - **Admin (Jane):** home, staff accounts, services and routes, stations, schedules, lists, settings, duplicates, data privacy requests, audit log, patient records, simulated datasets.
 - **Protection in the app:** idle auto-logout (15 minutes staff, 30 minutes patients, with a warning), a Content Security Policy, a password reset that sends the same answer for every email, limits requests and ends all logins after a change.
 
+## 1a. Update by Daniel (data layer), 3 December, after #33
+
+Checked:
+
+- **Live database against git:** every function, access rule and table column of the hosted project was compared with the migrations
+  in git up to `20261203160000`. They are the same.
+- **Queries:** the 83 reads the app sends from `lib/data` (embedded ones too) were asked of the live API. Every table, column and link exists.
+- **Queue functions:** `supabase/tests/queue.test.mjs` runs a day through them: walk-in, booking, priority, recall, skip, transfer,
+  pause, emergency, paper visits, closing the day, linking duplicates, erasing a record, changing a login.
+- **Email:** custom SMTP, confirm email, sign-up, password reset, and log in by username or mobile number were tried live.
+
+Found and changed:
+
+- **Undoing a wrong transfer made the patient miss a station.** Fixed in `20261203180000_undo_transfer_keeps_route.sql`. It must be run on
+  the hosted project.
+- **"Possible increase" was marked on any rise, however small.** It now needs a rise above the usual error of the method.
+  On the simulated test rounds, a marked barangay really rose 66% of the time instead of 38% (`docs/prediction/evaluation.md`).
+  Fewer rises are marked.
+
+Found, and closed by Mark in #33: patients of S01, S02, S04 and S08 could not finish Consultation, because these services require a
+diagnosis category and no screen recorded one. "Serving a patient" now does.
+
+Not checked: Realtime between two browsers, and the screens used by a person in each role.
+
 ## 2. Screens still placeholders
 
-Two screens are still placeholders, both in Mark's area. None is on an open branch.
+One screen is still a placeholder, in Mark's area. (Serving a patient was built in #33.)
 
 | Screen | File | Needed for |
 |---|---|---|
 | Staff change password | `staff/auth/change_password_screen.dart` | First login after an admin approves or resets an account (Mark) |
-| Serving a patient | `staff/service/service_screen.dart` | Service station detail, Fig. 14 (Mark). The station queue may already cover part of this; Mark to confirm whether it is still needed. |
 
 Staff home ("Choose your station") is covered by the station queue and its placeholder was removed: a health worker
 lands on it after login, picks a station from the cards at the top (RHU order, waiting count, Paused tag), and
@@ -55,11 +78,10 @@ project. These parts are written but untested live, and a first real run will pr
 - `update_my_login`, `complete_privacy_request`, and linking duplicates (`merged_into_patient_id`) as called from the app.
 - The front desk calls: check in, walk-in, emergency, disruption, close the day.
 - Live updates (Realtime) on My queue and the station queue under row-level security, and on the public display for a person who is not logged in (it listens to `public_queue_board` and `stations`; disruptions are read again every 30 seconds because Realtime cannot follow a table with limited columns).
-- The password reset end to end: the emailed link, the redirect address and the email limits.
 - Everything depends on `supabase/samples/1_setup.sql` being run first. Without it the services, stations and schedules tables are empty and Book has nothing to offer.
 - The hosted project must have every migration applied, including `20261203140000_medical_history_staff_only.sql` (run `supabase db push`). The access tests cannot see changes made by hand in the dashboard.
 
-The row-level-security rules as seen by a patient, a staff member and an admin are now covered by the 44 access
+The row-level-security rules as seen by a patient, a staff member and an admin are now covered by the 46 access
 tests (on stand-ins for Supabase's login). The insert rule on `data_privacy_requests` that the Privacy requests page
 relies on is among them.
 
@@ -67,7 +89,7 @@ relies on is among them.
 
 ## 4. Weaknesses and risks
 
-1. **Free-plan limits could affect the pilot.** Supabase's built-in email is rate-limited, which affects sign-up confirmation and password reset. Free projects can pause after a period of no activity. The site URL and redirect addresses must be set in the dashboard (checklist in `docs/database/auth-email-setup.md`); without the redirect address the reset link will not land correctly.
+1. **Free-plan limits could affect the pilot.** Free projects can pause after a period of no activity. Custom SMTP is set (30 emails an hour). When the app is hosted, its address must replace localhost in the dashboard (`docs/database/auth-email-setup.md`), or the emailed links will not land correctly.
 2. **No CAPTCHA.** Login, sign-up and reset can be tried by bots; Supabase's rate limits and the app's send limit are the only brakes. Needs a Turnstile or hCaptcha site key (decided to add later).
 3. **The role guard in the app only hides pages.** The database rules are the real protection, and they are now tested. They are tested against the migrations, so changes made by hand in the dashboard are not seen.
 4. **Host headers.** The page sets a Content Security Policy, but HTTPS-only and anti-framing headers must be sent by the host (`docs/security/hosting-headers.md`).
@@ -94,7 +116,7 @@ relies on is among them.
 
 **Reports and prediction (Daniel)**
 - Uses simulated data only, labelled "Simulated data · possible trend for staff review · not a diagnosis". This is correct for the thesis scope.
-- Tests pass; the prediction method itself was not reviewed in depth here.
+- Tests pass; the method was reviewed by Daniel on 3 December (section 1a).
 
 **Staff (Mark)**
 - See section 2. The front desk tabs were not reviewed in depth here beyond tests passing and the code calling the real database functions.
@@ -117,9 +139,9 @@ relies on is among them.
 
 | # | Task | Suggested owner |
 |---|---|---|
-| 1 | Run the sample SQL, apply every migration (`supabase db push`), then test every role end to end on Supabase and list failures | Whole team, one person drives |
-| 2 | Set the Supabase redirect URLs, email limits and password settings (`docs/database/auth-email-setup.md`) | Daniel |
-| 3 | Finish the remaining placeholders: staff change password, serving a patient (or confirm it is covered) | Mark |
+| 1 | Run the SQL of `20261203180000_undo_transfer_keeps_route.sql` on the hosted project, then test every role end to end on Supabase and list failures | Whole team, one person drives |
+| 2 | Done for localhost: Supabase redirect URLs, email and password settings. Change the address when the app is hosted | Daniel |
+| 3 | Finish the remaining placeholder: staff change password | Mark |
 | 4 | Add CAPTCHA once a Turnstile site key exists | Jane, with Daniel for the login function |
 | 5 | Have the RHU data protection officer review and complete `docs/privacy/rhu-privacy-package.md` | Whole team with the RHU |
 | 6 | Test the main flows with a screen reader and on a real phone | Jane |
