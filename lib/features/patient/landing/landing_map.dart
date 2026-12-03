@@ -91,6 +91,7 @@ class _LandingMapState extends State<LandingMap> with TickerProviderStateMixin {
                   selected: _selected,
                   hovered: _hovered,
                   showAll: side == LandingSide.staff,
+                  townLabel: context.tr('Town center'),
                 ),
               ),
             ),
@@ -129,8 +130,8 @@ class _LandingMapState extends State<LandingMap> with TickerProviderStateMixin {
           child: Text(
             switch (chosen) {
               null => context.tr('Choose a barangay on the map or in the list.'),
-              BarangayShape(inTown: true) => '${chosen.name} is in the town center.',
-              _ => 'Coming from ${chosen.name}? Book before you travel to town.',
+              BarangayShape(inTown: true) => context.tr('{name} is in the town center.', {'name': chosen.name}),
+              _ => context.tr('Coming from {name}? Book before you travel to town.', {'name': chosen.name}),
             },
             textAlign: TextAlign.center,
             style: text.bodyMedium,
@@ -164,6 +165,7 @@ class _MapPainter extends CustomPainter {
     required this.selected,
     required this.hovered,
     required this.showAll,
+    required this.townLabel,
   }) : super(repaint: Listenable.merge([intro, route]));
 
   final ColorScheme scheme;
@@ -171,6 +173,7 @@ class _MapPainter extends CustomPainter {
   final Animation<double> intro, route;
   final int? selected, hovered;
   final bool showAll;
+  final String townLabel;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -245,7 +248,7 @@ class _MapPainter extends CustomPainter {
     }
     final named = hovered ?? selected;
     if (named != null) _name(canvas, size, luisianaBarangays[named], s);
-    if (named == null && intro.value > 0.9) _pill(canvas, size, 'Town center', _town * s);
+    if (named == null && intro.value > 0.9) _pill(canvas, size, townLabel, _town * s);
   }
 
   /// A gentle curve, kept inside the top edge.
@@ -276,5 +279,9 @@ class _MapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MapPainter old) =>
-      old.scheme != scheme || old.selected != selected || old.hovered != hovered || old.showAll != showAll;
+      old.scheme != scheme ||
+      old.selected != selected ||
+      old.hovered != hovered ||
+      old.showAll != showAll ||
+      old.townLabel != townLabel;
 }

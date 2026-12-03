@@ -444,3 +444,27 @@ test('every table is closed to someone with no access, except the public lists',
     }
   }
 });
+
+// The audit log only grows -------------------------------------------------------------------------
+test('the audit log cannot be changed or deleted, not even by the database owner', async () => {
+  await asOwner(`select 1`);
+  const rows = Number((await asOwner(`select count(*) n from public.audit_logs`))[0].n);
+  assert.ok(rows > 0, 'the made-up data should have produced audit rows');
+  for (const sql of [`update public.audit_logs set action = action`, `delete from public.audit_logs`, `truncate public.audit_logs cascade`]) {
+    await assert.rejects(() => asOwner(sql), (e) => e.code === '42501', sql);
+  }
+  assert.equal(Number((await asOwner(`select count(*) n from public.audit_logs`))[0].n), rows);
+});
+
+test('the app roles have no write privilege on the audit log at all', async () => {
+  const open = await asOwner(`select r.role, t.tbl from (values ('anon'), ('authenticated')) r(role),
+    (values ('public.audit_logs'), ('public.audit_log_values')) t(tbl)
+    where has_table_privilege(r.role, t.tbl, 'insert, update, delete, truncate')`);
+  assert.deepEqual(open, []);
+});
+
+test('an admin can still read the audit log but cannot write to it', async () => {
+  assert.ok((await count('admin', 'public.audit_logs')) > 0);
+  await refused('admin', `update public.audit_logs set action = action`);
+  await refused('admin', `delete from public.audit_logs`);
+});

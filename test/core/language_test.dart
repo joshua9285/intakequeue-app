@@ -94,6 +94,16 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
+    testWidgets('the barangay notice on the first page follows the choice', (t) async {
+      await open(t, const SessionSnapshot.guest(), Routes.landing);
+      await t.tap(find.text('Hanapin ang iyong barangay'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Dela Paz').last);
+      await t.pumpAndSettle();
+      expect(find.text('Galing sa Dela Paz? Mag-book bago bumiyahe papuntang bayan.'), findsOneWidget);
+      expect(find.textContaining('Coming from'), findsNothing);
+    });
+
     testWidgets('English is the default', (t) async {
       await open(t, const SessionSnapshot.guest(), Routes.landing, language: AppLanguage.english);
       expect(find.text('Enter as patient'), findsOneWidget);
