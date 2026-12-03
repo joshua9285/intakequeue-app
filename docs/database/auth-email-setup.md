@@ -27,6 +27,7 @@ Still to do before the pilot: the real address in step 1.
      would stop the patient Account page and the staff Set your password page. The Account page checks it by signing in again instead.
    - "Confirm email" **on** (needs step 3). The link opened in the same browser logs the person in: a patient continues with the
      basic information, staff wait for approval. On another device they log in after opening it.
+     The link works for one hour. "Send the link again" is on the sign-up page and appears when log in is refused as not confirmed.
    - For the `login` function, set the secret `ALLOWED_ORIGIN` to the address where the app is hosted.
 5. **Optional, stronger:** Authentication > Attack Protection > enable CAPTCHA (Turnstile or hCaptcha). Not before
    the app sends its token: it would block log in, sign-up and reset.
