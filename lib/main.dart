@@ -14,6 +14,7 @@ import 'data/repositories/password_reset_source.dart';
 import 'data/repositories/patient_portal_repository.dart';
 import 'data/repositories/queue_fix_repository.dart';
 import 'data/repositories/reports_repository.dart';
+import 'data/repositories/service_record_repository.dart';
 import 'data/repositories/station_queue_repository.dart';
 
 /// Start: connect to Supabase, restore the saved login, then show the app.
@@ -36,6 +37,7 @@ Future<void> main() async {
       queue: SupabaseStationQueueSource(Supabase.instance.client),
       desk: SupabaseDeskSource(client),
       fixes: SupabaseQueueFixSource(client),
+      records: SupabaseServiceRecordSource(client),
       reports: SupabaseReportsSource(Supabase.instance.client),
       connection: connection,
       admin: SupabaseAdminSource(Supabase.instance.client),

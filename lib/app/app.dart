@@ -19,7 +19,9 @@ import '../data/repositories/sample_queue_fix_source.dart';
 import '../features/display/display_board.dart';
 import '../data/repositories/reports_source.dart';
 import '../data/repositories/sample_reports_source.dart';
+import '../data/repositories/sample_service_record_source.dart';
 import '../data/repositories/sample_station_queue_source.dart';
+import '../data/repositories/service_record_source.dart';
 import '../data/repositories/station_queue_source.dart';
 import '../features/display/sample_display_source.dart';
 import 'router.dart';
@@ -42,6 +44,7 @@ class IntakeQueueApp extends StatefulWidget {
     this.queue,
     this.desk,
     this.fixes,
+    this.records,
     this.reports,
     this.connection,
   });
@@ -75,6 +78,9 @@ class IntakeQueueApp extends StatefulWidget {
   /// Data for Exceptions and Corrections. Made-up when not given.
   final QueueFixSource? fixes;
 
+  /// Data for Serving a patient (each station's record). Made-up when not given.
+  final ServiceRecordSource? records;
+
   /// Data for the reports. Made-up numbers when not given (tests, previews).
   final ReportsSource? reports;
 
@@ -95,6 +101,7 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
     queue: widget.queue ?? SampleStationQueueSource(),
     desk: widget.desk ?? SampleDeskSource(),
     fixes: widget.fixes ?? SampleQueueFixSource(),
+    records: widget.records ?? SampleServiceRecordSource(),
     reports: widget.reports ?? const SampleReportsSource(),
     admin: widget.admin ?? SampleAdminSource(),
     passwordReset: widget.passwordReset ?? SamplePasswordResetSource(),
