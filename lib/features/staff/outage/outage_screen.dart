@@ -13,6 +13,7 @@ import '../../../data/repositories/desk_source.dart';
 import '../widgets/paper_columns.dart';
 import '../widgets/patient_finder.dart';
 import '../widgets/patient_form.dart';
+import '../widgets/staff_columns.dart';
 import '../widgets/staff_page.dart';
 
 /// Outage log (Fig. 21): when the server cannot be reached, the desk writes each patient on paper
@@ -226,23 +227,19 @@ class _OutageScreenState extends State<OutageScreen> {
       intro: 'When the internet is down, write patients on paper. When it is back, type them in here.',
       bandChildren: const [PaperColumns()],
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 820),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Only time in and time done are saved. A line without time done is saved as Incomplete.',
-                  style: text.bodyLarge,
-                ),
-                const SizedBox(height: 16),
-                _recordCard(context),
-                _outagesCard(context),
-                if (chosen != null) _typeInCard(context, chosen),
-              ],
-            ),
+        Text(
+          'Only time in and time done are saved. A line without time done is saved as Incomplete.',
+          style: text.bodyLarge,
+        ),
+        const SizedBox(height: 16),
+        // Left: the outages. Right: the paper lines of the one chosen.
+        StaffColumns(
+          main: [_recordCard(context), _outagesCard(context)],
+          side: [if (chosen != null) _typeInCard(context, chosen)],
+          waiting: const StaffWaiting(
+            icon: Icons.edit_note_outlined,
+            title: 'Type in the paper log',
+            message: 'Record the outage, or choose one under Outages. Then type in the patients written on paper.',
           ),
         ),
       ],

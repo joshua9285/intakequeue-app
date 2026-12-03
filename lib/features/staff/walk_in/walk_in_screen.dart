@@ -14,6 +14,7 @@ import '../widgets/issued_number_panel.dart';
 import '../widgets/patient_finder.dart';
 import '../widgets/patient_form.dart';
 import '../widgets/priority_picker.dart';
+import '../widgets/staff_columns.dart';
 import '../widgets/staff_page.dart';
 
 /// Walk-in (Fig. 9, 10): find the patient (or register them, with consent), check their
@@ -157,16 +158,16 @@ class _WalkInScreenState extends State<WalkInScreen> {
       title: 'Walk-in',
       intro: 'Find the patient first. Register only if they are not found.',
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 820),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: issued != null
-                  ? [IssuedNumberPanel(issued: issued, onNext: _nextPatient)]
-                  : [_patientCard(context), if (_patient != null) ..._visit(context)],
-            ),
+        // Left: who the patient is. Right: the visit, then the number.
+        StaffColumns(
+          main: [_patientCard(context)],
+          side: issued != null
+              ? [IssuedNumberPanel(issued: issued, onNext: _nextPatient)]
+              : [if (_patient != null) ..._visit(context)],
+          waiting: const StaffWaiting(
+            icon: Icons.assignment_outlined,
+            title: 'Visit',
+            message: 'Find or register the patient first. Then choose the service, visit type and priority here.',
           ),
         ),
       ],
@@ -187,7 +188,8 @@ class _WalkInScreenState extends State<WalkInScreen> {
       final age = patient.age;
       return SectionCard(
         title: 'Patient',
-        action: TextButton(onPressed: _busy ? null : _change, child: const Text('Change')),
+        // Once the number is given, the patient stays; Next patient starts over.
+        action: _issued != null ? null : TextButton(onPressed: _busy ? null : _change, child: const Text('Change')),
         children: [
           Text(
             '${patient.lastName}, ${patient.firstName}',

@@ -21,6 +21,7 @@ import '../widgets/live_chip.dart';
 import '../widgets/patient_finder.dart';
 import '../widgets/patient_form.dart';
 import '../widgets/reason_dialog.dart';
+import '../widgets/staff_columns.dart';
 import '../widgets/staff_page.dart';
 
 /// Exceptions (Fig. 11): what falls outside the normal flow. An emergency served at once,
@@ -42,19 +43,19 @@ class ExceptionsScreen extends StatelessWidget {
       intro: 'Situations outside the normal flow. Each needs a reason.',
       status: LiveChip(sample: fixes.isSample, reconnecting: false),
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 820),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (deskTeam) _EmergencySection(fixes: fixes, desk: desk, stations: stations),
-                _LeftSection(fixes: fixes),
-                _DisruptionSection(fixes: fixes, stations: stations, wholeRhu: deskTeam),
-              ],
-            ),
-          ),
+        // The desk team: Emergency (the longest form) on the left, the other two on the right.
+        // A health worker has no Emergency: one section on each side.
+        StaffColumns(
+          main: [
+            if (deskTeam)
+              _EmergencySection(fixes: fixes, desk: desk, stations: stations)
+            else
+              _LeftSection(fixes: fixes),
+          ],
+          side: [
+            if (deskTeam) _LeftSection(fixes: fixes),
+            _DisruptionSection(fixes: fixes, stations: stations, wholeRhu: deskTeam),
+          ],
         ),
       ],
     );
