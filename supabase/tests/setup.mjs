@@ -141,3 +141,26 @@ export async function as(who, sql, params = []) {
 
 /** The whole database, without any access rule. Only to check the tests themselves. */
 export const asOwner = async (sql, params) => (await db.query(sql, params)).rows;
+
+/** Several steps by several people in one go, undone at the end. `run(who, sql, params)`; who is 'owner' for no access rule. */
+export async function day(steps) {
+  const run = async (who, sql, params = []) => {
+    await db.exec('savepoint step');
+    try {
+      await db.query(`select set_config('request.jwt.claim.sub', $1, true)`, [users[who] ?? '']);
+      if (who !== 'owner') await db.exec('set local role authenticated');
+      const { rows } = await db.query(sql, params);
+      await db.exec('reset role; release savepoint step');
+      return rows;
+    } catch (e) {
+      await db.exec('rollback to savepoint step');
+      throw e;
+    }
+  };
+  await db.exec('begin');
+  try {
+    await steps(run);
+  } finally {
+    await db.exec('rollback');
+  }
+}

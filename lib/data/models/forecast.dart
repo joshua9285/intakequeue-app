@@ -143,6 +143,7 @@ class Forecast {
     required this.testModel,
     required this.maeBaseline,
     required this.maeModel,
+    required this.usualError,
     required this.model,
     required this.next,
     required this.recentAverage,
@@ -153,6 +154,10 @@ class Forecast {
 
   /// Mean absolute error of each on those weeks.
   final double maeBaseline, maeModel;
+
+  /// How far the chosen method's [ForecastRules.horizon]-week average usually was from the real one, over the test
+  /// rounds.
+  final double usualError;
 
   /// The regression trained again on all weeks.
   final TrendModel model;
@@ -171,8 +176,10 @@ class Forecast {
 
   double get nextAverage => mean(next);
 
-  /// A possible increase for staff to review, nothing more.
-  bool get isPossibleIncrease => nextAverage > recentAverage + 1e-9;
+  double get rise => nextAverage - recentAverage;
+
+  /// A possible increase for staff to review, nothing more. A rise smaller than the usual error may be chance.
+  bool get isPossibleIncrease => rise > usualError + 1e-9;
 
   /// Null when there are too few weeks.
   static Forecast? of(List<WeekPoint> weeks) {
@@ -189,13 +196,15 @@ class Forecast {
     final actual = [for (final w in weeks.sublist(start)) w.cases];
     final maeB = mae(actual, testBaseline), maeM = mae(actual, testModel);
     final model = TrendModel.train(weeks);
+    final useModel = choose(maeB, maeM) == ForecastMethod.linearRegression;
     return Forecast(
       testBaseline: testBaseline,
       testModel: testModel,
       maeBaseline: maeB,
       maeModel: maeM,
+      usualError: averageError(actual, useModel ? testModel : testBaseline),
       model: model,
-      next: choose(maeB, maeM) == ForecastMethod.linearRegression ? model.forecast(weeks, h) : movingAverage(weeks, h),
+      next: useModel ? model.forecast(weeks, h) : movingAverage(weeks, h),
       recentAverage: movingAverage(weeks, 1).first,
     );
   }
@@ -203,6 +212,15 @@ class Forecast {
   /// The average of the last weeks, repeated.
   static List<double> movingAverage(List<WeekPoint> weeks, int horizon) =>
       List.filled(horizon, mean([for (final w in weeks.sublist(weeks.length - ForecastRules.averageWeeks)) w.cases]));
+
+  /// Mean absolute error of the average of each test round.
+  static double averageError(List<num> actual, List<double> forecast) {
+    const h = ForecastRules.horizon;
+    return mean([
+      for (var i = 0; i < actual.length; i += h)
+        (mean(actual.sublist(i, i + h)) - mean(forecast.sublist(i, i + h))).abs(),
+    ]);
+  }
 
   static double mae(List<num> actual, List<double> forecast) =>
       mean([for (var i = 0; i < actual.length; i++) (actual[i] - forecast[i]).abs()]);
