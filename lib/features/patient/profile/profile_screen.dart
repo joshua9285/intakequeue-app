@@ -241,12 +241,13 @@ class _PasswordSection extends StatefulWidget {
 
 class _PasswordSectionState extends State<_PasswordSection> {
   final _formKey = GlobalKey<FormState>();
-  final _password = TextEditingController(), _again = TextEditingController();
+  final _current = TextEditingController(), _password = TextEditingController(), _again = TextEditingController();
   String? _error;
   bool _busy = false;
 
   @override
   void dispose() {
+    _current.dispose();
     _password.dispose();
     _again.dispose();
     super.dispose();
@@ -259,7 +260,8 @@ class _PasswordSectionState extends State<_PasswordSection> {
       _error = null;
     });
     try {
-      await widget.source.changePassword(_password.text);
+      await widget.source.changePassword(currentPassword: _current.text, newPassword: _password.text);
+      _current.clear();
       _password.clear();
       _again.clear();
       widget.onSaved();
@@ -281,13 +283,27 @@ class _PasswordSectionState extends State<_PasswordSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: TextFormField(
+                controller: _current,
+                obscureText: true,
+                autofillHints: const [AutofillHints.password],
+                decoration: const InputDecoration(labelText: 'Current password'),
+                validator: (v) => (v == null || v.isEmpty) ? 'Type your current password' : null,
+              ),
+            ),
             FieldPair(
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: TextFormField(
                   controller: _password,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'New password'),
+                  decoration: const InputDecoration(
+                    labelText: 'New password',
+                    helperText: 'At least 8 characters, with a letter and a number',
+                    helperMaxLines: 2,
+                  ),
                   validator: Validators.password,
                 ),
               ),

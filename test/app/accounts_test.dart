@@ -144,7 +144,7 @@ void main() {
     await type(t, 'Email', ' juan@example.com ');
     await type(t, 'Mobile number (optional)', '0917 000 0001');
     await type(t, 'Password', 'secret-pass1');
-    await type(t, 'Confirm password', 'other-pass');
+    await type(t, 'Confirm password', 'other-pass1');
     await press(t, 'Create account');
     expect(find.text('Passwords do not match'), findsOneWidget);
     await type(t, 'Confirm password', 'secret-pass1');

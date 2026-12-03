@@ -59,7 +59,10 @@ abstract class PatientPortalSource {
 
   Future<AccountInfo> account();
   Future<void> updateLogin({String? username, String? mobileNumber});
-  Future<void> changePassword(String newPassword);
+
+  /// Changes the password after checking the current one, so a borrowed, unlocked browser cannot take over the account.
+  /// Throws [PortalException] with a plain message when the current password is wrong.
+  Future<void> changePassword({required String currentPassword, required String newPassword});
 }
 
 /// Reads and writes the signed-in patient's own rows in Supabase.
@@ -328,7 +331,18 @@ class SupabasePatientPortalSource implements PatientPortalSource {
   });
 
   @override
-  Future<void> changePassword(String newPassword) => _run(() async {
+  Future<void> changePassword({required String currentPassword, required String newPassword}) => _run(() async {
+    final email = _client.auth.currentUser?.email;
+    if (email == null) throw const PortalException('Please log in again.');
+    // Check the current password by signing in with it again (same person, so the session simply renews).
+    try {
+      await _client.auth.signInWithPassword(email: email, password: currentPassword);
+    } on AuthException catch (e) {
+      if (e.statusCode == '429') {
+        throw const PortalException('Too many tries. Please wait a few minutes and try again.');
+      }
+      throw const PortalException('Your current password is not correct.');
+    }
     await _client.auth.updateUser(UserAttributes(password: newPassword));
   });
 }

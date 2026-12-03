@@ -136,7 +136,7 @@ class _Strip extends StatelessWidget {
       children: [
         Container(width: 22, height: 14, decoration: _box(filled)),
         const SizedBox(width: 8),
-        Text(label, style: text.bodySmall?.copyWith(color: Palette.line)),
+        Flexible(child: Text(label, style: text.bodySmall?.copyWith(color: Palette.line))),
       ],
     );
     return Column(

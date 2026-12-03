@@ -1,0 +1,15 @@
+# Weekly checks for out-of-date or vulnerable packages. Each one opens a pull request that the normal checks run on.
+version: 2
+updates:
+  - package-ecosystem: pub
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /supabase/tests
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

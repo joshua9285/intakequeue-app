@@ -23,9 +23,11 @@ Still to do before the pilot: the real address in step 1.
    - Minimum password length 8, "Letters and digits" (the forms ask for the same), "Email OTP expiration" 3600 seconds or less.
    - "Secure password change" **off**: when on, anyone logged in for more than 24 hours must type an emailed code, and the app
      has no field for it, so Change password would fail.
-   - "Require current password when updating" **off** until the Change password form asks for the current password. Then turn it on.
+   - "Require current password when updating": the patient Account page now asks for the current password and checks it by signing in
+     again, so this can be turned on as a second lock on the server. Test Change password once after turning it on.
    - "Confirm email" **on** (needs step 3). The link opened in the same browser logs the person in: a patient continues with the
      basic information, staff wait for approval. On another device they log in after opening it.
+   - For the `login` function, set the secret `ALLOWED_ORIGIN` to the address where the app is hosted.
 5. **Optional, stronger:** Authentication > Attack Protection > enable CAPTCHA (Turnstile or hCaptcha). Not before
    the app sends its token: it would block log in, sign-up and reset.
 6. Test once per role: ask for a link, open it in the same browser, set a password, confirm the old password no longer works and

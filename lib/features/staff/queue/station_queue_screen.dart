@@ -729,9 +729,11 @@ class _NowServing extends StatelessWidget {
                 children: [
                   ExcludeSemantics(child: Icon(Icons.circle, size: 12, color: color)),
                   const SizedBox(width: 8),
-                  Text(
-                    calling ? 'Now calling' : 'In service',
-                    style: text.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w800),
+                  Flexible(
+                    child: Text(
+                      calling ? 'Now calling' : 'In service',
+                      style: text.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w800),
+                    ),
                   ),
                 ],
               ),
@@ -1037,12 +1039,14 @@ class _EntryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    // The number column grows with the text size, so large text is not cut off.
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.5);
     final number = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (position != null)
           SizedBox(
-            width: 28,
+            width: 28 * scale,
             child: Text('$position', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
           ),
         Text(entry.queueLabel, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
@@ -1051,10 +1055,10 @@ class _EntryRow extends StatelessWidget {
     final chip = _ServiceChip(entry.serviceLetter, entry.serviceName, compact: true);
     return LayoutBuilder(
       builder: (context, size) {
-        if (size.maxWidth >= 460) {
+        if (size.maxWidth >= 460 * scale) {
           return Row(
             children: [
-              SizedBox(width: (position != null ? 28 : 0) + 84, child: number),
+              SizedBox(width: ((position != null ? 28 : 0) + 84) * scale, child: number),
               Expanded(
                 child: Align(alignment: Alignment.centerLeft, child: chip),
               ),

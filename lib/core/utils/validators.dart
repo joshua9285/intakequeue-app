@@ -40,12 +40,14 @@ class Validators {
         : 'Use 09XXXXXXXXX or a landline with area code';
   }
 
+  /// A new password: the same rules as the reset page (see [PasswordRules]), so every way to set a password agrees.
   static String? password(String? value) {
-    if (value == null || value.length < PasswordRules.minLength) {
-      return 'Use at least ${PasswordRules.minLength} characters';
-    }
-    if (!PasswordRules.hasLetterAndNumber(value)) return 'Use at least one letter and one number';
-    return null;
+    final v = value ?? '';
+    if (v.length < PasswordRules.minLength) return 'Use at least ${PasswordRules.minLength} characters';
+    if (v.length > PasswordRules.maxLength) return 'Use at most ${PasswordRules.maxLength} characters';
+    if (!PasswordRules.hasLetterAndNumber(v)) return 'Use at least one letter and one number';
+    final unmet = PasswordRules.check(v).where((c) => !c.met);
+    return unmet.isEmpty ? null : 'Needs: ${unmet.first.label.toLowerCase()}';
   }
 
   /// A real calendar date written YYYY-MM-DD, or null.

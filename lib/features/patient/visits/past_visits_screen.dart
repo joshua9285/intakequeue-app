@@ -71,20 +71,7 @@ class _PastVisitsScreenState extends State<PastVisitsScreen> {
           SectionCard(
             title: '${visits.length} ${visits.length == 1 ? 'visit' : 'visits'}',
             children: [
-              for (final v in visits)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('${Fmt.date(v.date)} · ${v.serviceName}', style: text.titleMedium),
-                  subtitle: Text(
-                    '${v.personName}${v.queueLabel == null ? '' : ' · Queue ${v.queueLabel}'}',
-                    style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
-                  ),
-                  trailing: StatusPill(v.statusLabel, switch (v.status) {
-                    'completed' => scheme.primary,
-                    'active' => scheme.secondary,
-                    _ => scheme.error,
-                  }),
-                ),
+              for (final v in visits) _visitTile(context, v, text, scheme),
               const Divider(),
               Text(
                 'Clinical details are kept by RHU health workers and are not shown here.',
@@ -93,6 +80,29 @@ class _PastVisitsScreenState extends State<PastVisitsScreen> {
             ],
           ),
       ],
+    );
+  }
+
+  /// One visit. The status sits beside the text on a wide screen and under it on a phone or with large text,
+  /// where a side-by-side tile would run out of room (WCAG 1.4.4).
+  Widget _visitTile(BuildContext context, PastVisit v, TextTheme text, ColorScheme scheme) {
+    final pill = StatusPill(v.statusLabel, switch (v.status) {
+      'completed' => scheme.primary,
+      'active' => scheme.secondary,
+      _ => scheme.error,
+    });
+    final stacked = MediaQuery.sizeOf(context).width < 600 || MediaQuery.textScalerOf(context).scale(16) > 20;
+    final detail = Text(
+      '${v.personName}${v.queueLabel == null ? '' : ' · Queue ${v.queueLabel}'}',
+      style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+    );
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text('${Fmt.date(v.date)} · ${v.serviceName}', style: text.titleMedium),
+      subtitle: stacked
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [detail, const SizedBox(height: 6), pill])
+          : detail,
+      trailing: stacked ? null : pill,
     );
   }
 }

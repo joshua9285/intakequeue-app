@@ -25,64 +25,93 @@ class BoardDisplayScreen extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       child: LiveDisplay(
         source: source,
-        builder: (context, snapshot, status) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DisplayHeader(title: 'RHU Luisiana: Now serving', status: status),
-            const SizedBox(height: 16),
-            NoticeBanner(snapshot.noticesFor()),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, size) {
-                  if (snapshot.boards.isEmpty) {
-                    return Center(child: Text('No stations are set up yet.', style: text.headlineSmall));
-                  }
-                  // Wide screen (a TV): every station side by side. Medium window: a 2-column grid that
-                  // still fits all stations without scrolling. Phone: one scrolling column.
-                  final columns = size.maxWidth >= 900 ? snapshot.boards.length : (size.maxWidth >= 560 ? 2 : 1);
-                  final rows = (snapshot.boards.length / columns).ceil();
-                  final fits = columns > 1 && size.maxHeight / rows >= 200;
-                  final big = size.maxWidth >= 900;
-                  Widget card(DisplayBoard b) => _StationCard(board: b, tall: fits, big: big);
-                  if (!fits) {
-                    return ListView.separated(
-                      itemCount: snapshot.boards.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (_, i) => card(snapshot.boards[i]),
-                    );
-                  }
-                  return Column(
-                    children: [
-                      for (var r = 0; r < rows; r++) ...[
-                        if (r > 0) const SizedBox(height: 16),
-                        Expanded(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (var c = 0; c < columns; c++) ...[
-                                if (c > 0) const SizedBox(width: 16),
-                                Expanded(
-                                  child: r * columns + c < snapshot.boards.length
-                                      ? card(snapshot.boards[r * columns + c])
-                                      : const SizedBox.shrink(),
-                                ),
+        builder: (context, snapshot, status) {
+          // A short window or large text: one scrolling column, so nothing is cut off (WCAG 1.4.4).
+          final scrolling = MediaQuery.textScalerOf(context).scale(16) > 20 || MediaQuery.sizeOf(context).height < 560;
+          if (scrolling) return _ScrollingBoard(snapshot: snapshot, status: status);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DisplayHeader(title: 'RHU Luisiana: Now serving', status: status),
+              const SizedBox(height: 16),
+              NoticeBanner(snapshot.noticesFor()),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, size) {
+                    if (snapshot.boards.isEmpty) {
+                      return Center(child: Text('No stations are set up yet.', style: text.headlineSmall));
+                    }
+                    // Wide screen (a TV): every station side by side. Medium window: a 2-column grid that
+                    // still fits all stations without scrolling. Phone: one scrolling column.
+                    final columns = size.maxWidth >= 900 ? snapshot.boards.length : (size.maxWidth >= 560 ? 2 : 1);
+                    final rows = (snapshot.boards.length / columns).ceil();
+                    final fits = columns > 1 && size.maxHeight / rows >= 200;
+                    final big = size.maxWidth >= 900;
+                    Widget card(DisplayBoard b) => _StationCard(board: b, tall: fits, big: big);
+                    if (!fits) {
+                      return ListView.separated(
+                        itemCount: snapshot.boards.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        itemBuilder: (_, i) => card(snapshot.boards[i]),
+                      );
+                    }
+                    return Column(
+                      children: [
+                        for (var r = 0; r < rows; r++) ...[
+                          if (r > 0) const SizedBox(height: 16),
+                          Expanded(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (var c = 0; c < columns; c++) ...[
+                                  if (c > 0) const SizedBox(width: 16),
+                                  Expanded(
+                                    child: r * columns + c < snapshot.boards.length
+                                        ? card(snapshot.boards[r * columns + c])
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
-                  );
-                },
+                    );
+                  },
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            _Footer(stations: snapshot.boards),
-          ],
-        ),
+              const SizedBox(height: 12),
+              _Footer(stations: snapshot.boards),
+            ],
+          );
+        },
       ),
     );
   }
+}
+
+/// The board as one scrolling column: header, notices, one card per station, footer.
+class _ScrollingBoard extends StatelessWidget {
+  const _ScrollingBoard({required this.snapshot, required this.status});
+
+  final DisplaySnapshot snapshot;
+  final LiveStatus status;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    children: [
+      DisplayHeader(title: 'RHU Luisiana: Now serving', status: status),
+      const SizedBox(height: 16),
+      NoticeBanner(snapshot.noticesFor()),
+      if (snapshot.boards.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Text('No stations are set up yet.', style: Theme.of(context).textTheme.headlineSmall),
+        ),
+      for (final b in snapshot.boards) ...[_StationCard(board: b, tall: false), const SizedBox(height: 12)],
+      _Footer(stations: snapshot.boards),
+    ],
+  );
 }
 
 class _StationCard extends StatelessWidget {
