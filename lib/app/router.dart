@@ -17,6 +17,7 @@ import '../features/admin/staff_accounts/staff_accounts_screen.dart';
 import '../features/admin/stations/stations_screen.dart';
 import '../data/repositories/desk_source.dart';
 import '../data/repositories/my_queue_repository.dart';
+import '../data/repositories/queue_fix_source.dart';
 import '../data/repositories/patient_portal_repository.dart';
 import '../features/display/display_board.dart';
 import '../features/display/board_display_screen.dart';
@@ -62,7 +63,7 @@ import 'theme.dart';
 /// and the router re-checks whenever the session changes (log in, log out, role change).
 /// [display] feeds the public queue display; [myQueue] feeds the patient's My queue page;
 /// [portal] feeds the other patient pages (Home, Book, My appointments, Family, Account);
-/// [queue] feeds the staff station queue;
+/// [queue] feeds the staff station queue; [desk] feeds the front desk tabs; [fixes] feeds Exceptions and Corrections;
 /// [reports] feeds the dashboard, the barangay map and the possible trends.
 GoRouter buildRouter(
   SessionController session, {
@@ -71,6 +72,7 @@ GoRouter buildRouter(
   required PatientPortalSource portal,
   required StationQueueSource queue,
   required DeskSource desk,
+  required QueueFixSource fixes,
   required ReportsSource reports,
 }) {
   GoRoute page(String path, Widget Function(GoRouterState s) build) =>
@@ -174,7 +176,7 @@ GoRouter buildRouter(
             '/staff/station/:stationId/visit/:visitId',
             (s) => ServiceScreen(stationId: s.pathParameters['stationId']!, visitId: s.pathParameters['visitId']!),
           ),
-          page(Routes.exceptions, (_) => const ExceptionsScreen()),
+          page(Routes.exceptions, (_) => ExceptionsScreen(fixes: fixes, desk: desk, stations: queue)),
           page(Routes.corrections, (_) => const CorrectionsScreen()),
           page(Routes.outage, (_) => const OutageScreen()),
 
