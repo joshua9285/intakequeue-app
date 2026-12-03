@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/station_queue.dart';
+import 'run_action.dart';
 import 'station_queue_source.dart';
 
 /// The real station queue, from Supabase (Fig. 10, 11). Reads tables under RLS and calls the
@@ -186,33 +187,10 @@ class SupabaseStationQueueSource implements StationQueueSource {
     )).stream;
   }
 
-  Future<T> _run<T>(Future<T> Function() action) async {
-    try {
-      return await action();
-    } on PostgrestException catch (e) {
-      throw describe(e);
-    } on Object catch (e) {
-      throw QueueActionException.unexpected(e);
-    }
-  }
+  Future<T> _run<T>(Future<T> Function() action) => runAction(action);
 
-  /// The queue functions refuse in plain words ("This station is paused"); those are kept.
-  /// Row level security, status races and duplicates come back as technical text; those are replaced.
-  static QueueActionException describe(PostgrestException e) {
-    final message = e.message;
-    if (message.startsWith('Invalid queue status change')) {
-      return const QueueActionException(QueueActionException.changed);
-    }
-    return switch (e.code) {
-      // check_violation and raise exception: the functions' own sentences.
-      '23514' || 'P0001' => QueueActionException(message),
-      '42501' when message.startsWith('new row violates') || message.startsWith('permission denied') =>
-        const QueueActionException(QueueActionException.notAllowed),
-      '42501' => QueueActionException(message),
-      '23505' => const QueueActionException(QueueActionException.duplicate),
-      _ => const QueueActionException(QueueActionException.unknown),
-    };
-  }
+  /// Kept for callers and tests; the rules are in [describeError].
+  static QueueActionException describe(PostgrestException e) => describeError(e);
 
   @override
   Future<bool> callNext(String stationId) => _run(() async {
