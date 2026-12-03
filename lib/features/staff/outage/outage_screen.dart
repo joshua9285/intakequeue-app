@@ -363,6 +363,10 @@ class _OutageScreenState extends State<OutageScreen> {
               _patient = p;
               _newPatient = false;
             }),
+            onUseExisting: (p) => setState(() {
+              _patient = p;
+              _newPatient = false;
+            }),
           ),
           Align(
             alignment: Alignment.centerLeft,

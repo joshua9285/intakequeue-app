@@ -211,7 +211,9 @@ class _WalkInScreenState extends State<WalkInScreen> {
       return SectionCard(
         title: 'New patient',
         action: TextButton(onPressed: () => setState(() => _newPatient = false), child: const Text('Back to search')),
-        children: [PatientForm(source: widget.source, onSaved: (p) => _choose(p, registered: true))],
+        children: [
+          PatientForm(source: widget.source, onSaved: (p) => _choose(p, registered: true), onUseExisting: _choose),
+        ],
       );
     }
     return SectionCard(

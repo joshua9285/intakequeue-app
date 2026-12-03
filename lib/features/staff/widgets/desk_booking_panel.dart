@@ -261,6 +261,10 @@ class _DeskBookingPanelState extends State<DeskBookingPanel> {
             _patient = p;
             _newPatient = false;
           }),
+          onUseExisting: (p) => setState(() {
+            _patient = p;
+            _newPatient = false;
+          }),
         ),
       );
       out.add(

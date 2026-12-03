@@ -148,4 +148,26 @@ void main() {
     expect(find.widgetWithText(TextField, 'Name'), findsOneWidget);
     expect(find.byType(DoorPanel), findsNothing);
   });
+
+  testWidgets('a new patient who is already registered: the desk uses the existing record', (tester) async {
+    final source = SampleDeskSource();
+    await _pump(tester, source);
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'patient5');
+    await _tap(tester, find.text('Search'));
+    await _tap(tester, find.text('New patient'));
+    await _tap(tester, find.text('The patient (or guardian) agrees'));
+    await tester.enterText(_field('Last name'), 'Patient 5');
+    await tester.enterText(_field('First name'), 'Sample');
+    await tester.enterText(_field('Birthdate (YYYY-MM-DD)'), '1979-01-30');
+    await _tap(tester, find.text('Female'));
+    await tester.enterText(_field('Contact number'), '09171234567');
+    await _tap(tester, find.byType(DropdownMenuFormField<String>).first);
+    await _tap(tester, find.text('Zone 1').last);
+    await _tap(tester, find.text('Save patient'));
+    expect(find.text('Possible existing record'), findsOneWidget);
+    await _tap(tester, find.byKey(const ValueKey('use-record-5')));
+    expect(find.text('Patient 5, Sample'), findsOneWidget);
+    expect(find.text('Save patient'), findsNothing);
+    expect((await source.findPatients('sample patient')).length, 6);
+  });
 }
