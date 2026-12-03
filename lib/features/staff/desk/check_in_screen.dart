@@ -13,6 +13,7 @@ import '../../../data/repositories/desk_source.dart';
 import '../widgets/card_check.dart';
 import '../widgets/issued_number_panel.dart';
 import '../widgets/priority_picker.dart';
+import '../widgets/staff_columns.dart';
 import '../widgets/staff_page.dart';
 
 /// Check in (Fig. 8, 10): the patient shows a reference number; the desk confirms who they are,
@@ -178,44 +179,50 @@ class _CheckInScreenState extends State<CheckInScreen> {
       title: 'Check in',
       intro: "Type the reference number from the patient's booking, like IQ-000123.",
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 820),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _ReferenceField(controller: _reference, busy: _finding, onFind: _find),
-                const SizedBox(height: 20),
-                if (_finding)
-                  const Align(alignment: Alignment.centerLeft, child: CircularProgressIndicator())
-                else if (_issued != null)
-                  IssuedNumberPanel(issued: _issued!, onNext: _nextPatient)
-                else if (booking == null && _searched != null && _error == null)
-                  Text(
-                    'No booking with $_searched. Check the number with the patient, or serve them under Walk-in.',
-                    style: text.bodyLarge,
-                  )
-                else if (booking != null)
-                  ..._bookingView(context, booking),
-                if (_issued == null && booking == null && _error != null) AppNotice(_error!),
-              ],
-            ),
+        // Left: find the booking and see who it is. Right: the checks, then the number.
+        StaffColumns(
+          main: [
+            _ReferenceField(controller: _reference, busy: _finding, onFind: _find),
+            const SizedBox(height: 20),
+            if (_finding)
+              const Align(alignment: Alignment.centerLeft, child: CircularProgressIndicator())
+            else if (_issued == null) ...[
+              if (booking != null)
+                _BookingCard(booking: booking, patient: _patient)
+              else if (_error != null)
+                AppNotice(_error!)
+              else if (_searched != null)
+                Text(
+                  'No booking with $_searched. Check the number with the patient, or serve them under Walk-in.',
+                  style: text.bodyLarge,
+                ),
+            ],
+          ],
+          side: _finding
+              ? const []
+              : _issued != null
+              ? [IssuedNumberPanel(issued: _issued!, onNext: _nextPatient)]
+              : booking != null
+              ? _bookingSteps(context, booking)
+              : const [],
+          waiting: const StaffWaiting(
+            icon: Icons.fact_check_outlined,
+            title: 'Before the number',
+            message: "Find the booking first. Then check the patient's identity, cards and priority here.",
           ),
         ),
       ],
     );
   }
 
-  List<Widget> _bookingView(BuildContext context, DeskBooking b) {
+  /// What comes after the booking card: the checks and the Check in button, or why it cannot.
+  List<Widget> _bookingSteps(BuildContext context, DeskBooking b) {
     final today = rhuToday();
     final date = b.date;
     final otherDay = date != null && !(date.year == today.year && date.month == today.month && date.day == today.day);
 
-    final card = _BookingCard(booking: b, patient: _patient);
     if (b.status == 'checked_in') {
       return [
-        card,
         IssuedNumberPanel(
           issued: IssuedNumber(visitId: 0, queueLabel: b.queueLabel),
           already: true,
@@ -233,9 +240,9 @@ class _CheckInScreenState extends State<CheckInScreen> {
               'Serve the patient as a walk-in, or book again from Front desk.'
         : null;
     if (stop != null) {
-      return [card, AppNotice(stop), const SizedBox(height: 16), _walkInButton()];
+      return [AppNotice(stop), const SizedBox(height: 16), _walkInButton()];
     }
-    return [card, ..._checks(context)];
+    return _checks(context);
   }
 
   Widget _walkInButton() => Align(

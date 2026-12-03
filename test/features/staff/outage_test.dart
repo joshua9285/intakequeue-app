@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intakequeue_app/app/session.dart';
 import 'package:intakequeue_app/app/theme.dart';
+import 'package:intakequeue_app/core/widgets/page_parts.dart';
 import 'package:intakequeue_app/data/models/staff_role.dart';
 import 'package:intakequeue_app/data/repositories/sample_desk_source.dart';
 import 'package:intakequeue_app/features/staff/outage/outage_screen.dart';
+import 'package:intakequeue_app/features/staff/widgets/staff_columns.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_session.dart';
@@ -85,7 +87,9 @@ void main() {
     await _pump(tester, SampleDeskSource());
     await _recordOutage(tester, start: '10:30', end: '09:00');
     expect(find.text('The end must be after the start'), findsOneWidget);
-    expect(find.text('Type in the paper log'), findsNothing);
+    // Only the empty place on the right says the name; the type-in card itself stays closed.
+    expect(find.widgetWithText(SectionCard, 'Type in the paper log'), findsNothing);
+    expect(find.widgetWithText(StaffWaiting, 'Type in the paper log'), findsOneWidget);
   });
 
   testWidgets('a line without time done shows Incomplete', (tester) async {

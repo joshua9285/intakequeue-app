@@ -14,6 +14,7 @@ import '../../../data/models/station_queue.dart';
 import '../../../data/repositories/queue_fix_source.dart';
 import '../widgets/live_chip.dart';
 import '../widgets/reason_dialog.dart';
+import '../widgets/staff_columns.dart';
 import '../widgets/staff_page.dart';
 
 /// Corrections (Fig. 14): fix a queue mistake on one visit. A skipped or called patient is put
@@ -153,63 +154,63 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
       intro: 'Fix a queue mistake. Every correction needs a reason and is kept in the history.',
       status: LiveChip(sample: widget.fixes.isSample, reconnecting: false),
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 820),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        // Left: find the visit and fix its steps. Right: what was changed before, and why.
+        StaffColumns(
+          side: [if (visit != null) _historyCard(context)],
+          waiting: const StaffWaiting(
+            icon: Icons.history,
+            title: 'History',
+            message: 'Find a visit by its queue number. Every change to it, with who made it and why, shows here.',
+          ),
+          main: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _label,
-                        decoration: const InputDecoration(
-                          labelText: 'Queue number',
-                          hintText: 'A-014',
-                          prefixIcon: Icon(Icons.confirmation_number_outlined),
-                        ),
-                        textCapitalization: TextCapitalization.characters,
-                        onSubmitted: (_) => _find(),
-                      ),
+                Expanded(
+                  child: TextField(
+                    controller: _label,
+                    decoration: const InputDecoration(
+                      labelText: 'Queue number',
+                      hintText: 'A-014',
+                      prefixIcon: Icon(Icons.confirmation_number_outlined),
                     ),
-                    const SizedBox(width: 12),
-                    FilledButton.icon(
-                      onPressed: _busy ? null : _find,
-                      icon: const Icon(Icons.search),
-                      label: const Text('Find'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  children: [
-                    Text(
-                      _date == null ? "Today's visits" : 'Visits of ${Fmt.date(_date!)}',
-                      style: text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    ),
-                    if (admin)
-                      TextButton.icon(
-                        onPressed: _busy ? null : _pickDate,
-                        icon: const Icon(Icons.calendar_month_outlined, size: 18),
-                        label: const Text('Earlier date'),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                if (_error != null) ...[AppNotice(_error!), const SizedBox(height: 16)],
-                if (visit == null && _searched != null && !_busy && _error == null)
-                  Text(
-                    'No visit $_searched ${_date == null ? 'today' : 'on ${Fmt.date(_date!)}'}. Check the number on the slip.',
-                    style: text.bodyLarge,
+                    textCapitalization: TextCapitalization.characters,
+                    onSubmitted: (_) => _find(),
                   ),
-                if (visit != null) ...[_visitCard(context, visit), _historyCard(context)],
+                ),
+                const SizedBox(width: 12),
+                FilledButton.icon(
+                  onPressed: _busy ? null : _find,
+                  icon: const Icon(Icons.search),
+                  label: const Text('Find'),
+                ),
               ],
             ),
-          ),
+            const SizedBox(height: 8),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                Text(
+                  _date == null ? "Today's visits" : 'Visits of ${Fmt.date(_date!)}',
+                  style: text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+                if (admin)
+                  TextButton.icon(
+                    onPressed: _busy ? null : _pickDate,
+                    icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                    label: const Text('Earlier date'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (_error != null) ...[AppNotice(_error!), const SizedBox(height: 16)],
+            if (visit == null && _searched != null && !_busy && _error == null)
+              Text(
+                'No visit $_searched ${_date == null ? 'today' : 'on ${Fmt.date(_date!)}'}. Check the number on the slip.',
+                style: text.bodyLarge,
+              ),
+            if (visit != null) _visitCard(context, visit),
+          ],
         ),
       ],
     );
