@@ -40,14 +40,14 @@ class SupabaseServiceRecordSource implements ServiceRecordSource {
         .from('queue_entries')
         .select('id, station_id, step_order, status, status_reason, stations(name)')
         .eq('visit_id', visitId)
-        .order('step_order')
-        .order('id');
+        .order('step_order', ascending: true)
+        .order('id', ascending: true);
     final services = await _client
         .from('visit_services')
         .select('service_id, status, services(name, requires_diagnosis)')
         .eq('visit_id', visitId)
         .neq('status', 'cancelled')
-        .order('sequence');
+        .order('sequence', ascending: true);
 
     // Row level security returns no row (not an error) to front desk and admin.
     final vitals = await _client.from('vital_signs').select().eq('visit_id', visitId).maybeSingle();
@@ -133,7 +133,7 @@ class SupabaseServiceRecordSource implements ServiceRecordSource {
         .from('ref_morbidity_fhsis42')
         .select('morbidity_id, disease_condition')
         .eq('is_active', true)
-        .order('disease_condition');
+        .order('disease_condition', ascending: true);
     return [
       for (final r in rows) DiagnosisCategory(id: r['morbidity_id'] as String, name: r['disease_condition'] as String),
     ];
@@ -145,7 +145,7 @@ class SupabaseServiceRecordSource implements ServiceRecordSource {
         .from('services')
         .select('service_id, name, queue_prefix')
         .eq('is_active', true)
-        .order('queue_prefix');
+        .order('queue_prefix', ascending: true);
     return [
       for (final r in rows)
         ServiceOption(
