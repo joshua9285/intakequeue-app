@@ -118,6 +118,11 @@ void main() {
       expect(go(Routes.deskWalkIn, nurse), Routes.forbidden);
       expect(go(Routes.admin, nurse), Routes.forbidden);
     });
+    test('outage log: desk and admin only (they type in the paper log)', () {
+      expect(go(Routes.outage, nurse), Routes.forbidden);
+      expect(go(Routes.outage, desk), isNull);
+      expect(go(Routes.outage, admin), isNull);
+    });
     test('staff who must change their password go there first', () {
       final fresh = staffSession(StaffRole.desk, mustChangePassword: true);
       expect(go(Routes.desk, fresh), Routes.staffChangePassword);

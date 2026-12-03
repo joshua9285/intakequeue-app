@@ -178,7 +178,7 @@ GoRouter buildRouter(
           ),
           page(Routes.exceptions, (_) => ExceptionsScreen(fixes: fixes, desk: desk, stations: queue)),
           page(Routes.corrections, (_) => CorrectionsScreen(fixes: fixes)),
-          page(Routes.outage, (_) => const OutageScreen()),
+          page(Routes.outage, (_) => OutageScreen(source: desk)),
 
           // Daniel: reports, map, prediction
           page(Routes.reports, (_) => DashboardScreen(source: reports)),
