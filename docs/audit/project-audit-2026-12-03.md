@@ -1,7 +1,7 @@
 # IntakeQueue project audit, 3 December 2026 (updated after pull requests #20 to #27 and the live display)
 
 Written for the three team members (Jane, Mark Joshua, Daniel) so we agree on what is left before pilot testing.
-It covers `main` at commit `3cc4b48` plus the pull request that connects the public display to the database. It comes from running the checks and reading the code. Nothing here was
+It covers `main` at commit `fc4a79c`, which includes the live public display (#29) and Mark's removal of the staff home placeholder (#28). It comes from running the checks and reading the code. Nothing here was
 tried against the live Supabase project, and the sections say where that matters.
 
 What changed since the earlier versions: forgot password and the reset page (#20), the hardening pull request
@@ -15,9 +15,9 @@ on pull requests) are now closed.
 | Check | Result |
 |---|---|
 | `flutter analyze` | No issues |
-| `flutter test` | 394 passed (34 test files) |
+| `flutter test` | 403 passed (35 test files) |
 | Database access tests (`supabase/tests`) | 44 passed, run on a throwaway database built from the migrations |
-| Size | 145 Dart files, about 28,000 lines |
+| Size | 144 Dart files, about 28,000 lines |
 | Open pull requests | None at the time of writing |
 | Checks on every pull request | Yes: analyze, tests, web build, secret scan and the database access tests (`.github/workflows/checks.yml`) |
 | Secrets in git | None. Only the Supabase URL and publishable key are in code, as intended. `env.json` is gitignored. |
