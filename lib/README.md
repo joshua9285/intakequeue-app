@@ -48,13 +48,13 @@ lib/
 
 ## How a screen gets built
 
-1. Every screen already exists as a **placeholder** with its flowchart figure, owner, build
-   checklist and the database functions it will use. Open it in the app to see the plan.
-2. Replace `PlaceholderPage(...)` with the real widget. Keep the file name, class name and route.
-3. Need data? Ask Daniel for a repository method in `lib/data/repositories/` (or add one in your
-   PR for him to review). The database is in `supabase/migrations/` (documented in
-   `docs/database/`). Screens use the `public` wrapper functions and tables under RLS; each
-   placeholder lists the ones it needs. Tables start empty until reference data is loaded.
+1. Every planned screen is built. For a new screen, add its route in `lib/app/routes.dart` and
+   `lib/app/router.dart`, its access rule in `lib/app/role_guard.dart` (with a test), and follow
+   the flowchart figure it belongs to.
+2. Screens read and write through the repositories in `lib/data/repositories/`, never Supabase
+   directly. Need data? Ask Daniel for a repository method (or add one in your PR for him to review).
+3. The database is in `supabase/migrations/` (documented in `docs/database/`). Screens use the
+   `public` wrapper functions and tables under RLS. Tables start empty until reference data is loaded.
 4. `flutter analyze` and `flutter test` must pass before the pull request.
 
 ## Rules that every screen follows

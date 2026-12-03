@@ -45,10 +45,10 @@ void main() {
     expect(find.text('Book an appointment'), findsWidgets);
   });
 
-  testWidgets('every placeholder shows its owner and flowchart figure', (tester) async {
+  testWidgets('the set-your-password page is the real screen, not a placeholder', (tester) async {
     await open(tester, FakeSession(staffSession(StaffRole.healthWorker)), Routes.staffChangePassword);
-    expect(find.text('Mark Joshua B. Cajayon'), findsOneWidget);
-    expect(find.text('Fig. 7'), findsOneWidget);
+    expect(find.text('Set your password'), findsWidgets);
+    expect(find.text('Save password and continue'), findsOneWidget);
   });
 
   testWidgets('the station queue opens at the station in the address, with every station listed', (tester) async {

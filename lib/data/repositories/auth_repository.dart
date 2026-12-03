@@ -70,6 +70,12 @@ class AuthRepository {
 
   Future<void> signOut() => _client.auth.signOut();
 
+  /// Sets the logged-in person's own new password (Fig. 7: staff whose account the admin just created or reset).
+  /// The database clears `must_change_password` when the password changes. The login stays, so the person goes on.
+  Future<void> changeOwnPassword(String newPassword) async {
+    await _client.auth.updateUser(UserAttributes(password: newPassword));
+  }
+
   /// The staff profile of the logged-in account, or null when it is a patient login.
   /// RLS lets every login read its own `user_profiles` and `staff_profiles` rows.
   Future<StaffProfile?> fetchOwnStaffProfile() async {
