@@ -55,7 +55,8 @@ test('nothing can be written without logging in', async () => {
 
 test('no function can be called without logging in', async () => {
   const open = await asOwner(`select proname from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace)
-    and prorettype <> 'trigger'::regtype and has_function_privilege('anon', oid, 'execute') and has_schema_privilege('anon', pronamespace, 'usage')`);
+    and prorettype <> 'trigger'::regtype and has_function_privilege('anon', oid, 'execute') and has_schema_privilege('anon', pronamespace, 'usage')
+    and proname <> 'rhu_working_on_paper'`); // the one yes/no answer for the waiting-room screen and patients, tested below
   assert.deepEqual(open, []);
 });
 
@@ -396,6 +397,33 @@ test('an admin sees that a clinical record changed, but not its values', async (
 test('the recorded author cannot be forged', async () => {
   const [row] = await as('nurse', `insert into vital_signs (visit_id, recorded_by) values (${visits.ben}, '${users.doctor}') returning recorded_by`);
   assert.equal(row.recorded_by, users.nurse);
+});
+
+// Patient site: two yes/no answers --------------------------------------------------------------------
+test('"possible existing record" answers only yes or no, and only to an active account', async () => {
+  const ask = (who, first, last, birth) => as(who, 'select public.possible_existing_record($1, $2, $3) as found', [first, last, birth]);
+  await refused('anon', `select public.possible_existing_record('Ben', 'Sample', '1985-01-01')`);
+  assert.equal((await ask('ana', 'Ben', 'Sample', '1985-01-01'))[0].found, true);
+  assert.equal((await ask('ana', '  BEN ', 'sample', '1985-01-01'))[0].found, true, 'case and spaces do not matter');
+  assert.equal((await ask('ana', 'Ben', 'Sample', '1985-01-02'))[0].found, false, 'another birthdate is another person');
+  assert.equal((await ask('ana', 'Nobody', 'Sample', '1985-01-01'))[0].found, false);
+  assert.equal((await ask('offPatient', 'Ben', 'Sample', '1985-01-01'))[0].found, false, 'a deactivated account learns nothing');
+});
+
+test('anyone may ask whether the RHU is working on paper, but the outage log stays staff only', async () => {
+  const paper = async (who) => (await as(who, 'select public.rhu_working_on_paper() as p'))[0].p;
+  assert.equal(await paper('anon'), false);
+  const [{ id }] = await asOwner(`insert into system_outages (started_at, reason) values (now() - interval '5 minutes', 'secret reason') returning id`);
+  try {
+    assert.equal(await paper('anon'), true);
+    assert.equal(await paper('ana'), true);
+    assert.equal(await count('anon', 'system_outages').catch(() => 0), 0, 'the log itself is not readable without login');
+    assert.equal(await count('ana', 'system_outages'), 0, 'a patient cannot read the reason');
+    await asOwner(`update system_outages set ended_at = now() where id = $1`, [id]);
+    assert.equal(await paper('anon'), false, 'false again once the outage is closed');
+  } finally {
+    await asOwner(`delete from system_outages where id = $1`, [id]);
+  }
 });
 
 // A new table must be looked at on purpose ---------------------------------------------------------

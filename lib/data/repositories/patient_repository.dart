@@ -25,6 +25,20 @@ class PatientRepository {
     ];
   }
 
+  /// True when a patient with this name and birthdate is already registered (GUI Fig. 25). Only yes or no comes back,
+  /// never who. The database still decides nothing: an admin reviews the possible duplicate later.
+  Future<bool> possibleExistingRecord({
+    required String firstName,
+    required String lastName,
+    required String birthdate,
+  }) async {
+    final found = await _client.rpc(
+      'possible_existing_record',
+      params: {'p_first_name': firstName, 'p_last_name': lastName, 'p_birthdate': birthdate},
+    );
+    return found == true;
+  }
+
   /// Saves the basic information, then the privacy consent. Safe to try again when the second step failed.
   Future<void> saveOwnRecord(
     Map<String, dynamic> details, {

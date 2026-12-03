@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/app_logo.dart';
 import '../../core/widgets/confirm_log_out.dart';
+import '../../core/widgets/patient_notice_bar.dart';
 import '../routes.dart';
 import '../theme_mode.dart';
 import 'nav_item.dart';
@@ -17,9 +18,12 @@ const _items = [
 
 /// Frame of the patient site: phone-first bottom bar, side rail on wide screens.
 class PatientShell extends StatelessWidget {
-  const PatientShell({super.key, required this.location, required this.child});
+  const PatientShell({super.key, required this.location, required this.child, this.workingOnPaper});
 
   final String location;
+
+  /// Asks whether the RHU is working on paper, for the notice above every page. No notice when not given.
+  final Future<bool> Function()? workingOnPaper;
   final Widget child;
 
   @override
@@ -33,31 +37,34 @@ class PatientShell extends StatelessWidget {
         title: const AppLogo(suffix: 'Patient'),
         actions: [
           const ThemeButton(),
-          IconButton(
-            tooltip: 'Log out',
-            icon: const Icon(Icons.logout),
-            onPressed: () => confirmLogOut(context),
-          ),
+          IconButton(tooltip: 'Log out', icon: const Icon(Icons.logout), onPressed: () => confirmLogOut(context)),
           const SizedBox(width: 8),
         ],
       ),
-      body: wide
-          ? Row(
-              children: [
-                NavigationRail(
-                  selectedIndex: index < 0 ? null : index,
-                  onDestinationSelected: go,
-                  labelType: NavigationRailLabelType.all,
-                  destinations: [
-                    for (final item in _items)
-                      NavigationRailDestination(icon: Icon(item.icon), label: Text(item.label)),
-                  ],
-                ),
-                const VerticalDivider(width: 1),
-                Expanded(child: child),
-              ],
-            )
-          : child,
+      body: Column(
+        children: [
+          if (workingOnPaper != null) PatientNoticeBar(workingOnPaper: workingOnPaper!),
+          Expanded(
+            child: wide
+                ? Row(
+                    children: [
+                      NavigationRail(
+                        selectedIndex: index < 0 ? null : index,
+                        onDestinationSelected: go,
+                        labelType: NavigationRailLabelType.all,
+                        destinations: [
+                          for (final item in _items)
+                            NavigationRailDestination(icon: Icon(item.icon), label: Text(item.label)),
+                        ],
+                      ),
+                      const VerticalDivider(width: 1),
+                      Expanded(child: child),
+                    ],
+                  )
+                : child,
+          ),
+        ],
+      ),
       bottomNavigationBar: wide
           ? null
           : NavigationBar(

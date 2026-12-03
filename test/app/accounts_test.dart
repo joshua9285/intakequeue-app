@@ -18,6 +18,10 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 import '../helpers/fake_session.dart';
 
 class FakePatients implements PatientRepository {
+  /// Set to true to make the check say "possible existing record".
+  bool existing = false;
+  bool failCheck = false;
+  int checks = 0;
   Map<String, dynamic>? saved;
   String? consentBy;
   bool? guardian;
@@ -27,6 +31,17 @@ class FakePatients implements PatientRepository {
     (code: '0403412001', name: 'Dela Paz', isOutside: false),
     (code: '0000000000', name: 'Outside Luisiana', isOutside: true),
   ];
+
+  @override
+  Future<bool> possibleExistingRecord({
+    required String firstName,
+    required String lastName,
+    required String birthdate,
+  }) async {
+    checks++;
+    if (failCheck) throw Exception('offline');
+    return existing;
+  }
 
   @override
   Future<void> saveOwnRecord(
@@ -212,6 +227,43 @@ void main() {
       'barangay_psgc10': '0000000000',
     });
     expect((patients.consentBy, patients.guardian), ('Sample Reyes', false));
+  });
+
+  testWidgets('a name and birthdate that is already registered shows "Possible existing record" and saves nothing', (
+    t,
+  ) async {
+    final patients = await openSetup(t);
+    patients.existing = true;
+    await fillSetup(t, '1990-02-28', 'Dela Paz');
+    await press(t, 'I agree to the privacy notice');
+    await press(t, 'Save and continue');
+    expect(find.text('Possible existing record'), findsOneWidget);
+    expect(find.textContaining('Correct the details instead of creating a duplicate'), findsOneWidget);
+    await press(t, 'Correct details');
+    expect(find.text('Possible existing record'), findsNothing);
+    expect(find.text('Save and continue'), findsOneWidget, reason: 'still on the registration page');
+    expect(patients.saved, isNull, reason: 'nothing was created');
+  });
+
+  testWidgets('a different person with the same name and birthdate may continue, and is asked only once', (t) async {
+    final patients = await openSetup(t);
+    patients.existing = true;
+    await fillSetup(t, '1990-02-28', 'Dela Paz');
+    await press(t, 'I agree to the privacy notice');
+    await press(t, 'Save and continue');
+    await press(t, 'I am a different person');
+    expect(patients.saved, isNotNull, reason: 'saved; the database flags it for the admin');
+    expect(patients.checks, 1);
+  });
+
+  testWidgets('if the check cannot run, registration still saves', (t) async {
+    final patients = await openSetup(t);
+    patients.failCheck = true;
+    await fillSetup(t, '1990-02-28', 'Dela Paz');
+    await press(t, 'I agree to the privacy notice');
+    await press(t, 'Save and continue');
+    expect(find.text('Possible existing record'), findsNothing);
+    expect(patients.saved, isNotNull);
   });
 
   testWidgets('setup requires a guardian below 18', (t) async {

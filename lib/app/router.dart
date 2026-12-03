@@ -154,7 +154,8 @@ GoRouter buildRouter(
 
       // ---------------------------------------------------------- patient site (Jane)
       ShellRoute(
-        builder: (context, state, child) => PatientShell(location: state.uri.path, child: child),
+        builder: (context, state, child) =>
+            PatientShell(location: state.uri.path, workingOnPaper: portal.workingOnPaper, child: child),
         routes: [
           page(Routes.patient, (_) => PatientDashboardScreen(portal: portal, myQueue: myQueue)),
           page(Routes.patientBook, (_) => BookAppointmentScreen(source: portal)),

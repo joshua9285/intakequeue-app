@@ -13,7 +13,8 @@ import '../../../data/repositories/patient_repository.dart';
 import '../../../data/supabase_client.dart';
 
 /// Basic information of the account holder, asked once after sign-up (Fig. 2).
-/// No medical history here. The same name and birthdate is flagged for the admin by the database.
+/// No medical history here. A name and birthdate that is already registered shows "Possible existing record" (Fig. 25);
+/// the person may correct the details or confirm they are a different person. The database also flags it for the admin.
 class PatientSetupScreen extends StatefulWidget {
   const PatientSetupScreen({super.key, this.repository});
 
@@ -110,6 +111,25 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
       if (!_minor) ...['guardian_name', 'guardian_contact_number', 'guardian_relationship'],
     };
     try {
+      // Fig. 25: the same name and birthdate is probably someone who is already registered. If the check itself fails
+      // (offline), carry on: the save below reports a real connection problem, and the database flags duplicates anyway.
+      var found = false;
+      try {
+        found = await _repository.possibleExistingRecord(
+          firstName: value('first_name') ?? '',
+          lastName: value('last_name') ?? '',
+          birthdate: _birthdateText.text.trim(),
+        );
+      } catch (_) {}
+      if (found && !_differentPerson) {
+        final different = await _askPossibleExistingRecord();
+        if (!mounted) return;
+        if (!different) {
+          setState(() => _busy = false); // stay on this page and correct the details
+          return;
+        }
+        _differentPerson = true;
+      }
       await _repository.saveOwnRecord(
         {
           for (final k in _text.keys)
@@ -129,6 +149,28 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// True once the person has said they are a different person with the same name and birthdate.
+  bool _differentPerson = false;
+
+  /// The "Possible existing record" message. Returns true when they choose to continue as a different person.
+  Future<bool> _askPossibleExistingRecord() async {
+    final different = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Possible existing record'),
+        content: const Text(
+          'This looks like a patient who is already registered. Correct the details instead of creating a duplicate.\n\n'
+          'If you are a different person with the same name and birthdate, you may continue and the RHU will check it.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('I am a different person')),
+          FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Correct details')),
+        ],
+      ),
+    );
+    return different ?? false;
   }
 
   Widget _pad(Widget child) => Padding(padding: const EdgeInsets.only(bottom: 14), child: child);
