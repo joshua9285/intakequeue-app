@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants.dart';
+import '../data/repositories/connection_watch.dart';
 import '../data/repositories/my_queue_repository.dart';
 import '../data/repositories/patient_portal_repository.dart';
 import '../data/repositories/sample_patient_portal_source.dart';
@@ -29,6 +30,7 @@ class IntakeQueueApp extends StatefulWidget {
     this.portal,
     this.queue,
     this.reports,
+    this.connection,
   });
 
   final SessionController session;
@@ -50,6 +52,9 @@ class IntakeQueueApp extends StatefulWidget {
 
   /// Data for the reports. Made-up numbers when not given (tests, previews).
   final ReportsSource? reports;
+
+  /// Watches the server for the staff pages' offline banner (paper log). None in tests and previews.
+  final ConnectionWatch? connection;
 
   @override
   State<IntakeQueueApp> createState() => _IntakeQueueAppState();
@@ -74,7 +79,7 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
 
   @override
   Widget build(BuildContext context) {
-    return SessionScope(
+    final app = SessionScope(
       session: widget.session,
       child: ThemeScope(
         controller: _theme,
@@ -91,5 +96,7 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
         ),
       ),
     );
+    final connection = widget.connection;
+    return connection == null ? app : ConnectionScope(watch: connection, child: app);
   }
 }
