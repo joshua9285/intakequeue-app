@@ -261,6 +261,11 @@ class _EmergencySectionState extends State<_EmergencySection> {
               _patient = p;
               _newPatient = false;
             }),
+            onUseExisting: (p) => setState(() {
+              _patient = p;
+              _newPatient = false;
+              _done = null;
+            }),
           ),
           Align(
             alignment: Alignment.centerLeft,
