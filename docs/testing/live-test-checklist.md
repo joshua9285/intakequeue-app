@@ -21,12 +21,12 @@ migrations. Nobody has yet used the app logged in against the hosted project. Th
   see only the stations and the numbers, the `login` function is deployed, and `20261203200000_patient_site_gaps` is applied.
   It warns that `login` still allows every origin until `ALLOWED_ORIGIN` is set.) Run it again with the app's address once hosted:
   `node preflight.mjs https://...` also checks the security headers.
-- [ ] `supabase db push` says nothing is left. It must include `20261203180000_undo_transfer_keeps_route` and `20261203200000_patient_site_gaps`.
+- [ ] `supabase db push` says nothing is left. (On 3 Dec all 21 migrations were live, identical to git, and in the migration history.)
 - [ ] `supabase/seed.sql` and `samples/1_setup.sql` were run (services, stations, schedules, barangays exist).
 - [ ] The first admin was made by SQL and can log in at `/staff/login`.
 - [ ] `login` function deployed: `supabase functions deploy login --no-verify-jwt`. Secret `ALLOWED_ORIGIN` set to the app's address.
 - [ ] Authentication > URL Configuration: site URL and redirect URLs are the address the app runs at (`docs/database/auth-email-setup.md`).
-- [ ] Authentication > Providers > Email: minimum length 8, **Letters and digits**, OTP expiry 3600 or less, Confirm email on, custom SMTP on, "Secure password change" **off**. Turn "Require current password when updating" **on** for this run.
+- [ ] Authentication > Providers > Email: minimum length 8, **Letters and digits**, OTP expiry 3600 or less, Confirm email on, custom SMTP on, "Secure password change" **off**. "Require current password when updating" **off** (the app does not send it with the change).
 - [ ] The app is served from one address and opens on the demo computer and on a phone.
 - [ ] `samples/2_sample_patients.sql` run. `samples/3_queue_today.sql` run **this morning** (the queue is for today only).
 - [ ] Accounts exist, all made up: 1 admin, 1 front desk, 2 health staff (approved, assigned to stations with `4_assign_health_staff.sql`), 2 patients (one adult, one minor with a guardian).

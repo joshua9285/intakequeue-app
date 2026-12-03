@@ -17,7 +17,7 @@ the code and tested; **Partial** means some of it; **Open** means nobody has don
 | Rights to access, correct, erase or block data | Partial | Patient "Privacy requests" page and admin "Data privacy requests" page. No export file for "copy of my data" yet. |
 | Access limited by role | Done | Row-level security on every table; staff roles checked again in the database functions. |
 | Audit trail of who changed what | Done | Audit log with redacted values for erased records; admin can read it. |
-| Sensitive data (health) kept confidential | Partial | Public display shows queue numbers only. Medical history and medications are readable by health staff only (migration `20261203140000`, tested; the hosted project needs `supabase db push`). Real patient data has not been used yet; secrets are not in the app or git. |
+| Sensitive data (health) kept confidential | Partial | Public display shows queue numbers only. Medical history and medications are readable by health staff only (migration `20261203140000`, tested, and live on the hosted project). Real patient data has not been used yet; secrets are not in the app or git. |
 | Breach notification (NPC and patients within 72 hours) | Partial | Draft procedure in `docs/privacy/rhu-privacy-package.md`; the RHU must approve it and name a contact. |
 | Data protection officer and registration with the NPC | Open | The RHU must name its DPO and confirm whether registration applies (checklist in the privacy package). |
 | Privacy impact assessment | Partial | Starting point in the privacy package; the RHU completes the open rows. Data is stored in Tokyo: the DPO must confirm that is acceptable. |
