@@ -2,7 +2,7 @@
 
 Written for the three of us to rehearse and present, and for the adviser to follow. About 20 minutes. Every patient
 in the demo is made up. Nothing here has been run against the live Supabase project yet: **rehearse the whole
-script once on Fri 11 Dec and write down what fails** (items marked *check* are the ones most likely to need a fix).
+script once on Fri 11 Dec and write down what fails** (use `docs/testing/live-test-checklist.md`) (items marked *check* are the ones most likely to need a fix).
 
 ## 1. Before the demo (the day before)
 
@@ -56,8 +56,8 @@ Say: queue numbers only, never names, readable without login. Call a number at a
 Say clearly: simulated data, a moving average compared with a simple model on held-out recent weeks, the better one is used, counts not rates, "possible trend for staff review, not a diagnosis". Staff review it; nothing is declared or prioritised automatically.
 
 **9. Admin and protection (3 min)** `/admin`
-- Services, stations, schedules and lists live in the database, so the RHU can change them without code. Staff accounts are approved by an admin; there is no public staff sign-up. Duplicates, data privacy requests and the audit log.
-- Protection in one sentence each: row-level security on every table (46 automatic checks), idle logout after 15 minutes for staff and 30 for patients, password reset that never reveals whether an account exists, no secret keys in the app.
+- Services, stations, schedules and lists live in the database, so the RHU can change them without code. Staff may request an account, but it stays pending with no access until an admin approves it and sets the role. Duplicates, data privacy requests and the audit log.
+- Protection in one sentence each: row-level security on every table (65 automatic checks), idle logout after 15 minutes for staff and 30 for patients, password reset that never reveals whether an account exists, no secret keys in the app.
 
 ## 3. If something fails during the demo
 
@@ -72,6 +72,6 @@ Say clearly: simulated data, a moving average compared with a simple model on he
 
 - **Is the data real?** No. Patients and the prediction data are made up or simulated, labelled on screen.
 - **Why no SMS, e-prescription or DOH integration?** They are out of scope in Chapter I; the system runs independently.
-- **Who can see what?** Patients see only their own and family records; staff see what their role needs; the database enforces it, and 46 automatic checks test it.
-- **What is not done yet?** Staff change-password, staff home and the "Serving a patient" screen (Mark); a real-patient pilot needs the RHU's approvals, a data protection officer and the retention periods (`docs/privacy/rhu-privacy-package.md`); CAPTCHA is planned.
+- **Who can see what?** Patients see only their own and family records; staff see what their role needs; the database enforces it, and 65 automatic checks test it.
+- **What is not done yet?** Every planned screen is built; what is left is the live run against the real project (`docs/testing/live-test-checklist.md`); a real-patient pilot needs the RHU's approvals, a data protection officer and the retention periods (`docs/privacy/rhu-privacy-package.md`); CAPTCHA is planned.
 - **How will it be evaluated?** Likert-scale surveys at the pilot (functionality, usability, efficiency, reliability); the system only supports the pilot, it does not compute the survey.
