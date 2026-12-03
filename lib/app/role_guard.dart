@@ -42,6 +42,7 @@ const _clinical = {StaffRole.admin, StaffRole.healthWorker};
 const routeRules = <RouteRule>[
   RouteRule(Routes.landing, Access.public),
   RouteRule(Routes.display, Access.public),
+  RouteRule(Routes.help, Access.public),
   RouteRule(Routes.forbidden, Access.public),
   RouteRule(Routes.accountDisabled, Access.public),
   RouteRule(Routes.login, Access.guestOnly),

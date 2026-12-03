@@ -1,3 +1,4 @@
+import '../i18n/language.dart';
 import 'password_rules.dart';
 
 /// Form validators shared by the patient site and the front desk.
@@ -6,48 +7,50 @@ class Validators {
   const Validators._();
 
   static String? required(String? value, {String label = 'This field'}) =>
-      (value == null || value.trim().isEmpty) ? '$label is required' : null;
+      (value == null || value.trim().isEmpty)
+      ? translate('{label} is required', values: {'label': translate(label)})
+      : null;
 
   static String? email(String? value) {
-    if (value == null || value.trim().isEmpty) return 'Email is required';
+    if (value == null || value.trim().isEmpty) return translate('Email is required');
     final ok = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value.trim());
-    return ok ? null : 'Enter a valid email address';
+    return ok ? null : translate('Enter a valid email address');
   }
 
   /// Philippine mobile number: 09XXXXXXXXX or +639XXXXXXXXX. Optional unless [isRequired].
   static String? mobileNumber(String? value, {bool isRequired = false}) {
     final v = (value ?? '').replaceAll(RegExp(r'[\s-]'), '');
-    if (v.isEmpty) return isRequired ? 'Mobile number is required' : null;
+    if (v.isEmpty) return isRequired ? translate('Mobile number is required') : null;
     final ok = RegExp(r'^(09\d{9}|\+639\d{9})$').hasMatch(v);
-    return ok ? null : 'Use 09XXXXXXXXX or +639XXXXXXXXX';
+    return ok ? null : translate('Use 09XXXXXXXXX or +639XXXXXXXXX');
   }
 
   /// Same rule as `user_profiles.username`: starts with a letter, 3 to 30 characters.
   static String? username(String? value, {bool isRequired = false}) {
     final v = (value ?? '').trim();
-    if (v.isEmpty) return isRequired ? 'Username is required' : null;
+    if (v.isEmpty) return isRequired ? translate('Username is required') : null;
     return RegExp(r'^[A-Za-z][A-Za-z0-9._-]{2,29}$').hasMatch(v)
         ? null
-        : 'Start with a letter; 3 to 30 letters, numbers, dots, dashes or underscores';
+        : translate('Start with a letter; 3 to 30 letters, numbers, dots, dashes or underscores');
   }
 
   /// Same rule as `patients.contact_number`: mobile or landline.
   static String? contactNumber(String? value) {
     final v = (value ?? '').replaceAll(RegExp(r'[\s-]'), '');
-    if (v.isEmpty) return 'Contact number is required';
+    if (v.isEmpty) return translate('Contact number is required');
     return RegExp(r'^(09\d{9}|\+639\d{9}|0[2-8]\d{7,9})$').hasMatch(v)
         ? null
-        : 'Use 09XXXXXXXXX or a landline with area code';
+        : translate('Use 09XXXXXXXXX or a landline with area code');
   }
 
   /// A new password: the same rules as the reset page (see [PasswordRules]), so every way to set a password agrees.
   static String? password(String? value) {
     final v = value ?? '';
-    if (v.length < PasswordRules.minLength) return 'Use at least ${PasswordRules.minLength} characters';
-    if (v.length > PasswordRules.maxLength) return 'Use at most ${PasswordRules.maxLength} characters';
-    if (!PasswordRules.hasLetterAndNumber(v)) return 'Use at least one letter and one number';
+    if (v.length < PasswordRules.minLength) return translate('Use at least ${PasswordRules.minLength} characters');
+    if (v.length > PasswordRules.maxLength) return translate('Use at most ${PasswordRules.maxLength} characters');
+    if (!PasswordRules.hasLetterAndNumber(v)) return translate('Use at least one letter and one number');
     final unmet = PasswordRules.check(v).where((c) => !c.met);
-    return unmet.isEmpty ? null : 'Needs: ${unmet.first.label.toLowerCase()}';
+    return unmet.isEmpty ? null : translate('Needs: ${unmet.first.label.toLowerCase()}');
   }
 
   /// A real calendar date written YYYY-MM-DD, or null.
@@ -59,10 +62,10 @@ class Validators {
   }
 
   static String? birthdate(DateTime? value, {DateTime? today}) {
-    if (value == null) return 'Birthdate is required';
+    if (value == null) return translate('Birthdate is required');
     final now = today ?? DateTime.now();
-    if (value.isAfter(now)) return 'Birthdate cannot be in the future';
-    if (value.isBefore(DateTime(now.year - 120))) return 'Check the birth year';
+    if (value.isAfter(now)) return translate('Birthdate cannot be in the future');
+    if (value.isBefore(DateTime(now.year - 120))) return translate('Check the birth year');
     return null;
   }
 

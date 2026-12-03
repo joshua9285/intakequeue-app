@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
 import '../../../core/constants.dart';
 import '../../../core/widgets/auth_page.dart';
@@ -41,13 +42,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     },
     children: [
       if (_step == _Step.notice) ...[
-        FilledButton(onPressed: () => _go(_Step.form), child: const Text('I agree')),
+        FilledButton(onPressed: () => _go(_Step.form), child: Text(context.tr('I agree'))),
         const SizedBox(height: 8),
-        OutlinedButton(onPressed: () => _go(_Step.declined), child: const Text('I do not agree')),
+        OutlinedButton(onPressed: () => _go(_Step.declined), child: Text(context.tr('I do not agree'))),
       ],
       if (_step == _Step.form) CreateAccountForm(isStaff: false, onConfirmEmail: () => _go(_Step.confirmEmail)),
       const SizedBox(height: 8),
-      TextButton(onPressed: () => context.go(Routes.login), child: const Text('Back to log in')),
+      TextButton(onPressed: () => context.go(Routes.login), child: Text(context.tr('Back to log in'))),
     ],
   );
 }

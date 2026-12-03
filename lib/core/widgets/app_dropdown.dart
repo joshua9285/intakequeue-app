@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../i18n/language.dart';
 
 /// The one dropdown of the app. Its look is in AppTheme (dropdownMenuTheme).
 class AppDropdown<T> extends StatelessWidget {
@@ -22,7 +23,7 @@ class AppDropdown<T> extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return DropdownMenuFormField<T>(
       initialSelection: value,
-      label: Text(label),
+      label: Text(context.tr(label)),
       expandedInsets: EdgeInsets.zero,
       menuHeight: 340,
       requestFocusOnTap: false,

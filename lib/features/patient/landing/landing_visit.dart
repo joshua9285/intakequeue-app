@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../core/widgets/queue_ticket.dart';
 
 const _stations = [
@@ -27,11 +28,11 @@ class _LandingVisitState extends State<LandingVisit> {
     final intro = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('One number for the whole visit', style: text.headlineLarge),
+        Text(context.tr('One number for the whole visit'), style: text.headlineLarge),
         const SizedBox(height: 12),
         Text(
-          'You keep the same queue number from station to station. Choose a station to see the ticket move. '
-          'Your stations may differ by service.',
+          context.tr('You keep the same queue number from station to station. Choose a station to see the ticket move. '
+          'Your stations may differ by service.'),
           textAlign: TextAlign.justify,
           style: text.bodyLarge,
         ),
@@ -50,7 +51,7 @@ class _LandingVisitState extends State<LandingVisit> {
         ),
         onPressed: () => setState(() => _at = (_at + 1) % _stations.length),
         icon: Icon(last ? Icons.replay : Icons.arrow_forward),
-        label: Text(last ? 'Start again' : 'Next station'),
+        label: Text(last ? context.tr('Start again') : context.tr('Next station')),
       ),
     );
     final steps = Column(

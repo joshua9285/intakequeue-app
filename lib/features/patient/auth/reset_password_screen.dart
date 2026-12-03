@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
 import '../../../app/session.dart';
 import '../../../core/utils/password_rules.dart';
@@ -47,7 +48,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   }
 
   String? get _mismatch =>
-      _confirm.text.isNotEmpty && _confirm.text != _password.text ? 'The two passwords are not the same' : null;
+      _confirm.text.isNotEmpty && _confirm.text != _password.text ? translate('The two passwords are not the same') : null;
 
   Future<void> _save() async {
     setState(() => _tried = true);
@@ -72,7 +73,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       return;
     }
     await session.signOut(); // clears this browser too
-    messenger.showSnackBar(const SnackBar(content: Text('Password changed. Log in with your new password.')));
+    final done = translate('Password changed. Log in with your new password.');
+    messenger.showSnackBar(SnackBar(content: Text(done)));
     router.go(Routes.login);
   }
 
@@ -91,8 +93,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     final tooLong = password.length > PasswordRules.maxLength;
     return AuthPage(
       side: AuthSide.patient,
-      title: 'Choose a new password',
-      subtitle: 'Your email is confirmed. Pick a password you do not use anywhere else.',
+      title: context.tr('Choose a new password'),
+      subtitle: context.tr('Your email is confirmed. Pick a password you do not use anywhere else.'),
       showOther: false,
       children: [
         AutofillGroup(
@@ -106,11 +108,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 autofillHints: const [AutofillHints.newPassword],
                 maxLength: PasswordRules.maxLength + 1,
                 decoration: InputDecoration(
-                  labelText: 'New password',
+                  labelText: context.tr('New password'),
                   counterText: '',
-                  errorText: tooLong ? 'Use at most ${PasswordRules.maxLength} characters' : null,
+                  errorText: tooLong ? context.tr('Use at most ${PasswordRules.maxLength} characters') : null,
                   suffixIcon: IconButton(
-                    tooltip: _show ? 'Hide password' : 'Show password',
+                    tooltip: context.tr(_show ? 'Hide password' : 'Show password'),
                     icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                     onPressed: () => setState(() => _show = !_show),
                   ),
@@ -123,7 +125,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 obscureText: !_show,
                 autofillHints: const [AutofillHints.newPassword],
                 maxLength: PasswordRules.maxLength + 1,
-                decoration: InputDecoration(labelText: 'Type it again', counterText: '', errorText: _mismatch),
+                decoration: InputDecoration(labelText: context.tr('Type it again'), counterText: '', errorText: _mismatch),
                 onSubmitted: (_) => _save(),
               ),
             ],
@@ -131,7 +133,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         ),
         const SizedBox(height: 12),
         Semantics(
-          label: 'Password requirements',
+          label: context.tr('Password requirements'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -148,7 +150,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                             : (_tried && password.isNotEmpty ? scheme.error : scheme.onSurfaceVariant),
                       ),
                       const SizedBox(width: 8),
-                      Expanded(child: Text('${c.label}${c.met ? ' (done)' : ''}', style: text.bodyMedium)),
+                      Expanded(child: Text(context.tr('${c.label}${c.met ? ' (done)' : ''}'), style: text.bodyMedium)),
                     ],
                   ),
                 ),
@@ -161,16 +163,16 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           onPressed: _saving ? null : _save,
           child: _saving
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Change password'),
+              : Text(context.tr('Change password')),
         ),
         const SizedBox(height: 8),
         Text(
-          'You will be logged out of every device and asked to log in with the new password.',
+          context.tr('You will be logged out of every device and asked to log in with the new password.'),
           textAlign: TextAlign.justify,
           style: text.bodySmall,
         ),
         const Divider(height: 28),
-        TextButton(onPressed: _saving ? null : _cancel, child: const Text('Cancel and log in later')),
+        TextButton(onPressed: _saving ? null : _cancel, child: Text(context.tr('Cancel and log in later'))),
       ],
     );
   }

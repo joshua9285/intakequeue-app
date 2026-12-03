@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/page_parts.dart';
@@ -77,11 +78,11 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
       final yes = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text('${privacyRequestTypes[type]} for ${person.firstName}?'),
-          content: Text('${_explain[type]}\n\nThe RHU checks your identity first. Nothing happens until then.'),
+          title: Text(context.tr('{v} for {firstName}?', {'v': privacyRequestTypes[type], 'firstName': person.firstName})),
+          content: Text(context.tr('{v}\n\nThe RHU checks your identity first. Nothing happens until then.', {'v': _explain[type]})),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Go back')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Send request')),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(context.tr('Go back'))),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(context.tr('Send request'))),
           ],
         ),
       );
@@ -96,7 +97,7 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
       await widget.source.submitPrivacyRequest(person: person, type: type, note: _note.text, holder: holder);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Request sent. Please bring a valid ID to the RHU front desk.')));
+          .showSnackBar(SnackBar(content: Text(context.tr('Request sent. Please bring a valid ID to the RHU front desk.'))));
       _note.clear();
       setState(() => _type = null);
       await _load();
@@ -116,8 +117,8 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     return PatientPage(
-      title: 'Privacy requests',
-      subtitle: 'Your rights under the Data Privacy Act of 2012 (RA 10173).',
+      title: context.tr('Privacy requests'),
+      subtitle: context.tr('Your rights under the Data Privacy Act of 2012 (RA 10173).'),
       maxWidth: 760,
       sample: widget.source.isSample,
       children: [
@@ -127,7 +128,7 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
           const PageLoading()
         else ...[
           SectionCard(
-            title: 'Make a request',
+            title: context.tr('Make a request'),
             children: [
               Form(
                 key: _form,
@@ -136,35 +137,35 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
                   children: [
                     if (people.length > 1) ...[
                       AppDropdown<Person>(
-                        label: 'For *',
+                        label: context.tr('For *'),
                         value: _person,
                         items: [for (final p in people) (p, p.isHolder ? '${p.fullName} (you)' : p.fullName)],
                         onChanged: (v) => setState(() => _person = v),
-                        validator: (v) => v == null ? 'Choose who the request is for' : null,
+                        validator: (v) => v == null ? translate('Choose who the request is for') : null,
                       ),
                       const SizedBox(height: 14),
                     ],
                     AppDropdown<String>(
-                      label: 'What do you want to ask? *',
+                      label: context.tr('What do you want to ask? *'),
                       value: _type,
                       items: [for (final e in privacyRequestTypes.entries) (e.key, e.value)],
                       onChanged: (v) => setState(() => _type = v),
-                      validator: (v) => v == null ? 'Choose a request' : null,
+                      validator: (v) => v == null ? translate('Choose a request') : null,
                     ),
-                    if (_type != null) ...[const SizedBox(height: 8), Text(_explain[_type]!, style: text.bodyLarge)],
+                    if (_type != null) ...[const SizedBox(height: 8), Text(context.tr(_explain[_type]!), style: text.bodyLarge)],
                     const SizedBox(height: 14),
                     TextField(
                       controller: _note,
                       minLines: 2,
                       maxLines: 4,
-                      decoration: const InputDecoration(
-                        labelText: 'Note (optional)',
-                        helperText: 'For example, what is wrong in your record.',
+                      decoration: InputDecoration(
+                        labelText: context.tr('Note (optional)'),
+                        helperText: context.tr('For example, what is wrong in your record.'),
                       ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'The RHU checks your identity at the front desk before doing anything. Bring a valid ID.',
+                      context.tr('The RHU checks your identity at the front desk before doing anything. Bring a valid ID.'),
                       style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                     if (_sendError != null) ...[
@@ -176,7 +177,7 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
                       alignment: Alignment.centerLeft,
                       child: FilledButton(
                         onPressed: _busy ? null : _send,
-                        child: Text(_busy ? 'Sending…' : 'Send request'),
+                        child: Text(_busy ? context.tr('Sending…') : context.tr('Send request')),
                       ),
                     ),
                   ],
@@ -185,17 +186,17 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
             ],
           ),
           SectionCard(
-            title: 'Your requests',
+            title: context.tr('Your requests'),
             children: [
               if (_requests!.isEmpty)
-                Text('You have not made a request.', style: text.bodyLarge)
+                Text(context.tr('You have not made a request.'), style: text.bodyLarge)
               else
                 for (final r in _requests!)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text('${r.typeLabel} · ${r.personName}', style: text.titleMedium),
+                    title: Text('${context.tr(r.typeLabel)} · ${r.personName}', style: text.titleMedium),
                     subtitle: Text(
-                      'Sent ${Fmt.date(r.requestedAt)}${r.notes == null ? '' : '\n${r.notes}'}',
+                      context.tr('Sent ${Fmt.date(r.requestedAt)}${r.notes == null ? '' : '\n${r.notes}'}'),
                       style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                     isThreeLine: r.notes != null,

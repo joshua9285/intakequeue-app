@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
 import '../../../app/theme.dart';
 import '../../../core/utils/formatting.dart';
@@ -103,7 +104,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
 
     return PatientPage(
       title: holder == null ? 'Hello' : 'Hello, ${holder.firstName}',
-      subtitle: 'Your visits and queue number, all in one place.',
+      subtitle: context.tr('Your visits and queue number, all in one place.'),
       sample: widget.portal.isSample,
       children: [
         if (_error != null)
@@ -119,7 +120,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
               color: colors.skipped,
               action: FilledButton.tonal(
                 onPressed: () => context.go(Routes.patientAppointments),
-                child: const Text('Reschedule'),
+                child: Text(context.tr('Reschedule')),
               ),
             ),
           if (people.length > 1) ...[
@@ -128,7 +129,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
               runSpacing: 8,
               children: [
                 ChoiceChip(
-                  label: const Text('Everyone', style: TextStyle(fontSize: 16)),
+                  label: Text(context.tr('Everyone'), style: TextStyle(fontSize: 16)),
                   selected: _onlyPerson == null,
                   onSelected: (_) => setState(() => _onlyPerson = null),
                 ),
@@ -156,7 +157,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
             upcoming,
           ],
           SectionCard(
-            title: 'Quick links',
+            title: context.tr('Quick links'),
             children: [
               Wrap(
                 spacing: 12,
@@ -165,33 +166,33 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
                   FilledButton.icon(
                     onPressed: () => context.go(Routes.patientBook),
                     icon: const Icon(Icons.event_available_outlined),
-                    label: const Text('Book an appointment'),
+                    label: Text(context.tr('Book an appointment')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => context.go(Routes.patientAppointments),
                     icon: const Icon(Icons.event_note_outlined),
-                    label: const Text('My appointments'),
+                    label: Text(context.tr('My appointments')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => context.go(Routes.patientFamily),
                     icon: const Icon(Icons.family_restroom),
-                    label: const Text('Family'),
+                    label: Text(context.tr('Family')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => context.go(Routes.patientVisits),
                     icon: const Icon(Icons.history),
-                    label: const Text('Past visits'),
+                    label: Text(context.tr('Past visits')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => context.go(Routes.patientPrivacy),
                     icon: const Icon(Icons.privacy_tip_outlined),
-                    label: const Text('Privacy requests'),
+                    label: Text(context.tr('Privacy requests')),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
               Text(
-                'No text messages are sent. Everything shows on this page and on My queue.',
+                context.tr('No text messages are sent. Everything shows on this page and on My queue.'),
                 style: Theme.of(context).textTheme.bodyMedium
                     ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
@@ -217,16 +218,16 @@ class _TodayCard extends StatelessWidget {
     final colors = Theme.of(context).extension<QueueStatusColors>()!;
     final cards = snapshot?.cards ?? const <MyQueueCard>[];
     return SectionCard(
-      title: 'My queue today',
+      title: context.tr('My queue today'),
       children: [
         if (snapshot == null && !down)
           const Center(
             child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()),
           )
         else if (snapshot == null)
-          Text('Your live queue could not be loaded. Open My queue to try again.', style: text.bodyLarge)
+          Text(context.tr('Your live queue could not be loaded. Open My queue to try again.'), style: text.bodyLarge)
         else if (cards.isEmpty)
-          Text('No visit today. Your next booking is listed on the right.', style: text.bodyLarge)
+          Text(context.tr('No visit today. Your next booking is listed on the right.'), style: text.bodyLarge)
         else
           for (final c in cards) ...[
             Wrap(
@@ -262,18 +263,21 @@ class _TodayCard extends StatelessWidget {
               )
             else if (c.stationName != null && c.stage != QueueStage.completed)
               Text(
-                'Go to ${c.stationName}${c.stepNumber > 0 ? ' · Station ${c.stepNumber} of ${c.stops.length}' : ''}',
+                context.tr('Go to {station}', {'station': c.stationName}) +
+                    (c.stepNumber > 0
+                        ? ' · ${context.tr('Station {number} of {total}', {'number': c.stepNumber, 'total': c.stops.length})}'
+                        : ''),
                 style: text.titleMedium,
               ),
             if (c.estimatedTurn != null && (c.stage == QueueStage.waiting || c.stage == QueueStage.booked))
               Text(
-                'Estimated turn ${Fmt.time(c.estimatedTurn!)}',
+                context.tr('Estimated turn {v}', {'v': Fmt.time(c.estimatedTurn!)}),
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
             const SizedBox(height: 12),
           ],
         if (snapshot != null && cards.isNotEmpty)
-          FilledButton(onPressed: () => context.go(Routes.patientQueue), child: const Text('View my queue')),
+          FilledButton(onPressed: () => context.go(Routes.patientQueue), child: Text(context.tr('View my queue'))),
       ],
     );
   }
@@ -301,11 +305,11 @@ class _UpcomingCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final colors = Theme.of(context).extension<QueueStatusColors>()!;
     return SectionCard(
-      title: 'Upcoming appointments',
-      action: TextButton(onPressed: () => context.go(Routes.patientAppointments), child: const Text('See all')),
+      title: context.tr('Upcoming appointments'),
+      action: TextButton(onPressed: () => context.go(Routes.patientAppointments), child: Text(context.tr('See all'))),
       children: [
         if (items.isEmpty)
-          Text(empty ? 'No appointments yet.' : 'No upcoming appointments.', style: text.bodyLarge)
+          Text(empty ? context.tr('No appointments yet.') : context.tr('No upcoming appointments.'), style: text.bodyLarge)
         else
           for (final a in items)
             InkWell(
@@ -326,7 +330,7 @@ class _UpcomingCard extends StatelessWidget {
                         Text(a.serviceName, style: text.titleMedium),
                         Text('${a.personName} · ${dayLabel(a.date)}, ${Fmt.clock(a.startsAt)}', style: text.bodyLarge),
                         Text(
-                          'Reference ${a.referenceNo}',
+                          context.tr('Reference {referenceNo}', {'referenceNo': a.referenceNo}),
                           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                         ),
                       ],
@@ -338,7 +342,7 @@ class _UpcomingCard extends StatelessWidget {
             ),
         if (items.isEmpty) ...[
           const SizedBox(height: 8),
-          FilledButton(onPressed: () => context.go(Routes.patientBook), child: const Text('Book an appointment')),
+          FilledButton(onPressed: () => context.go(Routes.patientBook), child: Text(context.tr('Book an appointment'))),
         ],
       ],
     );

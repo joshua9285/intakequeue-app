@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../i18n/language.dart';
 
 /// Parts the patient pages share, so Home, Book, Appointments, Family, Account and My queue look the same.
 
@@ -36,14 +37,14 @@ class PatientPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Semantics(header: true, child: Text(title, style: text.headlineMedium)),
+                Semantics(header: true, child: Text(context.tr(title), style: text.headlineMedium)),
                 if (subtitle != null) ...[
                   const SizedBox(height: 4),
-                  Text(subtitle!, style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
+                  Text(context.tr(subtitle!), style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
                 ],
                 if (sample) ...[
                   const SizedBox(height: 4),
-                  Text('Sample data · nothing is saved', style: text.bodyMedium?.copyWith(color: scheme.secondary)),
+                  Text(context.tr('Sample data · nothing is saved'), style: text.bodyMedium?.copyWith(color: scheme.secondary)),
                 ],
                 const SizedBox(height: 16),
                 ...children,
@@ -93,7 +94,7 @@ class PageBanner extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(message, style: text.bodyLarge?.copyWith(fontWeight: strong ? FontWeight.w700 : null)),
+                  Text(context.tr(message), style: text.bodyLarge?.copyWith(fontWeight: strong ? FontWeight.w700 : null)),
                   if (action != null) ...[const SizedBox(height: 8), action!],
                 ],
               ),
@@ -121,7 +122,7 @@ class StatusPill extends StatelessWidget {
       border: Border.all(color: color, width: 2),
     ),
     child: Text(
-      label,
+      context.tr(label),
       style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 16),
     ),
   );
@@ -151,7 +152,7 @@ class SectionCard extends StatelessWidget {
               runSpacing: 8,
               spacing: 12,
               children: [
-                Text(title, style: text.titleLarge),
+                Text(context.tr(title), style: text.titleLarge),
                 ?action,
               ],
             ),
@@ -181,7 +182,7 @@ class InfoRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 140,
-            child: Text(label, style: text?.copyWith(color: scheme.onSurfaceVariant)),
+            child: Text(context.tr(label), style: text?.copyWith(color: scheme.onSurfaceVariant)),
           ),
           Expanded(
             child: Text(value, style: text?.copyWith(fontWeight: FontWeight.w700)),
@@ -217,9 +218,9 @@ class PageError extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(message, style: Theme.of(context).textTheme.bodyLarge),
+          Text(context.tr(message), style: Theme.of(context).textTheme.bodyLarge),
           const SizedBox(height: 12),
-          OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+          OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: Text(context.tr('Try again'))),
         ],
       ),
     ),

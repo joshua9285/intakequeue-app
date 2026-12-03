@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/language.dart';
 import '../../app/routes.dart';
 import '../../app/theme.dart';
 import 'display_board.dart';
@@ -26,20 +27,22 @@ class BoardDisplayScreen extends StatelessWidget {
       child: LiveDisplay(
         source: source,
         builder: (context, snapshot, status) {
-          // A short window or large text: one scrolling column, so nothing is cut off (WCAG 1.4.4).
-          final scrolling = MediaQuery.textScalerOf(context).scale(16) > 20 || MediaQuery.sizeOf(context).height < 560;
+          // A short window, a narrow phone or large text: one scrolling column, so nothing is cut off (WCAG 1.4.4).
+          // Filipino sentences are longer, so a narrow phone scrolls too.
+          final size = MediaQuery.sizeOf(context);
+          final scrolling = MediaQuery.textScalerOf(context).scale(16) > 20 || size.height < 560 || size.width < 480;
           if (scrolling) return _ScrollingBoard(snapshot: snapshot, status: status);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DisplayHeader(title: 'RHU Luisiana: Now serving', status: status),
+              DisplayHeader(title: context.tr('RHU Luisiana: Now serving'), status: status),
               const SizedBox(height: 16),
               NoticeBanner(snapshot.noticesFor()),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, size) {
                     if (snapshot.boards.isEmpty) {
-                      return Center(child: Text('No stations are set up yet.', style: text.headlineSmall));
+                      return Center(child: Text(context.tr('No stations are set up yet.'), style: text.headlineSmall));
                     }
                     // Wide screen (a TV): every station side by side. Medium window: a 2-column grid that
                     // still fits all stations without scrolling. Phone: one scrolling column.
@@ -100,13 +103,13 @@ class _ScrollingBoard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView(
     children: [
-      DisplayHeader(title: 'RHU Luisiana: Now serving', status: status),
+      DisplayHeader(title: context.tr('RHU Luisiana: Now serving'), status: status),
       const SizedBox(height: 16),
       NoticeBanner(snapshot.noticesFor()),
       if (snapshot.boards.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 24),
-          child: Text('No stations are set up yet.', style: Theme.of(context).textTheme.headlineSmall),
+          child: Text(context.tr('No stations are set up yet.'), style: Theme.of(context).textTheme.headlineSmall),
         ),
       for (final b in snapshot.boards) ...[_StationCard(board: b, tall: false), const SizedBox(height: 12)],
       _Footer(stations: snapshot.boards),
@@ -160,7 +163,7 @@ class _StationCard extends StatelessWidget {
             if (!compact) ...[
               const SizedBox(height: 8),
               Text(
-                'Now serving',
+                context.tr('Now serving'),
                 textAlign: TextAlign.center,
                 style: text.titleLarge?.copyWith(color: colors.called, fontWeight: FontWeight.w700),
               ),
@@ -176,8 +179,8 @@ class _StationCard extends StatelessWidget {
             if (compact)
               Text(
                 next.isEmpty
-                    ? 'No one waiting'
-                    : 'Next: ${next.map((n) => n.isPriority ? '${n.label} (P)' : n.label).join('  ')}${more > 0 ? '  +$more' : ''}',
+                    ? context.tr('No one waiting')
+                    : '${context.tr('Next')}: ${next.map((n) => n.isPriority ? '${n.label} (P)' : n.label).join('  ')}${more > 0 ? '  +$more' : ''}',
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -185,20 +188,20 @@ class _StationCard extends StatelessWidget {
               )
             else ...[
               Text(
-                'Next',
+                context.tr('Next'),
                 textAlign: TextAlign.center,
                 style: text.titleLarge?.copyWith(color: colors.waiting),
               ),
               Text(
                 next.isEmpty
-                    ? 'No one waiting'
+                    ? context.tr('No one waiting')
                     : next.map((n) => n.isPriority ? '${n.label} (P)' : n.label).join('   '),
                 textAlign: TextAlign.center,
                 style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
               if (more > 0)
                 Text(
-                  '+ $more more',
+                  context.tr('+ {more} more', {'more': more}),
                   textAlign: TextAlign.center,
                   style: text.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
@@ -222,14 +225,14 @@ class _Footer extends StatelessWidget {
     spacing: 16,
     children: [
       Text(
-        'Queue numbers only. Names are never shown. (P) = priority lane.',
+        context.tr('Queue numbers only. Names are never shown. (P) = priority lane.'),
         style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 16),
       ),
       Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           PopupMenuButton<String>(
-            tooltip: 'Show one station on this screen',
+            tooltip: context.tr('Show one station on this screen'),
             onSelected: (id) => context.go(Routes.displayFor(id)),
             itemBuilder: (_) => [
               for (final s in stations) PopupMenuItem(value: s.stationId, child: Text(s.stationName)),
@@ -239,14 +242,14 @@ class _Footer extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Center(
-                  child: Text('One station', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  child: Text(context.tr('One station'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ),
               ),
             ),
           ),
           TextButton(
             onPressed: () => context.go(Routes.landing),
-            child: Text('Exit display', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            child: Text(context.tr('Exit display'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ),
         ],
       ),

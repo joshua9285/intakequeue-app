@@ -5,6 +5,7 @@ import '../../core/widgets/app_logo.dart';
 import '../../core/widgets/confirm_log_out.dart';
 import '../../core/widgets/patient_notice_bar.dart';
 import '../routes.dart';
+import '../../core/i18n/language.dart';
 import '../theme_mode.dart';
 import 'nav_item.dart';
 
@@ -36,8 +37,13 @@ class PatientShell extends StatelessWidget {
       appBar: AppBar(
         title: const AppLogo(suffix: 'Patient'),
         actions: [
+          const LanguageButton(),
           const ThemeButton(),
-          IconButton(tooltip: 'Log out', icon: const Icon(Icons.logout), onPressed: () => confirmLogOut(context)),
+          IconButton(
+            tooltip: context.tr('Log out'),
+            icon: const Icon(Icons.logout),
+            onPressed: () => confirmLogOut(context),
+          ),
           const SizedBox(width: 8),
         ],
       ),
@@ -54,7 +60,7 @@ class PatientShell extends StatelessWidget {
                         labelType: NavigationRailLabelType.all,
                         destinations: [
                           for (final item in _items)
-                            NavigationRailDestination(icon: Icon(item.icon), label: Text(item.label)),
+                            NavigationRailDestination(icon: Icon(item.icon), label: Text(context.tr(item.label))),
                         ],
                       ),
                       const VerticalDivider(width: 1),
@@ -71,7 +77,7 @@ class PatientShell extends StatelessWidget {
               selectedIndex: index < 0 ? 0 : index,
               onDestinationSelected: go,
               destinations: [
-                for (final item in _items) NavigationDestination(icon: Icon(item.icon), label: item.label),
+                for (final item in _items) NavigationDestination(icon: Icon(item.icon), label: context.tr(item.label)),
               ],
             ),
     );

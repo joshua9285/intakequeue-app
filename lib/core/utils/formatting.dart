@@ -1,3 +1,5 @@
+import '../i18n/language.dart';
+
 /// Formatting shared across screens. No package needed; keeps output the same on every device.
 class Fmt {
   const Fmt._();
@@ -9,7 +11,7 @@ class Fmt {
       '${priority ? 'P-' : ''}${number.toString().padLeft(3, '0')}';
 
   /// "2 Dec 2026"
-  static String date(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+  static String date(DateTime d) => '${d.day} ${translate(_months[d.month - 1])} ${d.year}';
 
   /// "8:05 AM"
   static String time(DateTime d) {
@@ -35,13 +37,13 @@ class Fmt {
 
   /// Database step_status value -> words on screen.
   static String stepStatus(String status) => switch (status) {
-    'waiting' => 'Waiting',
-    'called' => 'Called',
-    'in_service' => 'In service',
-    'completed' => 'Completed',
-    'skipped' => 'Skipped',
-    'not_served' => 'Not served',
-    'cancelled' => 'Cancelled',
+    'waiting' => translate('Waiting'),
+    'called' => translate('Called'),
+    'in_service' => translate('In service'),
+    'completed' => translate('Completed'),
+    'skipped' => translate('Skipped'),
+    'not_served' => translate('Not served'),
+    'cancelled' => translate('Cancelled'),
     _ => status,
   };
 }

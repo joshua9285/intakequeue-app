@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/language.dart';
 import '../../app/routes.dart';
 import '../../app/theme.dart';
 import 'display_board.dart';
@@ -63,7 +64,7 @@ class StationDisplayScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Please wait for your number. Keep your queue slip with you.',
+                context.tr('Please wait for your number. Keep your queue slip with you.'),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -101,9 +102,9 @@ class _UnknownStation extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Station $stationId is not on the queue board.', style: Theme.of(context).textTheme.headlineSmall),
+        Text(context.tr('Station {stationId} is not on the queue board.', {'stationId': stationId}), style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
-        TextButton(onPressed: () => context.go(Routes.display), child: const Text('Show all stations')),
+        TextButton(onPressed: () => context.go(Routes.display), child: Text(context.tr('Show all stations'))),
       ],
     ),
   );
@@ -131,7 +132,7 @@ class _CallingPanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Now calling',
+              context.tr('Now calling'),
               style: text.headlineMedium?.copyWith(color: colors.called, fontWeight: FontWeight.w700),
             ),
             Expanded(
@@ -155,7 +156,7 @@ class _CallingPanel extends StatelessWidget {
                           DisplayBadge('Priority', colors.priority.withValues(alpha: .5)),
                         if (current == null)
                           Text(
-                            'No number called yet',
+                            context.tr('No number called yet'),
                             style: text.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                           ),
                       ],
@@ -164,10 +165,10 @@ class _CallingPanel extends StatelessWidget {
                 ),
               ),
             ),
-            if (alsoCalling.isNotEmpty) _NumberLine(label: 'Also called', numbers: alsoCalling, color: colors.called),
+            if (alsoCalling.isNotEmpty) _NumberLine(label: context.tr('Also called'), numbers: alsoCalling, color: colors.called),
             if (board.inService.isNotEmpty) ...[
               const SizedBox(height: 8),
-              _NumberLine(label: 'In service', numbers: board.inService, color: colors.inService),
+              _NumberLine(label: context.tr('In service'), numbers: board.inService, color: colors.inService),
             ],
           ],
         ),
@@ -193,7 +194,7 @@ class _NumberLine extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
-          label,
+          context.tr(label),
           style: style?.copyWith(color: color, fontWeight: FontWeight.w700),
         ),
         for (final n in numbers) Text(n.label, style: style?.copyWith(fontWeight: FontWeight.w700)),
@@ -220,7 +221,7 @@ class _NextPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Next',
+            context.tr('Next'),
             style: text.headlineMedium?.copyWith(color: colors.waiting, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
@@ -228,7 +229,7 @@ class _NextPanel extends StatelessWidget {
             Expanded(
               child: Center(
                 child: Text(
-                  'No one waiting',
+                  context.tr('No one waiting'),
                   style: text.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ),
@@ -260,7 +261,7 @@ class _NextPanel extends StatelessWidget {
             ),
           if (more > 0)
             Text(
-              '+ $more more waiting',
+              context.tr('+ {more} more waiting', {'more': more}),
               style: text.titleLarge?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
         ],

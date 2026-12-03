@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
 import '../../../app/theme.dart';
 import '../../../core/constants.dart';
@@ -104,7 +105,7 @@ class _Hero extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          AppText.siteName,
+          context.tr(AppText.siteName),
           style: text.titleMedium?.copyWith(color: scheme.secondary, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 10),
@@ -115,7 +116,7 @@ class _Hero extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              'Know your place\nin line.',
+              context.tr('Know your place\nin line.'),
               style: text.displayLarge?.copyWith(
                 fontSize: wide ? (size.width * 0.06).clamp(56.0, 132.0) : 42.0,
                 height: 1.0,
@@ -126,8 +127,8 @@ class _Hero extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         Text(
-          'Book a visit and follow your queue number online. '
-          'No phone? Register at the RHU desk and watch the queue display.',
+          context.tr('Book a visit and follow your queue number online. '
+          'No phone? Register at the RHU desk and watch the queue display.'),
           textAlign: TextAlign.justify,
           style: text.bodyLarge?.copyWith(fontSize: wide ? (size.width * 0.013).clamp(17.0, 24.0) : 17),
         ),
@@ -137,7 +138,7 @@ class _Hero extends StatelessWidget {
     final patient = _Door(
       side: LandingSide.patient,
       hovered: side,
-      title: 'Patient',
+      title: context.tr('Patient'),
       description: 'Book a visit, get a queue number and follow it.',
       icon: Icons.person_outline,
       background: Palette.teal,
@@ -152,7 +153,7 @@ class _Hero extends StatelessWidget {
     final staff = _Door(
       side: LandingSide.staff,
       hovered: side,
-      title: 'Admin / Staff',
+      title: context.tr('Admin / Staff'),
       description: 'Run the queue and view the barangay map. Authorized RHU personnel only.',
       icon: Icons.badge_outlined,
       background: Palette.ink,
@@ -167,7 +168,7 @@ class _Hero extends StatelessWidget {
 
     final choose = Semantics(
       header: true,
-      child: Text('Choose how you will use IntakeQueue', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+      child: Text(context.tr('Choose how you will use IntakeQueue'), style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
     );
 
     if (!wide) {
@@ -278,13 +279,13 @@ class _Door extends StatelessWidget {
             ExcludeSemantics(child: Icon(icon, color: foreground, size: 30)),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(title, style: text.headlineMedium?.copyWith(color: foreground)),
+              child: Text(context.tr(title), style: text.headlineMedium?.copyWith(color: foreground)),
             ),
           ],
         ),
         const SizedBox(height: 6),
         Text(
-          description,
+          context.tr(description),
           textAlign: TextAlign.justify,
           style: text.bodyLarge?.copyWith(color: foreground),
         ),
@@ -294,7 +295,7 @@ class _Door extends StatelessWidget {
       FilledButton(
         style: FilledButton.styleFrom(backgroundColor: button, foregroundColor: onButton).copyWith(side: focus),
         onPressed: () => context.go(enter),
-        child: Text(enterLabel),
+        child: Text(context.tr(enterLabel)),
       ),
       TextButton(
         style: TextButton.styleFrom(
@@ -303,7 +304,7 @@ class _Door extends StatelessWidget {
         ).copyWith(side: focus),
         onPressed: () => context.go(create),
         child: Text(
-          createLabel,
+          context.tr(createLabel),
           style: TextStyle(decoration: TextDecoration.underline, decorationColor: foreground),
         ),
       ),
@@ -334,7 +335,8 @@ class _Door extends StatelessWidget {
                   children: [
                     Expanded(child: words),
                     const SizedBox(width: 24),
-                    actions,
+                    // Longer words (Filipino) wrap inside the buttons instead of pushing the words out of the door.
+                    ConstrainedBox(constraints: const BoxConstraints(maxWidth: 230), child: actions),
                   ],
                 )
               : Column(
@@ -376,18 +378,18 @@ class _TwoSides extends StatelessWidget {
     Widget side(String label, String value) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: bold),
-        Text(value, textAlign: TextAlign.justify, style: text.bodyLarge),
+        Text(context.tr(label), style: bold),
+        Text(context.tr(value), textAlign: TextAlign.justify, style: text.bodyLarge),
       ],
     );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('One system, two sides', style: text.headlineLarge),
+        Text(context.tr('One system, two sides'), style: text.headlineLarge),
         const SizedBox(height: 12),
         Text(
-          'Patients and staff work from the same records, so both sides agree.',
+          context.tr('Patients and staff work from the same records, so both sides agree.'),
           textAlign: TextAlign.justify,
           style: text.bodyLarge,
         ),
@@ -400,7 +402,7 @@ class _TwoSides extends StatelessWidget {
                 ? Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(flex: 4, child: Text(name, style: text.headlineSmall)),
+                      Expanded(flex: 4, child: Text(context.tr(name), style: text.headlineSmall)),
                       Expanded(flex: 4, child: side('Patient', patient)),
                       const SizedBox(width: 32),
                       Expanded(flex: 4, child: side('Admin / Staff', staff)),
@@ -409,7 +411,7 @@ class _TwoSides extends StatelessWidget {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(name, style: text.headlineSmall),
+                      Text(context.tr(name), style: text.headlineSmall),
                       const SizedBox(height: 10),
                       side('Patient', patient),
                       const SizedBox(height: 10),
@@ -443,12 +445,17 @@ class _Help extends StatelessWidget {
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Questions before you start', style: text.headlineLarge),
+        Text(context.tr('Questions before you start'), style: text.headlineLarge),
         const SizedBox(height: 16),
         OutlinedButton.icon(
           onPressed: () => context.go(Routes.display),
           icon: const Icon(Icons.tv_outlined),
-          label: const Text('Open the queue display'),
+          label: Text(context.tr('Open the queue display')),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: () => context.go(Routes.help),
+          child: Text(context.tr('More help: booking, queue numbers, privacy')),
         ),
       ],
     );
@@ -460,8 +467,8 @@ class _Help extends StatelessWidget {
             childrenPadding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
             expandedAlignment: Alignment.centerLeft,
             shape: const Border(),
-            title: Text(question, style: text.titleLarge),
-            children: [Text(answer, textAlign: TextAlign.justify, style: text.bodyLarge)],
+            title: Text(context.tr(question), style: text.titleLarge),
+            children: [Text(context.tr(answer), textAlign: TextAlign.justify, style: text.bodyLarge)],
           ),
       ],
     );
@@ -511,7 +518,7 @@ class _Footer extends StatelessWidget {
                 for (final (i, line) in _lines.indexed) ...[
                   if (i > 0) const SizedBox(width: 48),
                   Expanded(
-                    child: Text(line, textAlign: TextAlign.justify, style: style),
+                    child: Text(context.tr(line), textAlign: TextAlign.justify, style: style),
                   ),
                 ],
               ],
@@ -522,7 +529,7 @@ class _Footer extends StatelessWidget {
                 for (final line in _lines)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(line, textAlign: TextAlign.justify, style: style),
+                    child: Text(context.tr(line), textAlign: TextAlign.justify, style: style),
                   ),
               ],
             ),

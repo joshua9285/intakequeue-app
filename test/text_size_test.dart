@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intakequeue_app/app/app.dart';
 import 'package:intakequeue_app/app/routes.dart';
 import 'package:intakequeue_app/app/session.dart';
+import 'package:intakequeue_app/core/i18n/language.dart';
 import 'package:intakequeue_app/data/models/staff_role.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +22,7 @@ void main() {
     'staff log in': (guest, Routes.staffLogin),
     'staff register': (guest, Routes.staffRegister),
     'public display': (guest, Routes.display),
+    'help': (guest, Routes.help),
     'reset password': (const SessionSnapshot.recovering(), Routes.resetPassword),
     for (final p in [
       Routes.patient,
@@ -61,21 +63,26 @@ void main() {
       'staff $p': (staffSession(StaffRole.admin), p),
   };
 
-  for (final cfg in [(const Size(320, 640), 1.0), (const Size(360, 740), 2.0), (const Size(1280, 800), 2.0)]) {
-    pages.forEach((name, spec) {
-      testWidgets('$name fits at ${cfg.$1.width.toInt()} wide, text ${(cfg.$2 * 100).toInt()}%', (t) async {
-        SharedPreferences.setMockInitialValues({});
-        t.view.physicalSize = cfg.$1;
-        t.view.devicePixelRatio = 1;
-        t.platformDispatcher.textScaleFactorTestValue = cfg.$2;
-        addTearDown(t.view.reset);
-        addTearDown(t.platformDispatcher.clearAllTestValues);
-        await t.pumpWidget(IntakeQueueApp(session: FakeSession(spec.$1)));
-        await t.pumpAndSettle();
-        GoRouter.of(t.element(find.byType(Scaffold).first)).go(spec.$2);
-        await t.pumpAndSettle(const Duration(milliseconds: 100));
-        expect(t.takeException(), isNull, reason: 'layout overflow or error');
+  // Filipino sentences are longer than English ones, so the patient and public pages are measured in both.
+  for (final language in [AppLanguage.english, AppLanguage.filipino]) {
+    for (final cfg in [(const Size(320, 640), 1.0), (const Size(360, 740), 2.0), (const Size(1280, 800), 2.0)]) {
+      pages.forEach((name, spec) {
+        if (language == AppLanguage.filipino && name.startsWith('staff')) return; // English only
+        final suffix = language == AppLanguage.filipino ? ' in Filipino' : '';
+        testWidgets('$name fits at ${cfg.$1.width.toInt()} wide, text ${(cfg.$2 * 100).toInt()}%$suffix', (t) async {
+          SharedPreferences.setMockInitialValues({});
+          t.view.physicalSize = cfg.$1;
+          t.view.devicePixelRatio = 1;
+          t.platformDispatcher.textScaleFactorTestValue = cfg.$2;
+          addTearDown(t.view.reset);
+          addTearDown(t.platformDispatcher.clearAllTestValues);
+          await t.pumpWidget(IntakeQueueApp(session: FakeSession(spec.$1), language: LanguageController(language)));
+          await t.pumpAndSettle();
+          GoRouter.of(t.element(find.byType(Scaffold).first)).go(spec.$2);
+          await t.pumpAndSettle(const Duration(milliseconds: 100));
+          expect(t.takeException(), isNull, reason: 'layout overflow or error');
+        });
       });
-    });
+    }
   }
 }

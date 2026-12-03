@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/i18n/language.dart';
 import '../core/widgets/confirm_log_out.dart';
 import '../core/widgets/message_page.dart';
 import '../core/widgets/public_bar.dart';
@@ -18,6 +19,8 @@ import '../features/admin/simulated_data/simulated_data_screen.dart';
 import '../features/admin/staff_accounts/staff_accounts_screen.dart';
 import '../features/admin/stations/stations_screen.dart';
 import '../data/repositories/desk_source.dart';
+import '../data/repositories/help_source.dart';
+import '../data/repositories/sample_help_source.dart';
 import '../data/repositories/my_queue_repository.dart';
 import '../data/repositories/queue_fix_source.dart';
 import '../data/repositories/patient_portal_repository.dart';
@@ -35,6 +38,7 @@ import '../features/patient/booking/book_appointment_screen.dart';
 import '../features/patient/dashboard/patient_dashboard_screen.dart';
 import '../features/patient/family/family_member_screen.dart';
 import '../features/patient/family/family_screen.dart';
+import '../features/patient/help/help_screen.dart';
 import '../features/patient/landing/landing_screen.dart';
 import '../features/patient/privacy/privacy_requests_screen.dart';
 import '../features/patient/profile/profile_screen.dart';
@@ -73,7 +77,7 @@ import 'theme.dart';
 /// [queue] feeds the staff station queue; [desk] feeds the front desk tabs; [fixes] feeds Exceptions and Corrections;
 /// [records] feeds Serving a patient (each station's record); [ownPassword] feeds Set your password;
 /// [reports] feeds the dashboard, the barangay map and the possible trends;
-/// [admin] feeds the admin pages; [passwordReset] feeds forgot password and the reset page.
+/// [admin] feeds the admin pages; [passwordReset] feeds forgot password and the reset page; [help] feeds the Help page.
 GoRouter buildRouter(
   SessionController session, {
   required DisplaySource display,
@@ -87,6 +91,7 @@ GoRouter buildRouter(
   required ReportsSource reports,
   required AdminSource admin,
   required PasswordResetSource passwordReset,
+  HelpSource help = const SampleHelpSource(),
 }) {
   GoRoute page(String path, Widget Function(GoRouterState s) build) =>
       GoRoute(path: path, builder: (context, state) => build(state));
@@ -104,12 +109,13 @@ GoRouter buildRouter(
     routes: [
       // ---------------------------------------------------------- public
       page(Routes.landing, (_) => const LandingScreen()),
+      page(Routes.help, (_) => _Plain(bar: true, child: HelpScreen(source: help))),
       page(Routes.login, (_) => const LoginScreen()),
       page(Routes.register, (_) => const RegisterScreen()),
       page(Routes.forgotPassword, (_) => ForgotPasswordScreen(source: passwordReset)),
       page(Routes.resetPassword, (_) => ResetPasswordScreen(source: passwordReset)),
-      page(Routes.staffLogin, (_) => const StaffLoginScreen()),
-      page(Routes.staffRegister, (_) => const StaffRegisterScreen()),
+      page(Routes.staffLogin, (_) => const EnglishOnly(child: StaffLoginScreen())),
+      page(Routes.staffRegister, (_) => const EnglishOnly(child: StaffRegisterScreen())),
       page(Routes.patientSetup, (_) => const PatientSetupScreen()),
       // Public display: dark theme, no login. All stations, or one station per TV.
       GoRoute(

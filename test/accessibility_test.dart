@@ -53,6 +53,7 @@ void main() {
     'forgot password': (const SessionSnapshot.guest(), Routes.forgotPassword),
     'staff log in': (const SessionSnapshot.guest(), Routes.staffLogin),
     'public display': (const SessionSnapshot.guest(), Routes.display),
+    'help': (const SessionSnapshot.guest(), Routes.help),
     'reset password': (const SessionSnapshot.recovering(), Routes.resetPassword),
     'patient home': (const SessionSnapshot.patient(), Routes.patient),
     'book': (const SessionSnapshot.patient(), Routes.patientBook),

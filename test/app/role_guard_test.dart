@@ -20,6 +20,7 @@ void main() {
       for (final s in [guest, patient, admin, desk, nurse]) {
         expect(go(Routes.landing, s), isNull);
         expect(go(Routes.display, s), isNull);
+        expect(go(Routes.help, s), isNull, reason: 'help is public for everyone');
         expect(go(Routes.displayFor('VITALS'), s), isNull);
       }
     });

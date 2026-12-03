@@ -5,6 +5,8 @@
 /// `visit_purposes`, `rhu_hours`, `calendar_exceptions`, `user_profiles` and `get_slot_availability()`.
 library;
 
+import '../../core/i18n/language.dart';
+
 /// A message that is safe to show the patient as it is (the database words its own rule errors plainly).
 class PortalException implements Exception {
   const PortalException(this.message);
@@ -60,9 +62,11 @@ class Person {
   bool isMinorOn(DateTime today) => (ageOn(today) ?? 99) < 18;
 
   /// "Adult" or "Below 18", as the preview shows. Exact birthdates are not needed on a list.
-  String ageGroupOn(DateTime today) => birthdate == null ? '' : (isMinorOn(today) ? 'Below 18' : 'Adult');
+  String ageGroupOn(DateTime today) => birthdate == null ? '' : translate(isMinorOn(today) ? 'Below 18' : 'Adult');
 
-  String get relationshipLabel => switch (relationship) {
+  String get relationshipLabel => translate(_relationshipWords);
+
+  String get _relationshipWords => switch (relationship) {
     'self' => 'Myself',
     'child' => 'Child',
     'spouse' => 'Spouse',

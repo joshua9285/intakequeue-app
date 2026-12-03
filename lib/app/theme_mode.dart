@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/i18n/language.dart';
+
 /// Light, dark, or the same as the device. The choice is remembered in this browser.
 class ThemeController extends ValueNotifier<ThemeMode> {
   ThemeController([super.value = ThemeMode.system]);
@@ -47,7 +49,7 @@ class ThemeButton extends StatelessWidget {
     final controller = ThemeScope.of(context);
     if (controller == null) return const SizedBox.shrink();
     return PopupMenuButton<ThemeMode>(
-      tooltip: 'Light or dark mode',
+      tooltip: context.tr('Light or dark mode'),
       position: PopupMenuPosition.under,
       icon: Icon(
         Theme.of(context).brightness == Brightness.dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
@@ -59,7 +61,11 @@ class ThemeButton extends StatelessWidget {
             value: mode,
             checked: controller.value == mode,
             child: Row(
-              children: [Icon(icon), const SizedBox(width: 12), Flexible(child: Text(label))],
+              children: [
+                Icon(icon),
+                const SizedBox(width: 12),
+                Flexible(child: Text(context.tr(label))),
+              ],
             ),
           ),
       ],

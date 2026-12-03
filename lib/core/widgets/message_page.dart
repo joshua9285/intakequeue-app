@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../i18n/language.dart';
 import 'public_bar.dart';
 
 /// A full-page message with one action: not found, not allowed, account disabled.
@@ -38,14 +39,14 @@ class MessagePage extends StatelessWidget {
                 Icon(icon, size: 56, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(height: 16),
                 Text(
-                  title,
+                  context.tr(title),
                   style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                Text(message, style: text.bodyLarge, textAlign: TextAlign.justify),
+                Text(context.tr(message), style: text.bodyLarge, textAlign: TextAlign.justify),
                 const SizedBox(height: 24),
-                FilledButton(onPressed: onAction ?? () => context.go(actionRoute ?? '/'), child: Text(actionLabel)),
+                FilledButton(onPressed: onAction ?? () => context.go(actionRoute ?? '/'), child: Text(context.tr(actionLabel))),
               ],
             ),
           ),

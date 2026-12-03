@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
+import '../i18n/language.dart';
 import '../../app/session.dart';
 import '../utils/validators.dart';
 import 'app_notice.dart';
@@ -59,24 +60,24 @@ class _LoginFormState extends State<LoginForm> {
             TextFormField(
               key: const Key('login-email'),
               controller: _email,
-              decoration: const InputDecoration(
-                labelText: 'Email, mobile number or username',
+              decoration: InputDecoration(
+                labelText: context.tr('Email, mobile number or username'),
                 prefixIcon: Icon(Icons.person_outline),
               ),
               keyboardType: TextInputType.emailAddress,
               autofillHints: const [AutofillHints.username],
               textInputAction: TextInputAction.next,
-              validator: (v) => Validators.required(v, label: 'Email, mobile number or username'),
+              validator: (v) => Validators.required(v, label: context.tr('Email, mobile number or username')),
             ),
             const SizedBox(height: 14),
             TextFormField(
               key: const Key('login-password'),
               controller: _password,
               decoration: InputDecoration(
-                labelText: 'Password',
+                labelText: context.tr('Password'),
                 prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: IconButton(
-                  tooltip: _showPassword ? 'Hide password' : 'Show password',
+                  tooltip: context.tr(_showPassword ? 'Hide password' : 'Show password'),
                   icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                   onPressed: () => setState(() => _showPassword = !_showPassword),
                 ),
@@ -84,7 +85,7 @@ class _LoginFormState extends State<LoginForm> {
               obscureText: !_showPassword,
               autofillHints: const [AutofillHints.password],
               onFieldSubmitted: (_) => _submit(),
-              validator: (v) => Validators.required(v, label: 'Password'),
+              validator: (v) => Validators.required(v, label: context.tr('Password')),
             ),
             if (_error != null) ...[const SizedBox(height: 12), AppNotice(_error!)],
             const SizedBox(height: 20),
@@ -92,7 +93,7 @@ class _LoginFormState extends State<LoginForm> {
               onPressed: _busy ? null : _submit,
               child: _busy
                   ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(widget.submitLabel),
+                  : Text(context.tr(widget.submitLabel)),
             ),
           ],
         ),

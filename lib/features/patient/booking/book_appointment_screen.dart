@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
 import '../../../app/theme.dart';
 import '../../../core/utils/formatting.dart';
@@ -127,7 +128,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     final scheme = Theme.of(context).colorScheme;
     final catalog = _catalog;
     return PatientPage(
-      title: 'Book an appointment',
+      title: context.tr('Book an appointment'),
       subtitle: catalog == null ? null : 'Step ${_step + 1} of 5: ${_steps[_step]}',
       maxWidth: 760,
       sample: widget.source.isSample,
@@ -146,7 +147,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Semantics(
-                label: 'Step ${_step + 1} of 5',
+                label: context.tr('Step {v} of 5', {'v': _step + 1}),
                 child: LinearProgressIndicator(
                   value: (_step + 1) / 5,
                   minHeight: 6,
@@ -171,11 +172,11 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                             _step--;
                             _stepError = _error = null;
                           }),
-                    child: const Text('Back'),
+                    child: Text(context.tr('Back')),
                   ),
                 FilledButton(
                   onPressed: _busy ? null : (_step == 3 ? _confirm : _next),
-                  child: Text(_step == 3 ? (_busy ? 'Booking...' : 'Confirm appointment') : 'Continue'),
+                  child: Text(_step == 3 ? (_busy ? context.tr('Booking...') : context.tr('Confirm appointment')) : context.tr('Continue')),
                 ),
               ],
             ),
@@ -210,12 +211,12 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     3 => [
       if (_urgent) PageBanner(_urgentText, icon: Icons.warning_amber, strong: true, color: _called(context)),
       SectionCard(
-        title: 'Your booking',
+        title: context.tr('Your booking'),
         children: [
           ..._summary(),
           const SizedBox(height: 12),
           Text(
-            'Bring your reference number and arrive before your turn. You can be marked no-show if you are late.',
+            context.tr('Bring your reference number and arrive before your turn. You can be marked no-show if you are late.'),
             style: Theme.of(context).textTheme.bodyLarge,
           ),
         ],
@@ -237,7 +238,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     final today = rhuToday();
     return [
       SectionCard(
-        title: 'Who is it for?',
+        title: context.tr('Who is it for?'),
         children: [
           RadioGroup<int>(
             groupValue: _person?.id,
@@ -264,16 +265,16 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
               TextButton.icon(
                 onPressed: () => context.go(Routes.patientFamilyNew),
                 icon: const Icon(Icons.person_add_alt),
-                label: const Text('Add a family member'),
+                label: Text(context.tr('Add a family member')),
               ),
               TextButton.icon(
                 onPressed: () => context.go(Routes.patientProfile),
                 icon: const Icon(Icons.badge_outlined),
-                label: const Text('Review my profile'),
+                label: Text(context.tr('Review my profile')),
               ),
             ],
           ),
-          Text('Check that the profile is up to date. It is used on every visit.', style: text.bodyMedium),
+          Text(context.tr('Check that the profile is up to date. It is used on every visit.'), style: text.bodyMedium),
         ],
       ),
     ];
@@ -286,10 +287,10 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     final age = _person?.ageOn(rhuToday());
     return [
       SectionCard(
-        title: 'Why are you visiting?',
+        title: context.tr('Why are you visiting?'),
         children: [
           AppDropdown<String>(
-            label: 'Purpose of the visit',
+            label: context.tr('Purpose of the visit'),
             value: _purpose?.code,
             items: [for (final p in catalog.purposes) (p.code, p.label)],
             onChanged: (code) => setState(() {
@@ -305,7 +306,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
             const SizedBox(height: 14),
             AppDropdown<String>(
               key: ValueKey('service-${_purpose!.code}'),
-              label: 'Service',
+              label: context.tr('Service'),
               value: _serviceId,
               items: [for (final s in catalog.services) (s.id, s.name)],
               onChanged: (id) => setState(() {
@@ -320,7 +321,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
               if (service.description != null) Text(service.description!, style: text.bodyLarge),
               if (service.scheduleNote != null)
                 Text(
-                  'Schedule: ${service.scheduleNote}',
+                  context.tr('Schedule: {scheduleNote}', {'scheduleNote': service.scheduleNote}),
                   style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                 ),
             ],
@@ -342,7 +343,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
               maxLines: 4,
               decoration: InputDecoration(
                 labelText: _purpose!.asksDetails ? 'Details' : 'Details (optional)',
-                helperText: 'Say it in your own words. No medical history is needed here.',
+                helperText: context.tr('Say it in your own words. No medical history is needed here.'),
               ),
             ),
           ],
@@ -375,23 +376,23 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     return [
       if (_urgent) PageBanner(_urgentText, icon: Icons.warning_amber, strong: true, color: _called(context)),
       SectionCard(
-        title: 'You are booked',
+        title: context.tr('You are booked'),
         children: [
-          Text('Reference number', style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
+          Text(context.tr('Reference number'), style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
           Semantics(
-            label: 'Reference number ${booked.referenceNo}',
+            label: context.tr('Reference number {referenceNo}', {'referenceNo': booked.referenceNo}),
             child: Text(booked.referenceNo, style: text.displaySmall?.copyWith(fontWeight: FontWeight.w800)),
           ),
           const SizedBox(height: 4),
-          Text('Present this at the front desk.', style: text.titleMedium),
+          Text(context.tr('Present this at the front desk.'), style: text.titleMedium),
           const SizedBox(height: 12),
           if (booked.queueLabel != null) InfoRow('Queue number', booked.queueLabel!),
           ..._summary(),
           const SizedBox(height: 12),
           Text(
-            '1. Arrive at the RHU on your day.\n'
+            context.tr('1. Arrive at the RHU on your day.\n'
             '2. Staff check your reference number and identity, then check you in.\n'
-            '3. Follow your number on My queue. The estimated turn can move.',
+            '3. Follow your number on My queue. The estimated turn can move.'),
             style: text.bodyLarge,
           ),
           const SizedBox(height: 16),
@@ -399,10 +400,10 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
             spacing: 12,
             runSpacing: 12,
             children: [
-              FilledButton(onPressed: () => context.go(Routes.patient), child: const Text('Go to my home')),
+              FilledButton(onPressed: () => context.go(Routes.patient), child: Text(context.tr('Go to my home'))),
               OutlinedButton(
                 onPressed: () => context.go(Routes.patientAppointments),
-                child: const Text('My appointments'),
+                child: Text(context.tr('My appointments')),
               ),
             ],
           ),

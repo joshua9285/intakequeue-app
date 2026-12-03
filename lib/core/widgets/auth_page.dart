@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../i18n/language.dart';
 import '../../app/routes.dart';
 import '../../app/theme.dart';
 import '../constants.dart';
@@ -85,9 +86,9 @@ class AuthPage extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(header: true, child: Text(title, style: text.headlineLarge)),
+            Semantics(header: true, child: Text(context.tr(title), style: text.headlineLarge)),
             const SizedBox(height: 8),
-            Text(subtitle, textAlign: TextAlign.justify, style: text.bodyLarge),
+            Text(context.tr(subtitle), textAlign: TextAlign.justify, style: text.bodyLarge),
             const SizedBox(height: 24),
             ...children,
           ],
@@ -157,12 +158,12 @@ class _Panel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${side.label} · ${AppText.siteName}',
+          '${context.tr(side.label)} · ${context.tr(AppText.siteName)}',
           style: text.titleMedium?.copyWith(color: white, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 10),
         Text(
-          side.headline,
+          context.tr(side.headline),
           style: text.displayMedium?.copyWith(
             color: white,
             fontSize: (width * 0.036).clamp(30.0, 66.0),
@@ -176,10 +177,10 @@ class _Panel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (step != null && wide)
-          for (final (i, name) in steps.indexed) _StepRow(number: i + 1, name: name, state: i.compareTo(step!)),
+          for (final (i, name) in steps.indexed) _StepRow(number: i + 1, name: context.tr(name), state: i.compareTo(step!)),
         if (step != null && !wide)
           Text(
-            'Step ${step! + 1} of ${steps.length}: ${steps[step!]}',
+            context.tr('Step {number} of {total}: {name}', {'number': step! + 1, 'total': steps.length, 'name': context.tr(steps[step!])}),
             style: text.bodyLarge?.copyWith(color: white, fontWeight: FontWeight.w700),
           ),
         if (showOther)
@@ -193,7 +194,7 @@ class _Panel extends StatelessWidget {
                 ),
             onPressed: () => context.go(side.otherRoute),
             child: Text(
-              side.otherLabel,
+              context.tr(side.otherLabel),
               style: const TextStyle(decoration: TextDecoration.underline, decorationColor: white),
             ),
           ),
@@ -254,7 +255,7 @@ class _StepRow extends StatelessWidget {
               border: Border.all(color: Palette.mist, width: 2),
             ),
             child: state < 0
-                ? const Icon(Icons.check, color: Palette.ink, semanticLabel: 'Done')
+                ? Icon(Icons.check, color: Palette.ink, semanticLabel: context.tr('Done'))
                 : Text(
                     '$number',
                     style: text.titleMedium?.copyWith(
@@ -266,7 +267,7 @@ class _StepRow extends StatelessWidget {
           const SizedBox(width: 16),
           Expanded(
             child: Text(
-              state == 0 ? '$name · now' : name,
+              context.tr(state == 0 ? '$name · now' : name),
               style: text.titleLarge?.copyWith(
                 color: Colors.white,
                 fontWeight: state == 0 ? FontWeight.w700 : FontWeight.w400,

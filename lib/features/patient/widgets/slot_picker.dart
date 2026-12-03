@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/patient_portal_repository.dart';
@@ -74,7 +75,7 @@ class _SlotPickerState extends State<SlotPicker> {
       firstDate: today,
       lastDate: last,
       selectableDayPredicate: (d) => widget.catalog.isOpenDate(d, today),
-      helpText: 'Choose a day',
+      helpText: context.tr('Choose a day'),
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -99,26 +100,26 @@ class _SlotPickerState extends State<SlotPicker> {
           child: OutlinedButton.icon(
             onPressed: _pickDate,
             icon: const Icon(Icons.calendar_today),
-            label: Text(date == null ? 'Choose a day' : _dayLabel(date)),
+            label: Text(date == null ? context.tr('Choose a day') : _dayLabel(date)),
           ),
         ),
         const SizedBox(height: 4),
         Text(
-          'Weekends, holidays and days beyond ${widget.catalog.windowDays} days from today are greyed out.',
+          context.tr('Weekends, holidays and days beyond {windowDays} days from today are greyed out.', {'windowDays': widget.catalog.windowDays}),
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
         if (date == null)
-          Text('Choose a day to see the time slots.', style: text.bodyLarge)
+          Text(context.tr('Choose a day to see the time slots.'), style: text.bodyLarge)
         else if (_error != null)
-          Text(_error!, style: text.bodyLarge?.copyWith(color: scheme.error))
+          Text(context.tr(_error!), style: text.bodyLarge?.copyWith(color: scheme.error))
         else if (_slots == null)
           const Center(child: CircularProgressIndicator())
         else if (_slots!.isEmpty || open == 0)
           Text(
             _slots!.isEmpty
-                ? 'No time slots on this day. Please choose another day.'
-                : 'All time slots are full on this day. Please choose another day.',
+                ? context.tr('No time slots on this day. Please choose another day.')
+                : context.tr('All time slots are full on this day. Please choose another day.'),
             style: text.bodyLarge,
           )
         else ...[
@@ -130,7 +131,7 @@ class _SlotPickerState extends State<SlotPicker> {
                 ChoiceChip(
                   materialTapTargetSize: MaterialTapTargetSize.padded,
                   label: Text(
-                    s.isFull ? '${slotRange(s)} (full)' : '${slotRange(s)} (${s.slotsLeft} left)',
+                    context.tr(s.isFull ? '${slotRange(s)} (full)' : '${slotRange(s)} (${s.slotsLeft} left)'),
                     style: const TextStyle(fontSize: 16),
                   ),
                   selected: _slot?.slotId == s.slotId,
@@ -146,8 +147,8 @@ class _SlotPickerState extends State<SlotPicker> {
           const SizedBox(height: 8),
           Text(
             _slot?.estimatedTime == null
-                ? 'Full slots cannot be chosen.'
-                : 'Estimated turn: ${Fmt.clock(_slot!.estimatedTime!)}',
+                ? context.tr('Full slots cannot be chosen.')
+                : context.tr('Estimated turn: ${Fmt.clock(_slot!.estimatedTime!)}'),
             style: text.bodyLarge,
           ),
         ],
@@ -159,17 +160,18 @@ class _SlotPickerState extends State<SlotPicker> {
 /// "Friday, 5 Dec 2026"
 String _dayLabel(DateTime d) {
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  return '${days[d.weekday - 1]}, ${Fmt.date(d)}';
+  return '${translate(days[d.weekday - 1])}, ${Fmt.date(d)}';
 }
 
 /// "9:00 AM to 10:00 AM"
-String slotRange(SlotOption s) => '${Fmt.clock(s.startsAt)} to ${Fmt.clock(s.endsAt)}';
+String slotRange(SlotOption s) =>
+    translate('{start} to {end}', values: {'start': Fmt.clock(s.startsAt), 'end': Fmt.clock(s.endsAt)});
 
 /// "Today", "Tomorrow" or "Friday, 5 Dec 2026", for lists of bookings.
 String dayLabel(DateTime d, {DateTime? today}) {
   final t = today ?? rhuToday();
   final diff = DateTime(d.year, d.month, d.day).difference(t).inDays;
-  if (diff == 0) return 'Today';
-  if (diff == 1) return 'Tomorrow';
+  if (diff == 0) return translate('Today');
+  if (diff == 1) return translate('Tomorrow');
   return _dayLabel(d);
 }

@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
 import '../../../app/theme.dart';
 import '../../../core/utils/formatting.dart';
@@ -58,7 +59,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     try {
       await action();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr(done))));
     } on PortalException catch (e) {
       if (mounted) setState(() => _actionError = e.message);
     } catch (_) {
@@ -74,11 +75,11 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Cancel ${a.referenceNo}?'),
-        content: const Text('The time slot is given to other patients. You can book again later.'),
+        title: Text(context.tr('Cancel {referenceNo}?', {'referenceNo': a.referenceNo})),
+        content: Text(context.tr('The time slot is given to other patients. You can book again later.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep appointment')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Cancel appointment')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(context.tr('Keep appointment'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(context.tr('Cancel appointment'))),
         ],
       ),
     );
@@ -100,7 +101,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
-          title: Text('Reschedule ${a.referenceNo}'),
+          title: Text(context.tr('Reschedule {referenceNo}', {'referenceNo': a.referenceNo})),
           content: SizedBox(
             width: 520,
             child: SingleChildScrollView(
@@ -109,8 +110,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    '${a.serviceName} for ${a.personName}. The reference number stays the same. '
-                    'A new day gives a new queue number.',
+                    context.tr('${a.serviceName} for ${a.personName}. The reference number stays the same. '
+                    'A new day gives a new queue number.'),
                     style: Theme.of(c).textTheme.bodyLarge,
                   ),
                   const SizedBox(height: 16),
@@ -128,10 +129,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Back')),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(context.tr('Back'))),
             FilledButton(
               onPressed: slot == null ? null : () => Navigator.pop(c, true),
-              child: const Text('Move booking'),
+              child: Text(context.tr('Move booking')),
             ),
           ],
         ),
@@ -157,8 +158,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         if (!a.isUpcoming) a,
     ];
     return PatientPage(
-      title: 'My appointments',
-      subtitle: 'Bookings for you and your family.',
+      title: context.tr('My appointments'),
+      subtitle: context.tr('Bookings for you and your family.'),
       sample: widget.source.isSample,
       children: [
         Align(
@@ -166,7 +167,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           child: FilledButton.icon(
             onPressed: () => context.go(Routes.patientBook),
             icon: const Icon(Icons.add),
-            label: const Text('Book an appointment'),
+            label: Text(context.tr('Book an appointment')),
           ),
         ),
         const SizedBox(height: 16),
@@ -182,10 +183,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           )
         else ...[
           SectionCard(
-            title: 'Upcoming',
+            title: context.tr('Upcoming'),
             children: [
               if (upcoming.isEmpty)
-                Text('Nothing upcoming.', style: Theme.of(context).textTheme.bodyLarge)
+                Text(context.tr('Nothing upcoming.'), style: Theme.of(context).textTheme.bodyLarge)
               else
                 for (final a in upcoming)
                   _AppointmentTile(a: a, busy: _busy, onReschedule: () => _reschedule(a), onCancel: () => _cancel(a)),
@@ -193,7 +194,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           ),
           if (past.isNotEmpty)
             SectionCard(
-              title: 'Past',
+              title: context.tr('Past'),
               children: [for (final a in past) _AppointmentTile(a: a, busy: _busy)],
             ),
         ],
@@ -239,7 +240,8 @@ class _AppointmentTile extends StatelessWidget {
           const SizedBox(height: 8),
           Text('${a.personName} · ${dayLabel(a.date)}, ${Fmt.clock(a.startsAt)}', style: text.bodyLarge),
           Text(
-            'Reference ${a.referenceNo}${a.queueLabel == null ? '' : ' · Queue number ${a.queueLabel}'}',
+            context.tr('Reference {number}', {'number': a.referenceNo}) +
+                (a.queueLabel == null ? '' : ' · ${context.tr('Queue number {number}', {'number': a.queueLabel})}'),
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           ),
           if (a.needsReschedule && a.canChange) ...[
@@ -259,9 +261,9 @@ class _AppointmentTile extends StatelessWidget {
                 FilledButton.tonalIcon(
                   onPressed: busy ? null : onReschedule,
                   icon: const Icon(Icons.edit_calendar_outlined),
-                  label: const Text('Reschedule'),
+                  label: Text(context.tr('Reschedule')),
                 ),
-                TextButton(onPressed: busy ? null : onCancel, child: const Text('Cancel')),
+                TextButton(onPressed: busy ? null : onCancel, child: Text(context.tr('Cancel'))),
               ],
             ),
           ],

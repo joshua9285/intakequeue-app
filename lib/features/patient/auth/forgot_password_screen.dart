@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
 import '../../../core/utils/reset_throttle.dart';
 import '../../../core/utils/validators.dart';
@@ -133,12 +134,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final expired = Uri.base.queryParameters['error_code'] == 'otp_expired';
     return AuthPage(
       side: AuthSide.patient,
-      title: 'Forgot your password?',
-      subtitle: 'Enter the email you signed up with. We will send a link to choose a new password.',
+      title: context.tr('Forgot your password?'),
+      subtitle: context.tr('Enter the email you signed up with. We will send a link to choose a new password.'),
       showOther: false,
       children: [
         if (expired) ...[
-          const AppNotice('That reset link has expired or was already used. Ask for a new one below.'),
+          AppNotice(context.tr('That reset link has expired or was already used. Ask for a new one below.')),
           const SizedBox(height: 16),
         ],
         Form(
@@ -154,9 +155,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   autofillHints: const [AutofillHints.email],
                   textInputAction: TextInputAction.done,
                   maxLength: 254,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    helperText: 'Patients and staff use the same page.',
+                  decoration: InputDecoration(
+                    labelText: context.tr('Email'),
+                    helperText: context.tr('Patients and staff use the same page.'),
                     counterText: '',
                   ),
                   validator: _check,
@@ -169,9 +170,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   child: _sending
                       ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                       : Text(
-                          _wait > 0
+                          context.tr(_wait > 0
                               ? 'Send again in ${_wait}s'
-                              : (sentTo == null ? 'Send reset link' : 'Send the link again'),
+                              : (sentTo == null ? context.tr('Send reset link') : context.tr('Send the link again'))),
                         ),
                 ),
               ],
@@ -189,8 +190,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                'If an account exists for $sentTo, a link to reset the password is on its way. '
-                'It works once and expires soon. Check your spam folder too.',
+                context.tr('If an account exists for $sentTo, a link to reset the password is on its way. '
+                'It works once and expires soon. Check your spam folder too.'),
                 textAlign: TextAlign.justify,
                 style: text.bodyMedium,
               ),
@@ -199,12 +200,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         ],
         const SizedBox(height: 8),
         Text(
-          'Never share the link. RHU staff will never ask for your password.',
+          context.tr('Never share the link. RHU staff will never ask for your password.'),
           textAlign: TextAlign.justify,
           style: text.bodySmall,
         ),
         const Divider(height: 28),
-        TextButton(onPressed: () => context.go(Routes.login), child: const Text('Back to log in')),
+        TextButton(onPressed: () => context.go(Routes.login), child: Text(context.tr('Back to log in'))),
       ],
     );
   }
