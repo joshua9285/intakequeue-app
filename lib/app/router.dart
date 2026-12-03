@@ -161,7 +161,10 @@ GoRouter buildRouter(
           page(Routes.staff, (_) => StationQueueScreen(source: queue)),
           page(Routes.desk, (_) => DeskScreen(source: desk)),
           page(Routes.deskCheckIn, (s) => CheckInScreen(source: desk, reference: s.uri.queryParameters['ref'])),
-          page(Routes.deskWalkIn, (_) => const WalkInScreen()),
+          page(
+            Routes.deskWalkIn,
+            (s) => WalkInScreen(source: desk, patientId: int.tryParse(s.uri.queryParameters['patient'] ?? '')),
+          ),
           page(Routes.deskCloseDay, (_) => const CloseDayScreen()),
           page(
             '/staff/station/:stationId',
