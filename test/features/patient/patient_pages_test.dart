@@ -512,6 +512,9 @@ void main() {
       await tester.enterText(find.widgetWithText(TextFormField, 'Type it again'), 'other');
       await _tapButton(tester, 'Change password');
       expect(find.text('Use at least 8 characters'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextFormField, 'New password'), 'onlyletters');
+      await _tapButton(tester, 'Change password');
+      expect(find.text('Use at least one letter and one number'), findsOneWidget);
       expect(find.text('The two passwords do not match'), findsOneWidget);
 
       await tester.enterText(find.widgetWithText(TextFormField, 'New password'), 'longenough1');

@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants.dart';
+import '../core/widgets/account_created.dart';
 import '../core/widgets/idle_guard.dart';
 import '../data/repositories/connection_watch.dart';
 import '../data/repositories/desk_source.dart';
@@ -100,8 +101,33 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
     passwordReset: widget.passwordReset ?? SamplePasswordResetSource(),
   );
 
+  bool _popupOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.session.addListener(_showAccountCreated);
+    _showAccountCreated();
+  }
+
+  /// Shows the "Account created" popup once, after the router has opened the right page.
+  void _showAccountCreated() {
+    if (_popupOpen || !widget.session.accountCreated) return;
+    _popupOpen = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final context = _router.routerDelegate.navigatorKey.currentContext;
+      final seen = context != null && context.mounted && await showAccountCreated(context, widget.session.snapshot);
+      _popupOpen = false;
+      if (!mounted) return;
+      // A page change can take the popup away before it is read: then it is shown again.
+      seen ? await widget.session.accountCreatedSeen() : _showAccountCreated();
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
   @override
   void dispose() {
+    widget.session.removeListener(_showAccountCreated);
     _router.dispose();
     super.dispose();
   }

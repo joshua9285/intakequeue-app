@@ -13,6 +13,9 @@ class AuthRepository {
 
   Session? get currentSession => _client.auth.currentSession;
 
+  /// The account made by the last [signUp] in this tab.
+  String? newUserId;
+
   Stream<AuthState> get authChanges => _client.auth.onAuthStateChange;
 
   /// Email goes straight to Supabase Auth. A mobile number or username goes through the `login`
@@ -47,6 +50,7 @@ class AuthRepository {
     if (response.session == null && (response.user?.identities?.isEmpty ?? false)) {
       throw const AuthException('User already registered', code: 'user_already_exists');
     }
+    newUserId = response.user?.id;
     return response.session != null;
   }
 

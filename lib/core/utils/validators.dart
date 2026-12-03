@@ -45,6 +45,7 @@ class Validators {
     final v = value ?? '';
     if (v.length < PasswordRules.minLength) return 'Use at least ${PasswordRules.minLength} characters';
     if (v.length > PasswordRules.maxLength) return 'Use at most ${PasswordRules.maxLength} characters';
+    if (!PasswordRules.hasLetterAndNumber(v)) return 'Use at least one letter and one number';
     final unmet = PasswordRules.check(v).where((c) => !c.met);
     return unmet.isEmpty ? null : 'Needs: ${unmet.first.label.toLowerCase()}';
   }
