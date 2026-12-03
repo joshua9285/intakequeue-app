@@ -5,6 +5,7 @@ import '../i18n/language.dart';
 import '../../app/session.dart';
 import '../utils/validators.dart';
 import 'app_notice.dart';
+import 'resend_confirmation.dart';
 
 /// Log in form (email, mobile number or username) used by the patient login (Fig. 2) and the staff login (Fig. 7).
 /// After a successful sign-in the role guard sends the user to the right home page.
@@ -25,6 +26,9 @@ class _LoginFormState extends State<LoginForm> {
   bool _showPassword = false;
   String? _error;
 
+  /// What was typed when log in was refused because the email is not confirmed yet.
+  String? _notConfirmed;
+
   @override
   void dispose() {
     _email.dispose();
@@ -36,12 +40,17 @@ class _LoginFormState extends State<LoginForm> {
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _busy = true;
-      _error = null;
+      _error = _notConfirmed = null;
     });
     try {
       await SessionScope.of(context).signIn(identifier: _email.text, password: _password.text);
     } on AuthException catch (e) {
-      if (mounted) setState(() => _error = authMessage(e));
+      if (mounted) {
+        setState(() {
+          _error = authMessage(e);
+          if (e.code == 'email_not_confirmed') _notConfirmed = _email.text.trim();
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _error = 'Could not log in. Check your internet connection and try again.');
     } finally {
@@ -95,6 +104,14 @@ class _LoginFormState extends State<LoginForm> {
                   ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
                   : Text(context.tr(widget.submitLabel)),
             ),
+            // A Form inside this one keeps its own check, so an empty email here never blocks logging in.
+            if (_notConfirmed != null) ...[
+              const SizedBox(height: 20),
+              ResendConfirmation(
+                key: ValueKey(_notConfirmed),
+                email: _notConfirmed!.contains('@') ? _notConfirmed : null,
+              ),
+            ],
           ],
         ),
       ),

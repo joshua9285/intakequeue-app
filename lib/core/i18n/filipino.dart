@@ -250,7 +250,22 @@ const filipino = <String, String>{
       'Walang na-save. Maaari ka pa ring asikasuhin bilang walk-in sa RHU.',
   'Your login first. Your basic information comes next.':
       'Una ang iyong login. Susunod ang iyong pangunahing impormasyon.',
-  'Open the link we sent in this browser to confirm your email and continue. On another device, log in after opening it.': 'Buksan sa browser na ito ang link na ipinadala namin para kumpirmahin ang iyong email at magpatuloy. Kung sa ibang device, mag-log in pagkatapos itong buksan.',
+  'We sent a link to {email}. Open it in this browser to confirm your email and continue. On another device, log in after opening it.': 'Nagpadala kami ng link sa {email}. Buksan ito sa browser na ito para kumpirmahin ang iyong email at magpatuloy. Kung sa ibang device, mag-log in pagkatapos itong buksan.',
+  'No email? Look in the spam folder first. The link works for one hour.':
+      'Walang email? Tingnan muna ang spam folder. Isang oras lang gumagana ang link.',
+  'Email used to sign up': 'Email na ginamit sa pag-sign up',
+  'If {email} is waiting to be confirmed, a new link is on its way. Use the newest email.':
+      'Kung hinihintay pang makumpirma ang {email}, papunta na ang bagong link. Gamitin ang pinakabagong email.',
+  'A link was just sent. Wait a minute before asking again.':
+      'Kapapadala lang ng link. Maghintay ng isang minuto bago humiling muli.',
+  'A link was just sent. Wait 1 minute before asking again.':
+      'Kapapadala lang ng link. Maghintay ng 1 minuto bago humiling muli.',
+  'A link was just sent. Wait {minutes} minutes before asking again.':
+      'Kapapadala lang ng link. Maghintay ng {minutes} minuto bago humiling muli.',
+  'The link could not be sent. Try again in a few minutes.':
+      'Hindi naipadala ang link. Subukan muli pagkaraan ng ilang minuto.',
+  'The link could not be sent. Check your internet connection and try again.':
+      'Hindi naipadala ang link. Tingnan ang iyong internet connection at subukan muli.',
   'I agree': 'Sumasang-ayon ako',
   'I do not agree': 'Hindi ako sumasang-ayon',
   'The two passwords are not the same': 'Hindi magkapareho ang dalawang password',

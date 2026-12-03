@@ -15,8 +15,8 @@ class CreateAccountForm extends StatefulWidget {
 
   final bool isStaff;
 
-  /// Called when the account is made but its email must be confirmed before logging in.
-  final VoidCallback onConfirmEmail;
+  /// Called with the email when the account is made but the email must be confirmed before logging in.
+  final ValueChanged<String> onConfirmEmail;
 
   @override
   State<CreateAccountForm> createState() => _CreateAccountFormState();
@@ -63,7 +63,7 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
             );
       final loggedIn = await SessionScope.of(context).signUp(account);
       // When logged in, the role guard opens the next page by itself.
-      if (!loggedIn && mounted) widget.onConfirmEmail();
+      if (!loggedIn && mounted) widget.onConfirmEmail(account.email.trim());
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = authMessage(e));
     } catch (_) {

@@ -72,6 +72,9 @@ abstract class SessionController extends ChangeNotifier {
   /// Makes an account. True when it is logged in at once; false when the email must be confirmed first.
   Future<bool> signUp(NewAccount account);
 
+  /// Sends the confirmation link again to an email not confirmed yet.
+  Future<void> resendConfirmation(String email);
+
   /// Reads the profile again, for example after the basic information is saved.
   Future<void> refresh();
 
@@ -204,6 +207,9 @@ class SupabaseSessionController extends SessionController {
     if (loggedIn) await _reload();
     return loggedIn;
   }
+
+  @override
+  Future<void> resendConfirmation(String email) => _auth.resendConfirmation(email);
 
   @override
   Future<void> refresh() => _reload();

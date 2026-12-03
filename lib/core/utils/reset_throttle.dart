@@ -1,16 +1,19 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Slows down "send reset link" on this browser: a wait between requests and a limit per hour.
+/// Slows down "send reset link" and "send the link again" (new account) on this browser: a wait between requests
+/// and a limit per hour.
 ///
 /// This is a courtesy and a brake on accidents and lazy abuse, nothing more: anyone can clear browser
 /// storage or call the server directly. The real limit is the one in Supabase Auth (email rate limit),
 /// which the screen also handles. Both are on purpose.
 class ResetThrottle {
-  ResetThrottle({DateTime Function()? now}) : _now = now ?? DateTime.now;
+  ResetThrottle({DateTime Function()? now, this.key = 'reset_link_requests'}) : _now = now ?? DateTime.now;
 
   static const cooldown = Duration(seconds: 60);
   static const maxPerHour = 5;
-  static const _key = 'reset_link_requests';
+
+  /// Where the times are kept; each kind of link has its own.
+  final String key;
 
   final DateTime Function() _now;
 
@@ -40,7 +43,7 @@ class ResetThrottle {
       final prefs = await SharedPreferences.getInstance();
       final cutoff = _now().subtract(const Duration(hours: 1));
       final times =
-          (prefs.getStringList(_key) ?? [])
+          (prefs.getStringList(key) ?? [])
               .map((s) => DateTime.fromMillisecondsSinceEpoch(int.tryParse(s) ?? 0))
               .where((t) => t.isAfter(cutoff) && !t.isAfter(_now()))
               .toList()
@@ -54,7 +57,7 @@ class ResetThrottle {
   Future<void> _save(List<DateTime> times) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_key, [for (final t in times) '${t.millisecondsSinceEpoch}']);
+      await prefs.setStringList(key, [for (final t in times) '${t.millisecondsSinceEpoch}']);
     } catch (_) {
       // Nothing to do; see the note above.
     }

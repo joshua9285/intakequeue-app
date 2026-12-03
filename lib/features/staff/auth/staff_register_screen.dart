@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/routes.dart';
 import '../../../core/widgets/auth_page.dart';
 import '../../../core/widgets/create_account_form.dart';
+import '../../../core/widgets/resend_confirmation.dart';
 
 /// Staff sign-up (Fig. 7). The account stays pending, with no access, until an admin approves it.
 class StaffRegisterScreen extends StatefulWidget {
@@ -14,7 +15,9 @@ class StaffRegisterScreen extends StatefulWidget {
 }
 
 class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
-  bool _confirmEmail = false;
+  /// The email waiting to be confirmed; null until the account is made.
+  String? _email;
+  bool get _confirmEmail => _email != null;
 
   @override
   Widget build(BuildContext context) => AuthPage(
@@ -23,10 +26,13 @@ class _StaffRegisterScreenState extends State<StaffRegisterScreen> {
     formWidth: 720,
     title: _confirmEmail ? 'Check your email' : 'Create staff account',
     subtitle: _confirmEmail
-        ? 'Open the link we sent in this browser to confirm your email. An admin must also approve the account before you can work.'
+        ? 'We sent a link to $_email. Open it in this browser to confirm your email. An admin must also approve the account before you can work.'
         : 'For authorized RHU personnel only. An admin must approve the account and set your role.',
     children: [
-      if (!_confirmEmail) CreateAccountForm(isStaff: true, onConfirmEmail: () => setState(() => _confirmEmail = true)),
+      if (!_confirmEmail)
+        CreateAccountForm(isStaff: true, onConfirmEmail: (email) => setState(() => _email = email))
+      else
+        ResendConfirmation(email: _email),
       const SizedBox(height: 8),
       TextButton(onPressed: () => context.go(Routes.staffLogin), child: const Text('Back to log in')),
     ],

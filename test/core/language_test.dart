@@ -6,6 +6,7 @@ import 'package:intakequeue_app/app/session.dart';
 import 'package:intakequeue_app/core/i18n/filipino.dart';
 import 'package:intakequeue_app/core/i18n/language.dart';
 import 'package:intakequeue_app/core/utils/validators.dart';
+import 'package:intakequeue_app/core/widgets/resend_confirmation.dart';
 import 'package:intakequeue_app/data/models/staff_role.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -102,6 +103,34 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Galing sa Dela Paz? Mag-book bago bumiyahe papuntang bayan.'), findsOneWidget);
       expect(find.textContaining('Coming from'), findsNothing);
+    });
+
+    testWidgets('a lost confirmation link is asked for again in Filipino', (t) async {
+      SharedPreferences.setMockInitialValues({});
+      const subtitle =
+          'We sent a link to juan@example.com. Open it in this browser to confirm your email and continue. '
+          'On another device, log in after opening it.';
+      expect(
+        translate(subtitle, language: AppLanguage.filipino),
+        startsWith('Nagpadala kami ng link sa juan@example.com.'),
+      );
+      await t.pumpWidget(
+        SessionScope(
+          session: FakeSession(),
+          child: LanguageScope(
+            controller: LanguageController(AppLanguage.filipino),
+            child: const MaterialApp(
+              home: Scaffold(body: ResendConfirmation(email: 'juan@example.com')),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('Ipadala muli ang link'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Kung hinihintay pang makumpirma ang juan@example.com'), findsOneWidget);
+      await t.tap(find.text('Ipadala muli ang link'));
+      await t.pumpAndSettle();
+      expect(find.text('Kapapadala lang ng link. Maghintay ng 1 minuto bago humiling muli.'), findsOneWidget);
     });
 
     testWidgets('English is the default', (t) async {

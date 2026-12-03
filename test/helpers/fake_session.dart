@@ -44,6 +44,12 @@ class FakeSession extends SessionController {
     return signUpLogsIn;
   }
 
+  /// Emails that asked for the confirmation link again.
+  final resent = <String>[];
+
+  @override
+  Future<void> resendConfirmation(String email) async => resent.add(email);
+
   @override
   Future<void> refresh() async => snapshot = const SessionSnapshot.patient();
 
