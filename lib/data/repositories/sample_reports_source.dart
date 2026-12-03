@@ -112,15 +112,15 @@ class SampleReportsSource implements ReportsSource {
   Future<List<WeeklyCount>> weeklyCounts(ReportData data) async => [
     for (final (c, category) in _categories.indexed)
       for (final (b, barangay) in luisianaBarangays.indexed)
-        for (var w = 1; w <= 48; w++)
+        for (var w = 0; w < 152; w++)
           WeeklyCount(
             barangay.name,
             category.$1,
-            2026,
-            w,
+            2024 + w ~/ 52,
+            1 + w % 52,
             (category.$2 *
                     (0.5 + 1.4 * _noise(b, 40)) *
-                    (1.1 + math.sin(w / 7 + category.$3)) *
+                    (1.1 + math.sin(w * math.pi / 26 + category.$3)) *
                     (0.5 + _noise(b * 53 + w, c)))
                 .round(),
           ),

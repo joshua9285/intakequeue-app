@@ -1,0 +1,340 @@
+import 'admin_repository.dart';
+
+/// Made-up admin data in memory, for tests and previews. Nothing reaches the database.
+class SampleAdminSource implements AdminSource {
+  SampleAdminSource({Map<String, List<DbRow>>? tables}) : _tables = tables ?? _sample();
+
+  final Map<String, List<DbRow>> _tables;
+
+  @override
+  bool get isSample => true;
+
+  @override
+  String? get userId => 'sample-admin';
+
+  /// Calls made through [rpc], so tests can check them.
+  final calls = <(String, DbRow)>[];
+
+  @override
+  Future<void> rpc(String name, DbRow params) async => calls.add((name, params));
+
+  @override
+  Future<List<DbRow>> rows(
+    String table, {
+    List<String> orderBy = const [],
+    bool descending = false,
+    int? limit,
+    DbRow equals = const {},
+    (String, List<Object>)? oneOf,
+    (List<String>, String)? search,
+  }) async {
+    var list = [
+      for (final r in _tables[table] ?? const <DbRow>[])
+        if (equals.entries.every((e) => r[e.key] == e.value) &&
+            (oneOf == null || oneOf.$2.contains(r[oneOf.$1])) &&
+            (search == null ||
+                search.$2.trim().isEmpty ||
+                search.$1.any((c) => '${r[c] ?? ''}'.toLowerCase().contains(search.$2.trim().toLowerCase()))))
+          DbRow.from(r),
+    ];
+    for (final c in orderBy.reversed) {
+      list.sort((a, b) => Comparable.compare(a[c] as Comparable, b[c] as Comparable));
+    }
+    if (descending) list = list.reversed.toList();
+    return limit == null || list.length <= limit ? list : list.sublist(0, limit);
+  }
+
+  @override
+  Future<void> insert(String table, DbRow values) async => (_tables[table] ??= []).add(DbRow.from(values));
+
+  @override
+  Future<DbRow> insertReturning(String table, DbRow values) async {
+    final row = DbRow.from(values);
+    row.putIfAbsent('id', () => (_tables[table]?.length ?? 0) + 1);
+    (_tables[table] ??= []).add(row);
+    return DbRow.from(row);
+  }
+
+  @override
+  Future<void> insertAll(String table, List<DbRow> values) async {
+    for (final v in values) {
+      (_tables[table] ??= []).add(DbRow.from(v));
+    }
+  }
+
+  @override
+  Future<void> update(String table, DbRow key, DbRow values) async {
+    final row = _find(table, key);
+    if (row == null) throw const AdminException('Nothing was changed.');
+    row.addAll(values);
+  }
+
+  @override
+  Future<void> delete(String table, DbRow key) async => _tables[table]?.remove(_find(table, key));
+
+  DbRow? _find(String table, DbRow key) {
+    for (final r in _tables[table] ?? const <DbRow>[]) {
+      if (key.entries.every((e) => r[e.key] == e.value)) return r;
+    }
+    return null;
+  }
+}
+
+Map<String, List<DbRow>> _sample() => {
+  'stations': [
+    _station('ST1', 'Vital Signs', 'vital_signs', 1),
+    _station('ST2', 'Assessment', 'assessment', 2),
+    _station('ST3', 'Consultation', 'consultation', 3),
+    _station('ST4', 'Pharmacy', 'pharmacy', 4),
+  ],
+  'services': [
+    _service('SV01', 'General Consultation', 'A', 1),
+    _service('SV02', 'Prenatal Care', 'B', 2),
+    _service('SV03', 'Immunization', 'C', 3),
+  ],
+  'service_stations': [
+    for (final s in ['SV01', 'SV02', 'SV03'])
+      for (final (i, st) in ['ST1', 'ST2', 'ST3', 'ST4'].indexed)
+        {'service_id': s, 'station_id': st, 'step_order': i + 1, 'is_optional': st == 'ST4', 'expected_minutes': null},
+  ],
+  'rhu_hours': [
+    for (var d = 1; d <= 7; d++)
+      {
+        'weekday': d,
+        'is_open': d <= 5,
+        'opens_at': d <= 5 ? '08:00:00' : null,
+        'closes_at': d <= 5 ? '17:00:00' : null,
+        'lunch_start': d <= 5 ? '12:00:00' : null,
+        'lunch_end': d <= 5 ? '13:00:00' : null,
+      },
+  ],
+  'service_schedules': [
+    {
+      'id': 1,
+      'service_id': 'SV01',
+      'weekday': 1,
+      'starts_at': '08:00:00',
+      'ends_at': '16:00:00',
+      'walk_in_capacity': 20,
+      'effective_from': '2026-01-05',
+      'effective_to': null,
+      'is_active': true,
+    },
+  ],
+  'schedule_slots': [
+    {
+      'id': 1,
+      'schedule_id': 1,
+      'starts_at': '08:00:00',
+      'ends_at': '09:00:00',
+      'online_capacity': 6,
+      'is_active': true,
+    },
+    {
+      'id': 2,
+      'schedule_id': 1,
+      'starts_at': '09:00:00',
+      'ends_at': '10:00:00',
+      'online_capacity': 6,
+      'is_active': true,
+    },
+  ],
+  'slot_overrides': <DbRow>[],
+  'calendar_exceptions': <DbRow>[],
+  'priority_groups': [
+    {
+      'priority_group_code': 'senior',
+      'label': 'Senior citizen',
+      'min_age_years': 60,
+      'max_age_years': null,
+      'status': 'to_confirm',
+      'is_active': true,
+    },
+    {
+      'priority_group_code': 'pwd',
+      'label': 'Person with disability',
+      'min_age_years': null,
+      'max_age_years': null,
+      'status': 'to_confirm',
+      'is_active': true,
+    },
+    {
+      'priority_group_code': 'pregnant',
+      'label': 'Pregnant',
+      'min_age_years': null,
+      'max_age_years': null,
+      'status': 'to_confirm',
+      'is_active': true,
+    },
+  ],
+  'ref_morbidity_fhsis42': [
+    {
+      'morbidity_id': 'M01',
+      'fhsis_no': 1,
+      'disease_condition': 'Acute respiratory infection',
+      'icd10_code': null,
+      'is_active': true,
+    },
+    {'morbidity_id': 'M02', 'fhsis_no': 2, 'disease_condition': 'Dengue', 'icd10_code': null, 'is_active': true},
+  ],
+  'ref_barangay': [
+    {
+      'psgc10': '0403415001',
+      'barangay_name': 'Zone 1',
+      'is_poblacion': true,
+      'is_outside_luisiana': false,
+      'sort_order': 1,
+      'is_active': true,
+    },
+    {
+      'psgc10': '0403415002',
+      'barangay_name': 'San Jose',
+      'is_poblacion': false,
+      'is_outside_luisiana': false,
+      'sort_order': 2,
+      'is_active': true,
+    },
+  ],
+  'visit_purposes': [
+    {
+      'purpose_code': 'checkup',
+      'label': 'Check-up',
+      'service_id': 'SV01',
+      'asks_details': false,
+      'is_urgent': false,
+      'sort_order': 1,
+      'is_active': true,
+    },
+  ],
+  'patients': [
+    _patient(1, 'P-0001', 'Sample', 'Juan', 'Cruz', '2015-04-02', '0403415001'),
+    _patient(2, 'P-0002', 'Sample', 'Juan', 'Cruz', '2015-04-02', '0403415002'),
+    _patient(3, 'P-0003', 'Sample', 'Ana', 'Reyes', '1988-09-14', '0403415001'),
+  ],
+  'visits': [
+    {'id': 1, 'patient_id': 1, 'initial_service_id': 'SV01', 'visit_date': '2026-11-20', 'status': 'completed'},
+    {'id': 2, 'patient_id': 2, 'initial_service_id': 'SV03', 'visit_date': '2026-11-27', 'status': 'completed'},
+  ],
+  'patient_duplicate_flags': [
+    {'id': 1, 'patient_id': 1, 'possible_match_id': 2, 'status': 'open', 'detected_at': '2026-11-28T02:00:00Z'},
+  ],
+  'data_privacy_requests': [
+    {
+      'id': 1,
+      'patient_id': 3,
+      'request_type': 'withdraw_consent',
+      'status': 'received',
+      'requested_by_name': 'Sample Reyes',
+      'requested_by_relationship': 'Self',
+      'requested_at': '2026-11-30T03:00:00Z',
+    },
+  ],
+  'audit_logs': [
+    {
+      'id': 1,
+      'occurred_at': '2026-12-01T01:30:00Z',
+      'actor_user_id': 'u-admin',
+      'actor_role': 'admin',
+      'action': 'update',
+      'table_name': 'system_settings',
+      'record_id': 'booking_window_days',
+      'patient_id': null,
+      'changed_fields': ['setting_value'],
+      'reason': null,
+      'is_clinical': false,
+    },
+    {
+      'id': 2,
+      'occurred_at': '2026-12-01T02:10:00Z',
+      'actor_user_id': 'u-doc',
+      'actor_role': 'health_staff',
+      'action': 'insert',
+      'table_name': 'consultations',
+      'record_id': '7',
+      'patient_id': 3,
+      'changed_fields': null,
+      'reason': null,
+      'is_clinical': true,
+    },
+  ],
+  'audit_log_values': [
+    {
+      'audit_log_id': 1,
+      'old_values': {'setting_value': 30},
+      'new_values': {'setting_value': 45},
+    },
+  ],
+  'staff_profiles': [
+    {'user_id': 'u-admin', 'full_name': 'Sample Admin', 'can_enter_diagnosis': false},
+    {'user_id': 'u-doc', 'full_name': 'Sample Doctor', 'can_enter_diagnosis': true},
+  ],
+  'appointments': <DbRow>[],
+  'simulated_datasets': [
+    {
+      'id': 1,
+      'name': 'Sample weeks 2026',
+      'kind': 'weekly_counts',
+      'row_count': 52,
+      'is_active': true,
+      'uploaded_at': '2026-11-15T00:00:00Z',
+    },
+  ],
+  'simulated_weekly_counts': <DbRow>[],
+  'system_settings': [
+    _setting('booking_window_days', 30, 'How many days ahead a patient may book.'),
+    _setting('no_show_cutoff_minutes', 30, 'Minutes after the slot start when a booking counts as a no-show.'),
+    _setting('recall_limit', 3, 'How many times a patient is recalled before being skipped.'),
+    _setting('require_diagnosis_at_consult', true, 'Consultation cannot be completed without a diagnosis category.'),
+  ],
+};
+
+DbRow _station(String id, String name, String kind, int order) => {
+  'station_id': id,
+  'name': name,
+  'station_kind': kind,
+  'step_order': order,
+  'status': 'to_confirm',
+  'expected_service_minutes': null,
+  'servers': 1,
+  'is_active': true,
+  'is_paused': false,
+};
+
+DbRow _service(String id, String name, String prefix, int order) => {
+  'service_id': id,
+  'name': name,
+  'description': null,
+  'queue_prefix': prefix,
+  'status': 'to_confirm',
+  'min_age_years': null,
+  'max_age_years': null,
+  'is_online_bookable': true,
+  'requires_diagnosis': id == 'SV01',
+  'is_urgent': false,
+  'urgent_message': null,
+  'sort_order': order,
+  'is_active': true,
+};
+
+DbRow _setting(String key, Object value, String description) => {
+  'setting_key': key,
+  'setting_value': value,
+  'description': description,
+  'status': 'to_confirm',
+};
+
+DbRow _patient(int id, String no, String note, String first, String last, String born, String barangay) => {
+  'id': id,
+  'patient_no': no,
+  'first_name': first,
+  'middle_name': null,
+  'last_name': last,
+  'suffix': null,
+  'birthdate': born,
+  'sex': 'M',
+  'contact_number': '0900 000 0000',
+  'barangay_psgc10': barangay,
+  'guardian_name': null,
+  'merged_into_patient_id': null,
+  'anonymized_at': null,
+};

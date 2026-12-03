@@ -1,26 +1,269 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/widgets/placeholder_page.dart';
+import '../../../core/utils/formatting.dart';
+import '../../../core/widgets/page_parts.dart';
+import '../../../data/repositories/admin_repository.dart';
+import '../widgets/admin_page.dart';
+import '../widgets/record_editor.dart';
 
-/// Patient records (Fig. 16). Owner: Jane Arianne A. Gaela.
-/// PLACEHOLDER: replace the PlaceholderPage with the real screen; keep the checklist until it is done.
-class PatientRecordsScreen extends StatelessWidget {
-  const PatientRecordsScreen({super.key});
+/// Patient records (Fig. 16, "Search or correct intake records"). Owner: Jane Arianne A. Gaela.
+/// The admin searches a patient, sees basic information and visit history, and corrects basic information.
+/// No clinical data appears here: diagnosis and vitals are corrected by the health staff who entered them.
+/// The database writes every change to the audit log.
+class PatientRecordsScreen extends StatefulWidget {
+  const PatientRecordsScreen({super.key, required this.source});
+
+  final AdminSource source;
 
   @override
-  Widget build(BuildContext context) => PlaceholderPage(
-    const ScreenSpec(
-      title: 'Patient records',
-      figures: 'Fig. 16',
-      owner: Owner.jane,
-      purpose: 'Search patients and correct basic information. No clinical data here.',
-      checklist: [
-        'Search by name, birthdate, patient ID',
-        'View basic information and visit history (dates, services, status)',
-        'Correct basic information with a reason (audit-logged)',
-      ],
-      database: ['patients', 'visits', 'audit_logs'],
-      links: [],
-    ),
-  );
+  State<PatientRecordsScreen> createState() => _PatientRecordsScreenState();
 }
+
+class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
+  final _query = TextEditingController();
+  List<DbRow>? _results;
+  List<DbRow> _barangays = [];
+  DbRow? _selected;
+  List<DbRow> _visits = [];
+  List<DbRow> _services = [];
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.source.rows('ref_barangay', orderBy: const ['sort_order', 'barangay_name']).then((b) {
+      if (mounted) setState(() => _barangays = b);
+    }, onError: (_) {});
+  }
+
+  Future<void> _search() async {
+    final text = _query.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _selected = null;
+    });
+    try {
+      // First and last name and the patient number are searched; children of one account share nothing else.
+      final rows = await widget.source.rows(
+        'patients',
+        search: (const ['first_name', 'last_name', 'patient_no'], text),
+        orderBy: const ['last_name', 'first_name'],
+        limit: 50,
+      );
+      if (mounted) {
+        setState(() {
+          _results = rows.where((r) => r['anonymized_at'] == null).toList();
+          _busy = false;
+        });
+      }
+    } on AdminException catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _busy = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _error = 'The search could not be done. Check your internet connection.';
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _select(DbRow p) async {
+    setState(() => _selected = p);
+    try {
+      final v = await widget.source.rows(
+        'visits',
+        equals: {'patient_id': p['id']},
+        orderBy: const ['visit_date'],
+        descending: true,
+        limit: 30,
+      );
+      final s = _services.isEmpty ? await widget.source.rows('services') : _services;
+      if (mounted) {
+        setState(() {
+          _visits = v;
+          _services = s;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _visits = []);
+    }
+  }
+
+  Future<void> _edit(DbRow p) async {
+    final saved = await showRecordForm(
+      context,
+      title: 'Correct basic information',
+      editing: true,
+      initial: p,
+      fields: [
+        const FieldSpec('first_name', 'First name', required: true),
+        const FieldSpec('middle_name', 'Middle name'),
+        const FieldSpec('last_name', 'Last name', required: true),
+        const FieldSpec('suffix', 'Suffix'),
+        const FieldSpec('birthdate', 'Birthdate', kind: FieldKind.date, required: true),
+        const FieldSpec(
+          'sex',
+          'Sex',
+          kind: FieldKind.choice,
+          required: true,
+          choices: [('M', 'Male'), ('F', 'Female')],
+        ),
+        FieldSpec(
+          'barangay_psgc10',
+          'Barangay',
+          kind: FieldKind.choice,
+          choices: [for (final b in _barangays) ('${b['psgc10']}', '${b['barangay_name']}')],
+        ),
+        const FieldSpec('street_purok', 'Street or purok'),
+        const FieldSpec('contact_number', 'Contact number'),
+        const FieldSpec('guardian_name', 'Guardian (for minors)'),
+        const FieldSpec('guardian_contact_number', 'Guardian contact number'),
+      ],
+      onSave: (v) => widget.source.update('patients', {'id': p['id']}, v),
+    );
+    if (saved == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Changes saved and written to the audit log.')));
+    final fresh = await widget.source.rows('patients', equals: {'id': p['id']});
+    if (fresh.isNotEmpty && mounted) {
+      setState(() {
+        _selected = fresh.first;
+        _results = _results?.map((r) => r['id'] == p['id'] ? fresh.first : r).toList();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final results = _results;
+    return AdminPage(
+      source: widget.source,
+      title: 'Patient records',
+      subtitle: 'Search a patient and correct basic information. Clinical entries are corrected by the health staff who made them.',
+      children: [
+        SectionCard(
+          title: 'Search',
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _query,
+                    textInputAction: TextInputAction.search,
+                    decoration: const InputDecoration(
+                      labelText: 'Name or patient number',
+                      helperText: 'Part of a first name, last name or patient number',
+                    ),
+                    onSubmitted: (_) => _search(),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : _search,
+                    icon: const Icon(Icons.search),
+                    label: const Text('Search'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        if (_error != null) PageBanner(_error!, icon: Icons.error_outline, color: scheme.error),
+        if (_busy) const PageLoading(),
+        if (results != null && !_busy)
+          SectionCard(
+            title: results.isEmpty ? 'No patient found' : '${results.length} found',
+            children: [
+              if (results.isEmpty) Text('Try another spelling, or a shorter part of the name.', style: text.bodyLarge),
+              for (final p in results)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  selected: _selected?['id'] == p['id'],
+                  title: Text(_name(p), style: text.titleMedium),
+                  subtitle: Text('${p['patient_no']} · born ${_born(p)}'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _select(p),
+                ),
+            ],
+          ),
+        if (_selected != null) _detail(_selected!, text, scheme),
+      ],
+    );
+  }
+
+  Widget _detail(DbRow p, TextTheme text, ColorScheme scheme) {
+    final barangay = _barangays.where((b) => b['psgc10'] == p['barangay_psgc10']).firstOrNull;
+    return SectionCard(
+      title: _name(p),
+      action: FilledButton.icon(
+        onPressed: () => _edit(p),
+        icon: const Icon(Icons.edit_outlined),
+        label: const Text('Correct information'),
+      ),
+      children: [
+        InfoRow('Patient no.', '${p['patient_no']}'),
+        InfoRow('Birthdate', _born(p)),
+        InfoRow('Sex', p['sex'] == 'F' ? 'Female' : (p['sex'] == 'M' ? 'Male' : '—')),
+        InfoRow('Barangay', barangay == null ? '—' : '${barangay['barangay_name']}'),
+        InfoRow('Contact', '${p['contact_number'] ?? '—'}'),
+        if (p['guardian_name'] != null) InfoRow('Guardian', '${p['guardian_name']}'),
+        if (p['merged_into_patient_id'] != null) InfoRow('Linked to', 'Patient ID ${p['merged_into_patient_id']}'),
+        const Divider(height: 28),
+        Text('Visit history', style: text.titleMedium),
+        const SizedBox(height: 8),
+        if (_visits.isEmpty)
+          Text('No visits yet.', style: text.bodyLarge)
+        else
+          for (final v in _visits)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text(
+                '${Fmt.date(DateTime.parse('${v['visit_date']}'))} · ${nameIn(_services, 'service_id', v['initial_service_id'])} · ${_visitStatus(v['status'])}',
+                style: text.bodyLarge,
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+String _name(DbRow p) => [
+  p['first_name'],
+  p['middle_name'],
+  p['last_name'],
+  p['suffix'],
+].where((x) => x != null && '$x'.isNotEmpty).join(' ');
+
+String _born(DbRow p) {
+  final d = DateTime.tryParse('${p['birthdate']}');
+  return d == null ? '—' : Fmt.date(d);
+}
+
+String _visitStatus(Object? s) => switch (s) {
+  'active' => 'In progress',
+  'completed' => 'Completed',
+  'cancelled' => 'Cancelled',
+  'left' => 'Left',
+  'incomplete' => 'Incomplete',
+  _ => '$s',
+};

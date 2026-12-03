@@ -306,3 +306,85 @@ DateTime rhuToday() {
   final now = DateTime.now().toUtc().add(const Duration(hours: 8));
   return DateTime(now.year, now.month, now.day);
 }
+
+/// One finished or ongoing visit of the account holder or a family member (Past visits).
+/// Basic facts only: clinical details stay with the health staff and never reach this page.
+class PastVisit {
+  const PastVisit({
+    required this.id,
+    required this.personName,
+    required this.date,
+    required this.serviceName,
+    required this.status,
+    this.queueLabel,
+  });
+
+  factory PastVisit.fromRow(Map<String, dynamic> r) => PastVisit(
+    id: (r['id'] as num).toInt(),
+    personName: [r['patients']?['first_name'], r['patients']?['last_name']].where((x) => x != null).join(' '),
+    date: DateTime.parse('${r['visit_date']}'),
+    serviceName: '${r['service']?['name'] ?? ''}',
+    status: '${r['status']}',
+    queueLabel: r['queue_label'] as String?,
+  );
+
+  final int id;
+  final String personName, serviceName, status;
+  final DateTime date;
+  final String? queueLabel;
+
+  /// Database `visit_status` in words.
+  String get statusLabel => switch (status) {
+    'active' => 'In progress',
+    'completed' => 'Completed',
+    'cancelled' => 'Cancelled',
+    'left' => 'Left before being served',
+    'incomplete' => 'Not finished',
+    _ => status,
+  };
+}
+
+/// The four Data Privacy Act requests a patient can make, as the database names them.
+const privacyRequestTypes = {
+  'withdraw_consent': 'Withdraw consent',
+  'erase_data': 'Delete my data',
+  'correct_data': 'Correct my data',
+  'copy_of_data': 'Get a copy of my data',
+};
+
+/// One request the patient made, with where it stands.
+class PrivacyRequest {
+  const PrivacyRequest({
+    required this.id,
+    required this.personName,
+    required this.type,
+    required this.status,
+    required this.requestedAt,
+    this.notes,
+  });
+
+  factory PrivacyRequest.fromRow(Map<String, dynamic> r) => PrivacyRequest(
+    id: (r['id'] as num).toInt(),
+    personName: [r['patients']?['first_name'], r['patients']?['last_name']].where((x) => x != null).join(' '),
+    type: '${r['request_type']}',
+    status: '${r['status']}',
+    requestedAt: DateTime.parse('${r['requested_at']}').toLocal(),
+    notes: r['notes'] as String?,
+  );
+
+  final int id;
+  final String personName, type, status;
+  final DateTime requestedAt;
+  final String? notes;
+
+  String get typeLabel => privacyRequestTypes[type] ?? type;
+
+  /// Patient-facing words: Pending, Done or Declined.
+  String get statusLabel => switch (status) {
+    'completed' => 'Done',
+    'rejected' => 'Declined',
+    _ => 'Pending',
+  };
+
+  bool get isPending => statusLabel == 'Pending';
+}

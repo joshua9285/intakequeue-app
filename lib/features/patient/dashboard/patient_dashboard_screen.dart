@@ -178,6 +178,11 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
                     label: const Text('Family'),
                   ),
                   OutlinedButton.icon(
+                    onPressed: () => context.go(Routes.patientVisits),
+                    icon: const Icon(Icons.history),
+                    label: const Text('Past visits'),
+                  ),
+                  OutlinedButton.icon(
                     onPressed: () => context.go(Routes.patientPrivacy),
                     icon: const Icon(Icons.privacy_tip_outlined),
                     label: const Text('Privacy requests'),

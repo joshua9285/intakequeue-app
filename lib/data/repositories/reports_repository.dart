@@ -209,22 +209,30 @@ class SupabaseReportsSource implements ReportsSource {
   Future<List<WeeklyCount>> weeklyCounts(ReportData data) async {
     if (data == SampleReportsSource.builtIn) return const SampleReportsSource().weeklyCounts(data);
     final names = await _barangayNames();
-    final rows = await _all(
-      (a, b) => _client
-          .from('simulated_weekly_counts')
-          .select('barangay_psgc10, year, week, cases, category:ref_morbidity_fhsis42(disease_condition)')
-          .eq('dataset_id', data.id!)
-          .order('year')
-          .order('week')
-          .order('morbidity_id')
-          .order('barangay_psgc10')
-          .range(a, b),
-    );
+    final categories = {
+      for (final r in await _client.from('ref_morbidity_fhsis42').select('morbidity_id, disease_condition'))
+        r['morbidity_id'] as String: r['disease_condition'] as String,
+    };
+    // Thousands of rows: ask for every page at once, not one after the other.
+    final total = await _client.from('simulated_weekly_counts').count().eq('dataset_id', data.id!);
+    final pages = await Future.wait([
+      for (var from = 0; from < total; from += 1000)
+        _client
+            .from('simulated_weekly_counts')
+            .select('barangay_psgc10, morbidity_id, year, week, cases')
+            .eq('dataset_id', data.id!)
+            .order('barangay_psgc10')
+            .order('morbidity_id')
+            .order('year')
+            .order('week')
+            .range(from, from + 999),
+    ]);
+    final rows = pages.expand((p) => p);
     return [
       for (final r in rows)
         WeeklyCount(
           names[r['barangay_psgc10']] ?? unknownBarangay,
-          '${r['category']?['disease_condition']}',
+          categories[r['morbidity_id']] ?? '${r['morbidity_id']}',
           (r['year'] as num).toInt(),
           (r['week'] as num).toInt(),
           (r['cases'] as num).toInt(),

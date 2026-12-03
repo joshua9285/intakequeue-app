@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intakequeue_app/app/app.dart';
 import 'package:intakequeue_app/app/routes.dart';
+import 'package:intakequeue_app/core/widgets/simulated_data_label.dart';
 import 'package:intakequeue_app/data/models/forecast.dart';
 import 'package:intakequeue_app/data/models/reports.dart';
 import 'package:intakequeue_app/data/models/staff_role.dart';
@@ -48,19 +51,37 @@ void main() {
         .load();
   });
 
+  List<WeekPoint> points(Iterable<int> cases) => [
+    for (final (i, c) in cases.indexed) WeekPoint(2024 + i ~/ 52, 1 + i % 52, c),
+  ];
+  final seasonal = [for (var i = 0; i < 120; i++) 10 + i % 7 + (5 * math.sin(2 * math.pi * (i % 52 + 1) / 52)).round()];
+
   test('forecast: too few weeks gives none', () {
-    expect(Forecast.of(List.filled(15, 3)), isNull);
+    expect(Forecast.of(points(List.filled(ForecastRules.minWeeks - 1, 3))), isNull);
   });
 
-  test('forecast: a steady climb uses the line, a flat series the baseline', () {
-    final up = Forecast.of([for (var i = 1; i <= 20; i++) i])!;
+  test('forecast: the trained weights are the same as scikit-learn Ridge(alpha=1)', () {
+    final weights = TrendModel.train(points(seasonal)).weights;
+    for (final (i, w) in [1.576611, 0.201994, -4.036194, 5.812274, -0.904756].indexed) {
+      expect(weights[i], closeTo(w, 1e-6));
+    }
+  });
+
+  test('forecast: a season is learned, and a flat series uses the baseline', () {
+    final up = Forecast.of(points([for (var i = 0; i < 130; i++) (40 + 30 * math.sin(2 * math.pi * i / 52)).round()]))!;
     expect(up.method, ForecastMethod.linearRegression);
-    expect(up.maeModel, closeTo(0, 1e-9));
-    expect(up.next.first, closeTo(21, 1e-9));
-    expect(up.isPossibleIncrease, isTrue);
-    final flat = Forecast.of(List.filled(20, 5))!;
+    expect(up.maeModel, lessThan(up.maeBaseline / 2));
+    final flat = Forecast.of(points(List.filled(120, 5)))!;
     expect(flat.method, ForecastMethod.movingAverage); // a tie
     expect(flat.isPossibleIncrease, isFalse);
+    final none = Forecast.of(points(List.filled(120, 0)))!;
+    expect(none.next, everyElement(0));
+  });
+
+  test('forecast: the weeks kept for the test are not used in training', () {
+    final changed = [...seasonal]..last = 500;
+    final a = Forecast.of(points(seasonal))!, b = Forecast.of(points(changed))!;
+    expect(a.testModel, b.testModel);
   });
 
   test('waiting times leave out emergencies, and no record is not zero', () {
@@ -131,6 +152,12 @@ void main() {
     expect(find.text('No records for this period'), findsOneWidget);
     await open(t, Routes.reportsPrediction, 1536, source: const _Fake());
     expect(find.text('Not enough data; no prediction'), findsOneWidget);
+  });
+
+  testWidgets('possible trends: the trained model is shown and labeled simulated once', (t) async {
+    await open(t, Routes.reportsPrediction, 1536);
+    expect(find.text('What the model learned'), findsOneWidget);
+    expect(find.byType(SimulatedDataLabel), findsOneWidget);
   });
 
   testWidgets('map: only hidden counts is not the same as no records', (t) async {

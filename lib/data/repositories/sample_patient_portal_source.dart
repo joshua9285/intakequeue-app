@@ -299,6 +299,52 @@ class SamplePatientPortalSource implements PatientPortalSource {
     ];
   }
 
+  late final List<PastVisit> _visits = [
+    PastVisit(
+      id: 1,
+      personName: _people.first.firstName,
+      date: rhuToday().subtract(const Duration(days: 20)),
+      serviceName: 'General Consultation',
+      status: 'completed',
+      queueLabel: 'A-014',
+    ),
+    PastVisit(
+      id: 2,
+      personName: _people.last.firstName,
+      date: rhuToday().subtract(const Duration(days: 45)),
+      serviceName: 'Immunization',
+      status: 'completed',
+      queueLabel: 'C-003',
+    ),
+  ];
+
+  final List<PrivacyRequest> _requests = [];
+
+  @override
+  Future<List<PastVisit>> pastVisits() async => _visits;
+
+  @override
+  Future<List<PrivacyRequest>> privacyRequests() async => List.of(_requests.reversed);
+
+  @override
+  Future<void> submitPrivacyRequest({
+    required Person person,
+    required String type,
+    String? note,
+    required Person holder,
+  }) async {
+    _requests.add(
+      PrivacyRequest(
+        id: _requests.length + 1,
+        personName: person.firstName,
+        type: type,
+        status: 'received',
+        requestedAt: DateTime.now(),
+        notes: note,
+      ),
+    );
+  }
+
   @override
   Future<AccountInfo> account() async => _account;
 

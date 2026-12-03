@@ -1,0 +1,105 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intakequeue_app/app/app.dart';
+import 'package:intakequeue_app/app/routes.dart';
+import 'package:intakequeue_app/data/models/staff_role.dart';
+import 'package:intakequeue_app/data/repositories/sample_admin_source.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/fake_session.dart';
+
+Future<SampleAdminSource> open(WidgetTester t, String route) async {
+  t.view.physicalSize = const Size(1400, 1400);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  final source = SampleAdminSource();
+  await t.pumpWidget(
+    IntakeQueueApp(key: UniqueKey(), session: FakeSession(staffSession(StaffRole.admin)), admin: source),
+  );
+  await t.pumpAndSettle();
+  GoRouter.of(t.element(find.byType(Scaffold).first)).go(route);
+  await t.pumpAndSettle();
+  return source;
+}
+
+Future<void> tapButton(WidgetTester t, String label) async {
+  final b = find.widgetWithText(FilledButton, label);
+  await t.ensureVisible(b.first);
+  await t.tap(b.first);
+  await t.pumpAndSettle();
+}
+
+void main() {
+  setUpAll(() async {
+    await (FontLoader('Familjen')..addFont(rootBundle.load('assets/fonts/FamiljenGrotesk.ttf'))).load();
+    await (FontLoader('Atkinson')
+          ..addFont(rootBundle.load('assets/fonts/AtkinsonHyperlegible-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/AtkinsonHyperlegible-Bold.ttf')))
+        .load();
+  });
+
+  testWidgets('Services page lists services and the route of each', (t) async {
+    await open(t, Routes.adminServices);
+    expect(find.text('Services and routes'), findsWidgets);
+    expect(find.text('General Consultation'), findsWidgets);
+    expect(find.text('Route of each service'), findsOneWidget);
+    expect(find.text('Sample data · nothing is saved'), findsOneWidget);
+  });
+
+  testWidgets('a new service needs a code and a queue letter, then is saved', (t) async {
+    final source = await open(t, Routes.adminServices);
+    await tapButton(t, 'Add a service');
+    await tapButton(t, 'Save');
+    expect(find.text('Required'), findsWidgets);
+
+    await t.enterText(find.widgetWithText(TextFormField, 'Service code *'), 'SV09');
+    await t.enterText(find.widgetWithText(TextFormField, 'Name *'), 'Dental');
+    await t.enterText(find.widgetWithText(TextFormField, 'Queue letter *'), 'dd');
+    await tapButton(t, 'Save');
+    expect(find.text('One or two capital letters'), findsOneWidget);
+
+    await t.enterText(find.widgetWithText(TextFormField, 'Queue letter *'), 'D');
+    await tapButton(t, 'Save');
+    final saved = (await source.rows('services')).where((r) => r['service_id'] == 'SV09');
+    expect(saved.single['queue_prefix'], 'D');
+    expect(saved.single['is_online_bookable'], isTrue);
+    expect(find.text('Dental'), findsOneWidget);
+  });
+
+  testWidgets('Stations page shows the four RHU stations in order', (t) async {
+    await open(t, Routes.adminStations);
+    for (final s in ['Vital Signs', 'Assessment', 'Consultation', 'Pharmacy']) {
+      expect(find.text(s), findsWidgets);
+    }
+  });
+
+  testWidgets('Schedules page shows schedules, slots and hours', (t) async {
+    await open(t, Routes.adminSchedules);
+    expect(find.text('Weekly schedules'), findsOneWidget);
+    expect(find.text('Online time slots'), findsOneWidget);
+    expect(find.text('Changes on one date'), findsOneWidget);
+    expect(find.text('RHU hours'), findsOneWidget);
+    expect(find.text('Holidays and closures'), findsOneWidget);
+    expect(find.text('Monday'), findsWidgets);
+  });
+
+  testWidgets('Lists page shows priority groups, diagnosis categories and barangays', (t) async {
+    await open(t, Routes.adminLists);
+    expect(find.text('Senior citizen'), findsOneWidget);
+    expect(find.text('Dengue'), findsOneWidget);
+    expect(find.text('San Jose'), findsOneWidget);
+    expect(find.text('Purposes of visit'), findsOneWidget);
+  });
+
+  testWidgets('a setting keeps its type when edited', (t) async {
+    final source = await open(t, Routes.adminSettings);
+    expect(find.text('Booking window days'), findsOneWidget);
+    await t.tap(find.widgetWithText(OutlinedButton, 'Edit').first);
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextFormField, 'Value *'), '45');
+    await tapButton(t, 'Save');
+    final row = (await source.rows('system_settings')).firstWhere((r) => r['setting_key'] == 'booking_window_days');
+    expect(row['setting_value'], 45);
+  });
+}
