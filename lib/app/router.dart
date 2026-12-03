@@ -177,7 +177,7 @@ GoRouter buildRouter(
             (s) => ServiceScreen(stationId: s.pathParameters['stationId']!, visitId: s.pathParameters['visitId']!),
           ),
           page(Routes.exceptions, (_) => ExceptionsScreen(fixes: fixes, desk: desk, stations: queue)),
-          page(Routes.corrections, (_) => const CorrectionsScreen()),
+          page(Routes.corrections, (_) => CorrectionsScreen(fixes: fixes)),
           page(Routes.outage, (_) => const OutageScreen()),
 
           // Daniel: reports, map, prediction
