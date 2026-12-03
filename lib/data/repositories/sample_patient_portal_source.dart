@@ -358,5 +358,8 @@ class SamplePatientPortalSource implements PatientPortalSource {
   }
 
   @override
-  Future<void> changePassword(String newPassword) async {}
+  Future<void> changePassword({required String currentPassword, required String newPassword}) async {
+    // Sample data accepts any current password except this one, so the wrong-password message can be tried.
+    if (currentPassword == 'wrong-password') throw const PortalException('Your current password is not correct.');
+  }
 }
