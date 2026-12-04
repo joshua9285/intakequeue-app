@@ -387,8 +387,9 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
   }
 
   String _statusOf(StaffAccount a) => switch (a.status) {
-    'pending' => 'Waiting for approval',
-    'rejected' => 'Not approved',
+    // The group title already says the status, so say what happens next instead.
+    'pending' => 'No access yet. You choose the role when you approve.',
+    'rejected' => 'No access. The request was not approved.',
     _ when !a.active => 'Deactivated${a.role == null ? '' : ' · was ${a.role!.label}'}',
     _ => a.role?.label ?? 'Approved, no role yet',
   };

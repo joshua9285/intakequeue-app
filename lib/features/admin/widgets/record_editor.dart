@@ -400,6 +400,7 @@ class RecordSection extends StatefulWidget {
     this.onChanged,
     this.extraActions,
     this.itemName,
+    this.tracksRhuConfirmation = false,
   });
 
   final AdminSource source;
@@ -410,6 +411,10 @@ class RecordSection extends StatefulWidget {
   /// The words that name one row in "Edit …" and "Delete …?", like "Vital Signs" or
   /// "step 2 (Assessment) of General Consultation". Without it the first column is used.
   final String Function(DbRow row)? itemName;
+
+  /// True when the rows have a `status` of to_confirm / confirmed. One line above the table then says how
+  /// many still need RHU Luisiana's confirmation, instead of the same words in every row.
+  final bool tracksRhuConfirmation;
 
   /// Evaluated each time the form opens, so lists loaded elsewhere are current.
   final List<FieldSpec> Function() fields;
@@ -538,7 +543,8 @@ class RecordSectionState extends State<RecordSection> {
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(widget.emptyText, style: text.bodyLarge),
           )
-        else
+        else ...[
+          if (widget.tracksRhuConfirmation) _rhuLine(rows, text, scheme),
           Scrollbar(
             controller: _sideways,
             thumbVisibility: true,
@@ -551,15 +557,15 @@ class RecordSectionState extends State<RecordSection> {
                 // Tighter than the default so the Actions column fits in the card on a laptop.
                 columnSpacing: 28,
                 horizontalMargin: 16,
+                // Actions come first, so Edit is never scrolled out of sight on a narrow screen.
                 columns: [
-                  for (final c in widget.columns) DataColumn(label: Text(c.label)),
                   const DataColumn(label: Text('Actions')),
+                  for (final c in widget.columns) DataColumn(label: Text(c.label)),
                 ],
                 rows: [
                   for (final r in rows)
                     DataRow(
                       cells: [
-                        for (final c in widget.columns) DataCell(Text(c.cell(r))),
                         DataCell(
                           Row(
                             mainAxisSize: MainAxisSize.min,
@@ -580,19 +586,48 @@ class RecordSectionState extends State<RecordSection> {
                             ],
                           ),
                         ),
+                        for (final c in widget.columns) DataCell(Text(c.cell(r))),
                       ],
                     ),
                 ],
               ),
             ),
           ),
+        ],
       ],
+    );
+  }
+
+  /// "2 of 4 still to confirm with RHU Luisiana: Vital Signs, Pharmacy."
+  Widget _rhuLine(List<DbRow> rows, TextTheme text, ColorScheme scheme) {
+    final open = rows.where((r) => r['status'] != 'confirmed').toList();
+    final message = open.isEmpty
+        ? 'All ${rows.length} confirmed by RHU Luisiana.'
+        : open.length == rows.length
+        ? 'None confirmed by RHU Luisiana yet. Change one with Edit, RHU confirmation.'
+        : '${open.length} of ${rows.length} still to confirm with RHU Luisiana: ${open.map(_name).join(', ')}.';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Icon(
+              open.isEmpty ? Icons.verified_outlined : Icons.pending_outlined,
+              size: 20,
+              color: scheme.secondary,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: Text(message, style: text.bodyMedium)),
+        ],
+      ),
     );
   }
 }
 
-/// "Yes" / "" for a flag column, so tables stay quiet.
-String yesNo(Object? v) => v == true ? 'Yes' : '';
+/// "Yes" / "No" for a flag column. A blank cell would leave the admin guessing.
+String yesNo(Object? v) => v == true ? 'Yes' : 'No';
 
 /// "To confirm" or "Confirmed" for the RHU confirmation status.
 String confirmationLabel(Object? v) => v == 'confirmed' ? 'Confirmed' : 'To confirm';

@@ -35,9 +35,9 @@ class StationsScreen extends StatelessWidget {
         note: 'Deactivate a station instead of deleting it, so past visits keep their history. Which services pass through a station is set on Services and routes.',
         initialForAdd: () => {'servers': 1, 'is_active': true, 'status': 'to_confirm'},
         itemName: (r) => '${r['name']}',
+        tracksRhuConfirmation: true,
         columns: [
           RecordColumn('Order', (r) => '${r['step_order']}'),
-          RecordColumn('Code', (r) => '${r['station_id']}'),
           RecordColumn('Station', (r) => '${r['name']}'),
           RecordColumn(
             'Type',
@@ -46,9 +46,8 @@ class StationsScreen extends StatelessWidget {
           RecordColumn('Served at once', (r) => '${r['servers']}'),
           RecordColumn(
             'Usual minutes',
-            (r) => r['expected_service_minutes'] == null ? '' : '${r['expected_service_minutes']}',
+            (r) => r['expected_service_minutes'] == null ? 'Not set' : '${r['expected_service_minutes']}',
           ),
-          RecordColumn('Status', (r) => confirmationLabel(r['status'])),
           RecordColumn('Active', (r) => r['is_active'] == true ? 'Yes' : 'No'),
         ],
         fields: () => [

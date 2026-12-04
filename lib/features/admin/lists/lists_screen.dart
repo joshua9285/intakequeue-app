@@ -50,11 +50,10 @@ class _ListsScreenState extends State<ListsScreen> with LookupLoader {
           note: 'Senior citizen, person with disability and pregnant. Children are not a priority group. Staff confirm priority at the desk; the ages here are only hints.',
           initialForAdd: () => {'is_active': true, 'status': 'to_confirm'},
           itemName: (r) => '${r['label']}',
+          tracksRhuConfirmation: true,
           columns: [
-            RecordColumn('Code', (r) => '${r['priority_group_code']}'),
             RecordColumn('Group', (r) => '${r['label']}'),
             RecordColumn('Age hint', (r) => _ageHint(r['min_age_years'], r['max_age_years'])),
-            RecordColumn('Status', (r) => confirmationLabel(r['status'])),
             RecordColumn('Active', (r) => r['is_active'] == true ? 'Yes' : 'No'),
           ],
           fields: () => [
@@ -90,7 +89,6 @@ class _ListsScreenState extends State<ListsScreen> with LookupLoader {
           initialForAdd: () => {'is_active': true},
           itemName: (r) => '${r['disease_condition']}',
           columns: [
-            RecordColumn('Code', (r) => '${r['morbidity_id']}'),
             RecordColumn('No.', (r) => '${r['fhsis_no']}'),
             RecordColumn('Category', (r) => '${r['disease_condition']}'),
             RecordColumn('ICD-10 group', (r) => '${r['icd10_code'] ?? ''}'),

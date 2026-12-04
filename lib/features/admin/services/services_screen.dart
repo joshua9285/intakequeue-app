@@ -56,13 +56,12 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
             addLabel: 'Add a service',
             note: 'A service with records cannot be deleted. Untick Active to hide it instead.',
             itemName: (r) => '${r['name']}',
+            tracksRhuConfirmation: true,
             columns: [
-              RecordColumn('Code', (r) => '${r['service_id']}'),
               RecordColumn('Queue letter', (r) => '${r['queue_prefix']}'),
               RecordColumn('Service', (r) => '${r['name']}'),
               RecordColumn('Online booking', (r) => r['is_online_bookable'] == true ? 'Yes' : 'No'),
               RecordColumn('Urgent', (r) => yesNo(r['is_urgent'])),
-              RecordColumn('Status', (r) => confirmationLabel(r['status'])),
               RecordColumn('Active', (r) => r['is_active'] == true ? 'Yes' : 'No'),
             ],
             initialForAdd: () => {'is_online_bookable': true, 'is_active': true, 'status': 'to_confirm'},
@@ -136,7 +135,7 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
               RecordColumn('Step', (r) => '${r['step_order']}'),
               RecordColumn('Station', (r) => nameIn(lookups!['stations']!, 'station_id', r['station_id'])),
               RecordColumn('Optional', (r) => yesNo(r['is_optional'])),
-              RecordColumn('Usual minutes', (r) => r['expected_minutes'] == null ? '' : '${r['expected_minutes']}'),
+              RecordColumn('Usual minutes', (r) => r['expected_minutes'] == null ? 'Not set' : '${r['expected_minutes']}'),
             ],
             fields: () => [
               FieldSpec(

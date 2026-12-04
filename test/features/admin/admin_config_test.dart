@@ -91,6 +91,23 @@ void main() {
     for (final s in ['Vital Signs', 'Assessment', 'Consultation', 'Pharmacy']) {
       expect(find.text(s), findsWidgets);
     }
+    // One line about RHU confirmation instead of "To confirm" in every row; Actions is the first column.
+    expect(find.textContaining('None confirmed by RHU Luisiana yet'), findsOneWidget);
+    expect(find.text('To confirm'), findsNothing);
+    final table = t.widget<DataTable>(find.byType(DataTable));
+    expect((table.columns.first.label as Text).data, 'Actions');
+  });
+
+  testWidgets('confirming a station updates the RHU line', (t) async {
+    await open(t, Routes.adminStations);
+    await tapButton(t, 'Edit');
+    expect(find.text('Edit Vital Signs'), findsOneWidget);
+    await t.tap(find.widgetWithText(DropdownMenuFormField<String>, 'RHU confirmation *'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Confirmed').last);
+    await t.pumpAndSettle();
+    await tapButton(t, 'Save');
+    expect(find.text('3 of 4 still to confirm with RHU Luisiana: Assessment, Consultation, Pharmacy.'), findsOneWidget);
   });
 
   testWidgets('Schedules page shows schedules, slots and hours', (t) async {
