@@ -10,11 +10,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_session.dart';
 
-Future<SampleAdminSource> open(WidgetTester t, String route) async {
+Future<SampleAdminSource> open(WidgetTester t, String route, {SampleAdminSource? using}) async {
   t.view.physicalSize = const Size(1400, 1400);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  final source = SampleAdminSource();
+  final source = using ?? SampleAdminSource();
   await t.pumpWidget(
     IntakeQueueApp(key: UniqueKey(), session: FakeSession(staffSession(StaffRole.admin)), admin: source),
   );
@@ -194,6 +194,85 @@ void main() {
     expect(find.byTooltip('Edit the 8:00 AM to 9:00 AM slot'), findsOneWidget);
   });
 
+  testWidgets('Mark all confirmed asks first, then confirms every open value at once', (t) async {
+    final source = await open(t, Routes.adminSettings);
+    await tapButton(t, 'Mark all confirmed');
+    expect(find.text('Mark all 4 as confirmed?'), findsOneWidget);
+    expect(find.textContaining('Only when RHU Luisiana has confirmed each of these'), findsOneWidget);
+    await tapButton(t, 'Mark confirmed');
+    final statuses = {for (final r in await source.rows('system_settings')) r['status']};
+    expect(statuses, {'confirmed'});
+    expect(find.text('All 4 confirmed by RHU Luisiana.'), findsOneWidget);
+    expect(find.text('Mark all confirmed'), findsNothing);
+  });
+
+  testWidgets('a long list gets a filter box', (t) async {
+    // All 24 barangay rows, as in the database.
+    final source = SampleAdminSource();
+    final have = (await source.rows('ref_barangay')).length;
+    for (var i = have; i < 24; i++) {
+      await source.insert('ref_barangay', {
+        'psgc10': '04034159${i.toString().padLeft(2, '0')}',
+        'barangay_name': 'San Sample $i',
+        'is_poblacion': false,
+        'sort_order': i + 1,
+      });
+    }
+    await open(t, Routes.adminLists, using: source);
+    // The 24 barangays have one; the short lists do not.
+    expect(find.widgetWithText(TextField, 'Filter this list'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Filter this list'), 'san ');
+    await t.pumpAndSettle();
+    expect(find.textContaining('of 24 shown'), findsOneWidget);
+    expect(find.text('Zone 1'), findsNothing);
+    await t.enterText(find.widgetWithText(TextField, 'Filter this list'), 'nowhere');
+    await t.pumpAndSettle();
+    expect(find.text('Nothing in this list matches "nowhere".'), findsOneWidget);
+  });
+
+  testWidgets('a weekly schedule is copied to other days with its slots', (t) async {
+    final source = await open(t, Routes.adminSchedules);
+    await tap(t, find.text('More'));
+    await tap(t, find.text('Copy to days'));
+    expect(find.textContaining('and its 2 slots'), findsOneWidget);
+    // Monday is the schedule itself, so it is not offered.
+    expect(find.widgetWithText(CheckboxListTile, 'Monday'), findsNothing);
+    await tap(t, find.widgetWithText(CheckboxListTile, 'Tuesday'));
+    await tap(t, find.widgetWithText(CheckboxListTile, 'Wednesday'));
+    await tap(t, find.widgetWithText(FilledButton, 'Copy to 2 days'));
+    final schedules = await source.rows('service_schedules', orderBy: const ['weekday']);
+    expect([for (final s in schedules) s['weekday']], [1, 2, 3]);
+    final tuesday = schedules[1];
+    expect((tuesday['service_id'], tuesday['starts_at'], tuesday['walk_in_capacity']), ('SV01', '08:00:00', 20));
+    expect((await source.rows('schedule_slots', equals: {'schedule_id': tuesday['id']})).length, 2);
+    expect(find.text('Copied to 2 days.'), findsOneWidget);
+
+    // Tuesday now has it: offered again, it is greyed out.
+    await tap(t, find.text('More'));
+    await tap(t, find.text('Copy to days'));
+    expect(find.text('Already has this schedule'), findsNWidgets(2));
+  });
+
+  testWidgets('Make slots fills a schedule every so many minutes, around lunch and existing slots', (t) async {
+    final source = await open(t, Routes.adminSchedules);
+    await tap(t, find.text('More'));
+    await tap(t, find.text('Make slots'));
+    // 8:00 AM to 4:00 PM by the hour: 8 and 9 exist, 12 is lunch, so 10, 11, 1, 2, 3 are made.
+    await t.enterText(find.widgetWithText(TextFormField, 'Minutes per slot *'), '60');
+    await t.enterText(find.widgetWithText(TextFormField, 'Online places per slot *'), '4');
+    await tap(t, find.widgetWithText(FilledButton, 'Make slots'));
+    final slots = await source.rows('schedule_slots', equals: {'schedule_id': 1});
+    expect([for (final s in slots) minutesOf(s['starts_at'])! ~/ 60]..sort(), [8, 9, 10, 11, 13, 14, 15]);
+    expect(find.text('Made 5 slots.'), findsOneWidget);
+
+    // Nothing more fits: the form says so instead of making nothing.
+    await tap(t, find.text('More'));
+    await tap(t, find.text('Make slots'));
+    await t.enterText(find.widgetWithText(TextFormField, 'Minutes per slot *'), '60');
+    await tap(t, find.widgetWithText(FilledButton, 'Make slots'));
+    expect(find.text('No new slot of this length fits. Try fewer minutes.'), findsOneWidget);
+  });
+
   testWidgets('Stations page shows the four RHU stations in order', (t) async {
     await open(t, Routes.adminStations);
     for (final s in ['Vital Signs', 'Assessment', 'Consultation', 'Pharmacy']) {
@@ -241,7 +320,7 @@ void main() {
     expect(find.text('Booking window'), findsOneWidget);
     expect(find.text('30 days'), findsOneWidget);
     // The RHU status is one line above the rules, not words beside each value.
-    expect(find.textContaining('4 of 4 still to confirm with RHU Luisiana'), findsOneWidget);
+    expect(find.text('None confirmed by RHU Luisiana yet.'), findsOneWidget);
     expect(find.text('To confirm'), findsNothing);
     await t.tap(find.widgetWithText(OutlinedButton, 'Edit').first);
     await t.pumpAndSettle();

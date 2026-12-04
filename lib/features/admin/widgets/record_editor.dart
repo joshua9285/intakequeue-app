@@ -596,10 +596,27 @@ class RecordSectionState extends State<RecordSection> {
   /// For the scrollbar under a table wider than the card, so it is clear there are more columns.
   final _sideways = ScrollController();
 
+  /// The words typed in the filter box of a long list.
+  final _filter = TextEditingController();
+
+  /// A list longer than this gets a filter box, like the 24 barangays.
+  static const _filterFrom = 10;
+
   @override
   void dispose() {
     _sideways.dispose();
+    _filter.dispose();
     super.dispose();
+  }
+
+  /// The rows with the filter words in any column.
+  List<DbRow> _matching(List<DbRow> rows) {
+    final words = _filter.text.trim().toLowerCase();
+    if (words.isEmpty) return rows;
+    return [
+      for (final r in rows)
+        if (widget.columns.any((c) => c.cell(r).toLowerCase().contains(words))) r,
+    ];
   }
 
   @override
@@ -694,90 +711,192 @@ class RecordSectionState extends State<RecordSection> {
             child: Text(widget.emptyText, style: text.bodyLarge),
           )
         else ...[
-          if (widget.tracksRhuConfirmation) _rhuLine(rows, text, scheme),
-          Scrollbar(
-            controller: _sideways,
-            thumbVisibility: true,
-            child: SingleChildScrollView(
-              controller: _sideways,
-              scrollDirection: Axis.horizontal,
-              // Room for the scrollbar under the last row.
-              padding: const EdgeInsets.only(bottom: 14),
-              child: DataTable(
-                // Tighter than the default so the Actions column fits in the card on a laptop.
-                columnSpacing: 28,
-                horizontalMargin: 16,
-                // Actions come first, so Edit is never scrolled out of sight on a narrow screen.
-                columns: [
-                  const DataColumn(label: Text('Actions')),
-                  for (final c in widget.columns) DataColumn(label: Text(c.label)),
-                ],
-                rows: [
-                  for (final r in rows)
-                    DataRow(
-                      cells: [
-                        DataCell(
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // The tooltip names the row, so a screen reader says "Edit Vital Signs",
-                              // not "Edit" on every line.
-                              Tooltip(
-                                message: 'Edit ${_name(r)}',
-                                child: TextButton.icon(
-                                  onPressed: () => _edit(r),
-                                  icon: const Icon(Icons.edit_outlined, size: 20),
-                                  label: const Text('Edit'),
-                                ),
-                              ),
-                              if (widget.canDelete)
-                                Tooltip(
-                                  message: 'Delete ${_name(r)}',
-                                  child: TextButton.icon(
-                                    style: TextButton.styleFrom(foregroundColor: scheme.error),
-                                    onPressed: () => _delete(r),
-                                    icon: const Icon(Icons.delete_outline, size: 20),
-                                    label: const Text('Delete'),
-                                  ),
-                                ),
-                              ...?widget.extraActions?.call(r, reload),
-                            ],
-                          ),
+          if (widget.tracksRhuConfirmation)
+            RhuConfirmationLine(
+              rows: rows,
+              name: _name,
+              confirmAll: (open) async {
+                try {
+                  for (final r in open) {
+                    await widget.source.update(widget.table, _key(r), {'status': 'confirmed'});
+                  }
+                } finally {
+                  await reload();
+                  widget.onChanged?.call();
+                }
+              },
+            ),
+          if (rows.length > _filterFrom) ...[
+            SizedBox(
+              width: 320,
+              child: TextField(
+                controller: _filter,
+                decoration: InputDecoration(
+                  labelText: 'Filter this list',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _filter.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear the filter',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(_filter.clear),
                         ),
-                        for (final c in widget.columns) DataCell(Text(c.cell(r))),
-                      ],
-                    ),
-                ],
+                  helperText: _filter.text.trim().isEmpty ? null : '${_matching(rows).length} of ${rows.length} shown',
+                ),
+                onChanged: (_) => setState(() {}),
               ),
             ),
-          ),
+            const SizedBox(height: 8),
+          ],
+          if (_matching(rows).isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text('Nothing in this list matches "${_filter.text.trim()}".', style: text.bodyLarge),
+            )
+          else
+            Scrollbar(
+              controller: _sideways,
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                controller: _sideways,
+                scrollDirection: Axis.horizontal,
+                // Room for the scrollbar under the last row.
+                padding: const EdgeInsets.only(bottom: 14),
+                child: DataTable(
+                  // Tighter than the default so the Actions column fits in the card on a laptop.
+                  columnSpacing: 28,
+                  horizontalMargin: 16,
+                  // Actions come first, so Edit is never scrolled out of sight on a narrow screen.
+                  columns: [
+                    const DataColumn(label: Text('Actions')),
+                    for (final c in widget.columns) DataColumn(label: Text(c.label)),
+                  ],
+                  rows: [
+                    for (final r in _matching(rows))
+                      DataRow(
+                        cells: [
+                          DataCell(
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // The tooltip names the row, so a screen reader says "Edit Vital Signs",
+                                // not "Edit" on every line.
+                                Tooltip(
+                                  message: 'Edit ${_name(r)}',
+                                  child: TextButton.icon(
+                                    onPressed: () => _edit(r),
+                                    icon: const Icon(Icons.edit_outlined, size: 20),
+                                    label: const Text('Edit'),
+                                  ),
+                                ),
+                                if (widget.canDelete)
+                                  Tooltip(
+                                    message: 'Delete ${_name(r)}',
+                                    child: TextButton.icon(
+                                      style: TextButton.styleFrom(foregroundColor: scheme.error),
+                                      onPressed: () => _delete(r),
+                                      icon: const Icon(Icons.delete_outline, size: 20),
+                                      label: const Text('Delete'),
+                                    ),
+                                  ),
+                                ...?widget.extraActions?.call(r, reload),
+                              ],
+                            ),
+                          ),
+                          for (final c in widget.columns) DataCell(Text(c.cell(r))),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ],
     );
   }
+}
 
-  /// "2 of 4 still to confirm with RHU Luisiana: Vital Signs, Pharmacy."
-  Widget _rhuLine(List<DbRow> rows, TextTheme text, ColorScheme scheme) {
+/// One line on RHU confirmation: how many values still wait for RHU Luisiana's word, which ones, and
+/// Mark all confirmed for when the RHU has confirmed them, instead of opening Edit on each.
+class RhuConfirmationLine extends StatefulWidget {
+  const RhuConfirmationLine({super.key, required this.rows, required this.name, required this.confirmAll});
+
+  final List<DbRow> rows;
+  final String Function(DbRow row) name;
+
+  /// Sets every row in the list to confirmed, then shows the new state.
+  final Future<void> Function(List<DbRow> open) confirmAll;
+
+  @override
+  State<RhuConfirmationLine> createState() => _RhuConfirmationLineState();
+}
+
+class _RhuConfirmationLineState extends State<RhuConfirmationLine> {
+  bool _saving = false;
+
+  Future<void> _confirmAll(List<DbRow> open) async {
+    final names = open.map(widget.name).join(', ');
+    final sure = await confirmAction(
+      context,
+      open.length == 1 ? 'Mark 1 value as confirmed?' : 'Mark all ${open.length} as confirmed?',
+      'Only when RHU Luisiana has confirmed each of these: $names. Each one can still be changed later with Edit.',
+      yes: 'Mark confirmed',
+    );
+    if (!sure || !mounted) return;
+    setState(() => _saving = true);
+    String message;
+    try {
+      await widget.confirmAll(open);
+      message = open.length == 1 ? 'Marked as confirmed.' : 'All ${open.length} marked as confirmed.';
+    } on AdminException catch (e) {
+      message = e.message;
+    } catch (_) {
+      message = notSavedOffline;
+    }
+    if (!mounted) return;
+    setState(() => _saving = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final rows = widget.rows;
     final open = rows.where((r) => r['status'] != 'confirmed').toList();
     final message = open.isEmpty
         ? 'All ${rows.length} confirmed by RHU Luisiana.'
         : open.length == rows.length
-        ? 'None confirmed by RHU Luisiana yet. To confirm one, open Edit and set RHU confirmation to Confirmed.'
-        : '${open.length} of ${rows.length} still to confirm with RHU Luisiana: ${open.map(_name).join(', ')}.';
+        ? 'None confirmed by RHU Luisiana yet.'
+        : '${open.length} of ${rows.length} still to confirm with RHU Luisiana: ${open.map(widget.name).join(', ')}.';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          ExcludeSemantics(
-            child: Icon(
-              open.isEmpty ? Icons.verified_outlined : Icons.pending_outlined,
-              size: 20,
-              color: scheme.secondary,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  open.isEmpty ? Icons.verified_outlined : Icons.pending_outlined,
+                  size: 20,
+                  color: scheme.secondary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(child: Text(message, style: text.bodyMedium)),
+            ],
           ),
-          const SizedBox(width: 8),
-          Expanded(child: Text(message, style: text.bodyMedium)),
+          if (open.isNotEmpty)
+            _saving
+                ? const SavingLine()
+                : TextButton(
+                    onPressed: () => _confirmAll(open),
+                    child: Text(open.length == 1 ? 'Mark confirmed' : 'Mark all confirmed'),
+                  ),
         ],
       ),
     );

@@ -57,10 +57,14 @@ class SampleAdminSource implements AdminSource {
   @override
   Future<void> insert(String table, DbRow values) async => (_tables[table] ??= []).add(DbRow.from(values));
 
+  /// The next free number id of [table], as the database would give it.
+  int _nextId(String table) =>
+      1 + (_tables[table] ?? const <DbRow>[]).map((r) => r['id']).whereType<int>().fold(0, (a, b) => a > b ? a : b);
+
   @override
   Future<DbRow> insertReturning(String table, DbRow values) async {
     final row = DbRow.from(values);
-    row.putIfAbsent('id', () => (_tables[table]?.length ?? 0) + 1);
+    row.putIfAbsent('id', () => _nextId(table));
     (_tables[table] ??= []).add(row);
     return DbRow.from(row);
   }
@@ -68,7 +72,9 @@ class SampleAdminSource implements AdminSource {
   @override
   Future<void> insertAll(String table, List<DbRow> values) async {
     for (final v in values) {
-      (_tables[table] ??= []).add(DbRow.from(v));
+      final row = DbRow.from(v);
+      row.putIfAbsent('id', () => _nextId(table));
+      (_tables[table] ??= []).add(row);
     }
   }
 

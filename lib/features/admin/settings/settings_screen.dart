@@ -127,7 +127,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
         else
           SectionCard(
             title: 'Rules',
-            children: [_rhuLine(rows, text, scheme), for (final r in rows) _ruleTile(context, r, text, scheme)],
+            children: [
+              RhuConfirmationLine(
+                rows: rows,
+                name: _title,
+                confirmAll: (open) async {
+                  try {
+                    for (final r in open) {
+                      await widget.source.update(
+                        'system_settings',
+                        {'setting_key': r['setting_key']},
+                        {'status': 'confirmed'},
+                      );
+                    }
+                  } finally {
+                    await _load();
+                  }
+                },
+              ),
+              for (final r in rows) _ruleTile(context, r, text, scheme),
+            ],
           ),
       ],
     );
@@ -136,35 +155,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
 extension on _SettingsScreenState {
   String _title(Map<String, dynamic> r) => _rules[r['setting_key']]?.title ?? _readable(r['setting_key']);
-
-  /// One line for RHU confirmation, as on the other admin tables. Beside each value, "To confirm" read as part
-  /// of the rule ("30 days To confirm").
-  Widget _rhuLine(List<Map<String, dynamic>> rows, TextTheme text, ColorScheme scheme) {
-    final open = [
-      for (final r in rows)
-        if (r['status'] != 'confirmed') _title(r),
-    ];
-    final message = open.isEmpty
-        ? 'All ${rows.length} confirmed by RHU Luisiana.'
-        : '${open.length} of ${rows.length} still to confirm with RHU Luisiana: ${open.join(', ')}.';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ExcludeSemantics(
-            child: Icon(
-              open.isEmpty ? Icons.verified_outlined : Icons.pending_outlined,
-              size: 20,
-              color: scheme.secondary,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(child: Text(message, style: text.bodyMedium)),
-        ],
-      ),
-    );
-  }
 
   /// One rule. The value and the Edit button sit beside the text on a wide screen and under it on a phone
   /// or with large text, where a side-by-side tile would run out of room (WCAG 1.4.4).

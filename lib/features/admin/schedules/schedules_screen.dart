@@ -4,6 +4,7 @@ import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
+import '../widgets/escape_closes.dart';
 import '../widgets/record_cells.dart';
 import '../widgets/record_editor.dart';
 import 'booking_impact.dart';
@@ -50,10 +51,14 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
     'services': ['sort_order'],
     'service_schedules': ['service_id', 'weekday', 'starts_at'],
     'schedule_slots': ['schedule_id', 'starts_at'],
+    'rhu_hours': ['weekday'],
   };
 
   /// Goes up after a change that can mark bookings Please reschedule, so their list reloads.
   int _changes = 0;
+
+  /// Goes up after slots were made or copied elsewhere on the page, so the slot table reloads.
+  int _slotsVersion = 0;
 
   @override
   void initState() {
@@ -66,6 +71,206 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
   void _reloadAll() {
     loadLookups();
     _changed();
+  }
+
+  /// After Copy to days or Make slots: the schedules, the slots and the lookups are all new.
+  Future<void> _afterBulk(Future<void> Function() reloadSchedules, String done) async {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+    await reloadSchedules();
+    await loadLookups();
+    if (mounted) setState(() => _slotsVersion++);
+  }
+
+  String _hhmm(int minutes) =>
+      '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
+
+  List<DbRow> _slotsOf(Object? scheduleId) =>
+      lookups!['schedule_slots']!.where((s) => '${s['schedule_id']}' == '$scheduleId').toList();
+
+  /// Copies a weekly schedule, with its slots, to other days: Monday to Friday is one form and one copy.
+  /// A day that already has this service at the same start time is left out.
+  Future<void> _copyToDays(DbRow schedule, Future<void> Function() reload) async {
+    final service = schedule['service_id'];
+    bool taken(List<DbRow> all, String day) => all.any(
+      (o) =>
+          '${o['service_id']}' == '$service' &&
+          '${o['weekday']}' == day &&
+          minutesOf(o['starts_at']) == minutesOf(schedule['starts_at']),
+    );
+    final slots = _slotsOf(schedule['id']);
+    final picked = <String>{};
+    var saving = false;
+    String? error;
+    var copied = 0;
+    Future<void> write() async {
+      // Read again, so a retry after a failure does not copy a day twice.
+      final now = await widget.source.rows('service_schedules');
+      for (final day in picked.where((d) => !taken(now, d))) {
+        final copy = await widget.source.insertReturning('service_schedules', {
+          for (final k in ['service_id', 'starts_at', 'ends_at', 'walk_in_capacity', 'effective_from', 'effective_to'])
+            k: schedule[k],
+          'is_active': schedule['is_active'],
+          'weekday': int.parse(day),
+        });
+        if (slots.isNotEmpty) {
+          await widget.source.insertAll('schedule_slots', [
+            for (final s in slots)
+              {
+                'schedule_id': copy['id'],
+                'starts_at': s['starts_at'],
+                'ends_at': s['ends_at'],
+                'online_capacity': s['online_capacity'],
+                'is_active': s['is_active'],
+              },
+          ]);
+        }
+        copied++;
+      }
+    }
+
+    final all = lookups!['service_schedules']!;
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => EscapeCloses(
+        hasChanges: () => picked.isNotEmpty,
+        child: StatefulBuilder(
+          builder: (c, set) => AlertDialog(
+            title: Text('Copy ${_scheduleName(schedule['id'])}'),
+            content: SizedBox(
+              width: 420,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'The copies get the same hours, walk-ins and dates'
+                      '${slots.isEmpty ? '' : ', and its ${slots.length} ${slots.length == 1 ? 'slot' : 'slots'}'}. '
+                      'Each copy can be changed on its own afterwards.',
+                    ),
+                    const SizedBox(height: 8),
+                    for (final (day, name) in _weekdays)
+                      if (day != '${schedule['weekday']}')
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: picked.contains(day) || taken(all, day),
+                          title: Text(name),
+                          subtitle: taken(all, day) ? const Text('Already has this schedule') : null,
+                          onChanged: taken(all, day) || saving
+                              ? null
+                              : (v) => set(() => v == true ? picked.add(day) : picked.remove(day)),
+                        ),
+                    if (error != null)
+                      Text(
+                        error!,
+                        style: TextStyle(color: Theme.of(c).colorScheme.error, fontWeight: FontWeight.w600),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: saving ? null : () => Navigator.pop(c, false), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: picked.isEmpty || saving
+                    ? null
+                    : () async {
+                        set(() {
+                          saving = true;
+                          error = null;
+                        });
+                        try {
+                          await write();
+                          if (c.mounted) Navigator.pop(c, true);
+                        } catch (e) {
+                          if (c.mounted) {
+                            set(() {
+                              saving = false;
+                              error = e is AdminException ? e.message : notSavedOffline;
+                            });
+                          }
+                        }
+                      },
+                child: Text(
+                  saving
+                      ? 'Saving…'
+                      : picked.isEmpty
+                      ? 'Copy'
+                      : 'Copy to ${picked.length} ${picked.length == 1 ? 'day' : 'days'}',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    // A failure part-way still copied some days, so the tables are reloaded either way.
+    if (ok == true || copied > 0) {
+      await _afterBulk(reload, 'Copied to $copied ${copied == 1 ? 'day' : 'days'}.');
+    }
+  }
+
+  /// The slots that fit a schedule at [minutes] each: from its start to its end, around the RHU lunch break
+  /// of that weekday, and around the slots it already has.
+  List<DbRow> _newSlots(DbRow schedule, int minutes, int places) {
+    final from = minutesOf(schedule['starts_at']), to = minutesOf(schedule['ends_at']);
+    if (from == null || to == null || minutes <= 0) return const [];
+    final hours = lookups!['rhu_hours']!.where((h) => '${h['weekday']}' == '${schedule['weekday']}').firstOrNull;
+    final lunchFrom = minutesOf(hours?['lunch_start']), lunchTo = minutesOf(hours?['lunch_end']);
+    final existing = _slotsOf(schedule['id']);
+    return [
+      for (var t = from; t + minutes <= to; t += minutes)
+        if (!(lunchFrom != null && lunchTo != null && t < lunchTo && t + minutes > lunchFrom) &&
+            !existing.any((e) => t < minutesOf(e['ends_at'])! && t + minutes > minutesOf(e['starts_at'])!))
+          {
+            'schedule_id': schedule['id'],
+            'starts_at': _hhmm(t),
+            'ends_at': _hhmm(t + minutes),
+            'online_capacity': places,
+            'is_active': true,
+          },
+    ];
+  }
+
+  /// Makes a schedule's slots in one step, every so many minutes, instead of one form per slot.
+  Future<void> _makeSlots(DbRow schedule, Future<void> Function() reload) async {
+    final hours = lookups!['rhu_hours']!.where((h) => '${h['weekday']}' == '${schedule['weekday']}').firstOrNull;
+    final lunch = hours?['lunch_start'] == null
+        ? ''
+        : ', around lunch (${_clock(hours!['lunch_start'])} to ${_clock(hours['lunch_end'])})';
+    final had = _slotsOf(schedule['id']).length;
+    var made = 0;
+    final saved = await showRecordForm(
+      context,
+      title: 'Make slots: ${_scheduleName(schedule['id'])}',
+      saveLabel: 'Make slots',
+      initial: {'minutes': 30, 'places': 5},
+      fields: [
+        FieldSpec(
+          'minutes',
+          'Minutes per slot',
+          kind: FieldKind.integer,
+          required: true,
+          min: 10,
+          max: 240,
+          helper:
+              'From ${_clock(schedule['starts_at'])} to ${_clock(schedule['ends_at'])}$lunch'
+              '${had == 0 ? '' : ', and around the $had ${had == 1 ? 'slot' : 'slots'} it already has'}.',
+        ),
+        const FieldSpec('places', 'Online places per slot', kind: FieldKind.integer, required: true, min: 1, max: 999),
+      ],
+      check: (v, _) => _newSlots(schedule, v['minutes'] as int, v['places'] as int).isEmpty
+          ? ('minutes', 'No new slot of this length fits. Try fewer minutes.')
+          : null,
+      onSave: (v) async {
+        final slots = _newSlots(schedule, v['minutes'] as int, v['places'] as int);
+        await widget.source.insertAll('schedule_slots', slots);
+        made = slots.length;
+      },
+    );
+    if (saved != null) await _afterBulk(reload, 'Made $made ${made == 1 ? 'slot' : 'slots'}.');
   }
 
   /// "General Consultation, Monday 8:00 AM to 4:00 PM"
@@ -164,10 +369,43 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             keyColumns: const ['id'],
             orderBy: const ['service_id', 'weekday', 'starts_at'],
             addLabel: 'Add a schedule',
-            note: 'The days and hours a service runs, and how many walk-ins it takes each day.',
+            note:
+                'The days and hours a service runs, and how many walk-ins it takes each day. '
+                'Add one day, then More, Copy to days for the rest of the week.',
             initialForAdd: () => {'is_active': true, 'effective_from': rhuDateText()},
             onChanged: _reloadAll,
             warnBeforeSave: rescheduleWarningFor(src, 'service_schedules'),
+            // One "More" menu, so the table keeps its columns in view on a laptop.
+            extraActions: (r, reload) => [
+              PopupMenuButton<void Function()>(
+                tooltip: 'More for ${_scheduleName(r['id'])}',
+                onSelected: (action) => action(),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: () => _copyToDays(r, reload),
+                    child: const ListTile(leading: Icon(Icons.content_copy), title: Text('Copy to days')),
+                  ),
+                  PopupMenuItem(
+                    value: () => _makeSlots(r, reload),
+                    child: const ListTile(leading: Icon(Icons.view_agenda_outlined), title: Text('Make slots')),
+                  ),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'More',
+                        style: Theme.of(context).textTheme.labelLarge
+                            ?.copyWith(color: Theme.of(context).colorScheme.primary),
+                      ),
+                      Icon(Icons.arrow_drop_down, color: Theme.of(context).colorScheme.primary),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             itemName: (r) => _scheduleName(r['id']),
             check: (v, _) =>
                 _endsAfterStarts(v) ??
@@ -219,13 +457,16 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             ],
           ),
           RecordSection(
+            key: ValueKey('slots-$_slotsVersion'),
             source: src,
             title: 'Online time slots',
             table: 'schedule_slots',
             keyColumns: const ['id'],
             orderBy: const ['schedule_id', 'starts_at'],
             addLabel: 'Add a slot',
-            note: 'The time slots patients can book. Online places are per slot, per date.',
+            note:
+                'The time slots patients can book. Online places are per slot, per date. '
+                'To make many at once, use More, Make slots on a weekly schedule.',
             initialForAdd: () => {'is_active': true},
             onChanged: _reloadAll,
             warnBeforeSave: rescheduleWarningFor(src, 'schedule_slots'),
