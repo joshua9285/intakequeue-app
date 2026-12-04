@@ -77,7 +77,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               _Attention('Staff accounts waiting for approval', c['staff']!, Routes.adminStaff),
               _Attention('Possible duplicate patient records', c['duplicates']!, Routes.adminDuplicates),
               _Attention('Data privacy requests to handle', c['requests']!, Routes.adminDataRequests),
-              _Attention('Bookings marked Please reschedule', c['reschedule']!, Routes.adminSchedules),
+              // Read-only list: the patients pick the new time themselves.
+              _Attention(
+                'Bookings marked Please reschedule',
+                c['reschedule']!,
+                Routes.adminSchedules,
+                waiting: 'See the list. Patients pick a new time.',
+              ),
             ],
           ),
         // The same groups as the menu, so a link here never lands somewhere unexpected.
@@ -104,10 +110,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
 /// One line of the attention list: a count and a link.
 class _Attention extends StatelessWidget {
-  const _Attention(this.label, this.count, this.route);
+  const _Attention(this.label, this.count, this.route, {this.waiting = 'Open to review'});
 
   final String label, route;
   final int count;
+
+  /// The line under a count above zero.
+  final String waiting;
 
   @override
   Widget build(BuildContext context) {
@@ -122,7 +131,7 @@ class _Attention extends StatelessWidget {
         child: Text('$count'),
       ),
       title: Text(label, style: text.titleMedium),
-      subtitle: Text(count == 0 ? 'Nothing waiting' : 'Open to review'),
+      subtitle: Text(count == 0 ? 'Nothing waiting' : waiting),
       trailing: const Icon(Icons.chevron_right),
     );
   }

@@ -65,6 +65,11 @@ int? minutesOf(Object? time) {
 /// and returns the field to mark and why, or null when the values fit together.
 typedef CrossCheck = (String field, String message)? Function(DbRow values, List<DbRow> others);
 
+/// Run on Save after every check passed, for a save that is allowed but has a side effect the admin should
+/// see first, like bookings marked Please reschedule. Returns what will happen, or null when nothing will.
+/// The admin then chooses Save anyway or Go back; Go back keeps the form as typed.
+typedef SaveWarning = Future<String?> Function(DbRow values);
+
 /// The maximum age, when given, is not below the minimum age (services and priority groups).
 (String, String)? ageRangeCheck(DbRow v, List<DbRow> others) {
   final min = v['min_age_years'] as num?, max = v['max_age_years'] as num?;
@@ -85,6 +90,7 @@ Future<DbRow?> showRecordForm(
   Future<void> Function(DbRow values)? onSave,
   CrossCheck? check,
   List<DbRow> others = const [],
+  SaveWarning? warning,
 }) => showDialog<DbRow>(
   context: context,
   // A click beside the form must not throw away what was typed: only Cancel or Esc closes it.
@@ -98,6 +104,7 @@ Future<DbRow?> showRecordForm(
     onSave: onSave,
     check: check,
     others: others,
+    warning: warning,
   ),
 );
 
@@ -111,6 +118,7 @@ class _RecordDialog extends StatefulWidget {
     required this.onSave,
     required this.check,
     required this.others,
+    required this.warning,
   });
   final String title, saveLabel;
   final List<FieldSpec> fields;
@@ -121,6 +129,7 @@ class _RecordDialog extends StatefulWidget {
   final Future<void> Function(DbRow values)? onSave;
   final CrossCheck? check;
   final List<DbRow> others;
+  final SaveWarning? warning;
 
   @override
   State<_RecordDialog> createState() => _RecordDialogState();
@@ -221,7 +230,8 @@ class _RecordDialogState extends State<_RecordDialog> {
     _crossErrors = const {};
     if (!_form.currentState!.validate()) return;
     final values = _values();
-    final clash = widget.check?.call({...?widget.initial, ...values}, widget.others);
+    final whole = {...?widget.initial, ...values};
+    final clash = widget.check?.call(whole, widget.others);
     if (clash != null) {
       final (field, message) = clash;
       final shown = widget.fields.any((f) => f.key == field && f.kind != FieldKind.flag);
@@ -235,25 +245,43 @@ class _RecordDialogState extends State<_RecordDialog> {
       _form.currentState!.validate();
       return;
     }
-    if (widget.onSave == null) {
-      Navigator.pop(context, values);
-      return;
-    }
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
-      await widget.onSave!(values);
+      final warning = await widget.warning?.call(whole);
+      if (!mounted) return;
+      if (warning != null) {
+        final go = await confirmAction(
+          context,
+          'Bookings will need a new time',
+          warning,
+          yes: 'Save anyway',
+          no: 'Go back',
+        );
+        if (!mounted) return;
+        if (!go) {
+          setState(() => _saving = false);
+          return;
+        }
+      }
+      if (widget.onSave != null) await widget.onSave!(values);
       if (mounted) Navigator.pop(context, values);
     } on AdminException catch (e) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = e.message;
-        });
-      }
+      _failed(e.message);
+    } catch (_) {
+      _failed('Not saved. Check your internet connection and try again.');
     }
+  }
+
+  /// The form stays open with what was typed, and says why it was not saved.
+  void _failed(String message) {
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _error = message;
+    });
   }
 
   @override
@@ -427,6 +455,7 @@ Future<bool> confirmAction(
   String title,
   String message, {
   String yes = 'Yes',
+  String no = 'Cancel',
   bool danger = false,
 }) async =>
     await showDialog<bool>(
@@ -437,7 +466,7 @@ Future<bool> confirmAction(
           title: Text(title),
           content: Text(message),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(no)),
             FilledButton(
               style: danger
                   ? FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError)
@@ -483,6 +512,8 @@ class RecordSection extends StatefulWidget {
     this.tracksRhuConfirmation = false,
     this.check,
     this.fixedForAdd = const {},
+    this.warnBeforeSave,
+    this.deleteNote,
   });
 
   final AdminSource source;
@@ -526,6 +557,12 @@ class RecordSection extends StatefulWidget {
 
   /// Values every new row gets that the form does not ask for, like the service of a one-service route.
   final DbRow fixedForAdd;
+
+  /// Says what a save will do besides saving, like marking bookings Please reschedule. See [SaveWarning].
+  final SaveWarning? warnBeforeSave;
+
+  /// Said in "Delete …?" after "It is removed from …", like what happens to the bookings it marked.
+  final String? deleteNote;
 
   @override
   State<RecordSection> createState() => RecordSectionState();
@@ -577,6 +614,7 @@ class RecordSectionState extends State<RecordSection> {
       initial: row ?? {...?widget.initialForAdd?.call(), ...widget.fixedForAdd},
       editing: row != null,
       check: widget.check,
+      warning: widget.warnBeforeSave,
       others: [...?_rows?.where((r) => !identical(r, row))],
       onSave: (values) => row == null
           ? widget.source.insert(widget.table, {...widget.fixedForAdd, ...values})
@@ -593,7 +631,7 @@ class RecordSectionState extends State<RecordSection> {
     final sure = await confirmAction(
       context,
       'Delete $name?',
-      'It is removed from ${widget.title}. This cannot be undone.',
+      ['It is removed from ${widget.title}. This cannot be undone.', ?widget.deleteNote].join(' '),
       yes: 'Delete',
       danger: true,
     );
@@ -661,17 +699,25 @@ class RecordSectionState extends State<RecordSection> {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              TextButton.icon(
-                                onPressed: () => _edit(r),
-                                icon: const Icon(Icons.edit_outlined, size: 20),
-                                label: const Text('Edit'),
+                              // The tooltip names the row, so a screen reader says "Edit Vital Signs",
+                              // not "Edit" on every line.
+                              Tooltip(
+                                message: 'Edit ${_name(r)}',
+                                child: TextButton.icon(
+                                  onPressed: () => _edit(r),
+                                  icon: const Icon(Icons.edit_outlined, size: 20),
+                                  label: const Text('Edit'),
+                                ),
                               ),
                               if (widget.canDelete)
-                                TextButton.icon(
-                                  style: TextButton.styleFrom(foregroundColor: scheme.error),
-                                  onPressed: () => _delete(r),
-                                  icon: const Icon(Icons.delete_outline, size: 20),
-                                  label: const Text('Delete'),
+                                Tooltip(
+                                  message: 'Delete ${_name(r)}',
+                                  child: TextButton.icon(
+                                    style: TextButton.styleFrom(foregroundColor: scheme.error),
+                                    onPressed: () => _delete(r),
+                                    icon: const Icon(Icons.delete_outline, size: 20),
+                                    label: const Text('Delete'),
+                                  ),
                                 ),
                               ...?widget.extraActions?.call(r, reload),
                             ],

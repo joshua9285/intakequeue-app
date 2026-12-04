@@ -6,6 +6,7 @@ import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/record_cells.dart';
 import '../widgets/record_editor.dart';
+import 'booking_impact.dart';
 
 const _weekdays = [
   ('1', 'Monday'),
@@ -166,6 +167,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             note: 'The days and hours a service runs, and how many walk-ins it takes each day.',
             initialForAdd: () => {'is_active': true, 'effective_from': rhuDateText()},
             onChanged: _reloadAll,
+            warnBeforeSave: rescheduleWarningFor(src, 'service_schedules'),
             itemName: (r) => _scheduleName(r['id']),
             check: (v, _) =>
                 _endsAfterStarts(v) ??
@@ -226,6 +228,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             note: 'The time slots patients can book. Online places are per slot, per date.',
             initialForAdd: () => {'is_active': true},
             onChanged: _reloadAll,
+            warnBeforeSave: rescheduleWarningFor(src, 'schedule_slots'),
             emptyText: 'No slots yet. Add a weekly schedule first, then its slots.',
             itemName: (r) => 'the ${_clock(r['starts_at'])} to ${_clock(r['ends_at'])} slot',
             check: _checkSlot,
@@ -270,6 +273,8 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             note: 'Close one slot, or change its places, on one date only, for example when there is no doctor that morning. Whole-day closures go under Hours and holidays.',
             emptyText: 'No changes. Every slot runs as scheduled.',
             onChanged: _changed,
+            warnBeforeSave: rescheduleWarningFor(src, 'slot_overrides'),
+            deleteNote: _unmarkNote,
             itemName: (r) => 'the change on ${_date(r['slot_date'])} (${_slotName(r['slot_id'])})',
             check: (v, others) =>
                 others.any((o) => '${o['slot_id']}' == '${v['slot_id']}' && '${o['slot_date']}' == '${v['slot_date']}')
@@ -326,6 +331,8 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             ],
             initialForAdd: () => {'is_open': true},
             check: _checkHours,
+            onChanged: _changed,
+            warnBeforeSave: rescheduleWarningFor(src, 'rhu_hours'),
             fields: () => [
               const FieldSpec(
                 'weekday',
@@ -354,6 +361,8 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             note: 'A holiday or closure applies to the whole RHU, unless one service is chosen.',
             emptyText: 'No holidays or closures recorded.',
             onChanged: _changed,
+            warnBeforeSave: rescheduleWarningFor(src, 'calendar_exceptions'),
+            deleteNote: _unmarkNote,
             itemName: (r) =>
                 '${(_types.where((t) => t.$1 == r['exception_type']).firstOrNull?.$2 ?? 'closure').toLowerCase()} '
                 'on ${_date(r['exception_date'])}',
@@ -396,6 +405,9 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
     );
   }
 }
+
+/// Said when a closure or a change on one date is deleted: the database takes its marks away again.
+const _unmarkNote = 'Bookings it marked Please reschedule go back to normal, unless something else still blocks them.';
 
 const _types = [
   ('holiday', 'Holiday'),

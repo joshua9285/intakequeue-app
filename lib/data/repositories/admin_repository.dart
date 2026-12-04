@@ -141,7 +141,9 @@ class SupabaseAdminSource implements AdminSource {
     for (final e in key.entries) {
       query = query.eq(e.key, e.value as Object);
     }
-    await query;
+    // As with update: a row that RLS hid, or that is already gone, is an error, not "deleted".
+    final removed = await query.select();
+    if (removed.isEmpty) throw const AdminException('Nothing was deleted. Reload the page; it may be gone already.');
   });
 
   @override

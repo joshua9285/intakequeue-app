@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
+import '../schedules/booking_impact.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/record_editor.dart';
 
@@ -112,7 +113,10 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
             keyColumns: const ['service_id'],
             orderBy: const ['sort_order', 'name'],
             addLabel: 'Add a service',
-            note: 'A service with records cannot be deleted. Untick Active to hide it instead.',
+            note:
+                'A service with records cannot be deleted. Untick Active to hide it instead; its upcoming bookings '
+                'are then marked Please reschedule.',
+            warnBeforeSave: rescheduleWarningFor(widget.source, 'services'),
             itemName: (r) => '${r['name']}',
             tracksRhuConfirmation: true,
             check: ageRangeCheck,

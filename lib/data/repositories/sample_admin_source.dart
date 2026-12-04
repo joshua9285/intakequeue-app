@@ -80,7 +80,11 @@ class SampleAdminSource implements AdminSource {
   }
 
   @override
-  Future<void> delete(String table, DbRow key) async => _tables[table]?.remove(_find(table, key));
+  Future<void> delete(String table, DbRow key) async {
+    final row = _find(table, key);
+    if (row == null) throw const AdminException('Nothing was deleted. Reload the page; it may be gone already.');
+    _tables[table]!.remove(row);
+  }
 
   /// Always the same made-up password, so tests can look for it.
   @override
@@ -320,7 +324,8 @@ Map<String, List<DbRow>> _sample() => {
     _booking(2, 1, 'SV03', 5, '09:00:00', reschedule: 'Schedule changed by the RHU'),
     _booking(3, 2, 'SV01', -3, '08:00:00', reschedule: 'Holiday'),
     _booking(4, 2, 'SV01', 4, '10:00:00', status: 'cancelled', reschedule: 'Holiday'),
-    _booking(5, 1, 'SV01', 1, '08:00:00'),
+    // Next Monday, the day of its weekly schedule, so it is a booking no schedule change has touched yet.
+    _booking(5, 1, 'SV01', _daysToMonday(), '08:00:00'),
   ],
   'simulated_datasets': [
     {
@@ -375,6 +380,12 @@ DbRow _setting(String key, Object value, String description) => {
   'description': description,
   'status': 'to_confirm',
 };
+
+/// Days from today (Philippine time) to the next Monday, 1 to 7.
+int _daysToMonday() {
+  final today = DateTime.now().toUtc().add(const Duration(hours: 8)).weekday;
+  return 8 - today;
+}
 
 /// A date [days] from today in Philippine time, as YYYY-MM-DD, so the sample bookings never go stale.
 String _inDays(int days) {

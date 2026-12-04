@@ -160,6 +160,40 @@ void main() {
     expect(find.text('Maximum age cannot be below the minimum age'), findsOneWidget);
   });
 
+  testWidgets('switching off a service warns which bookings it marks; Go back keeps the form', (t) async {
+    final source = await open(t, Routes.adminServices);
+    await tap(t, find.byTooltip('Edit General Consultation'));
+    await tap(t, find.widgetWithText(CheckboxListTile, 'Active'));
+    await tapButton(t, 'Save');
+    expect(find.text('Bookings will need a new time'), findsOneWidget);
+    expect(find.textContaining('1 upcoming booking on'), findsOneWidget);
+
+    await tapButton(t, 'Go back');
+    expect(find.text('Bookings will need a new time'), findsNothing);
+    expect(find.text('Edit General Consultation'), findsOneWidget);
+    expect((await source.rows('services', equals: {'service_id': 'SV01'})).single['is_active'], isTrue);
+
+    await tapButton(t, 'Save');
+    await tapButton(t, 'Save anyway');
+    expect(find.text('Edit General Consultation'), findsNothing);
+    expect((await source.rows('services', equals: {'service_id': 'SV01'})).single['is_active'], isFalse);
+  });
+
+  testWidgets('a change that touches no booking saves without a warning', (t) async {
+    final source = await open(t, Routes.adminServices);
+    await tap(t, find.byTooltip('Edit Immunization'));
+    await tap(t, find.widgetWithText(CheckboxListTile, 'Active'));
+    await tapButton(t, 'Save');
+    expect(find.text('Bookings will need a new time'), findsNothing);
+    expect((await source.rows('services', equals: {'service_id': 'SV03'})).single['is_active'], isFalse);
+  });
+
+  testWidgets('Edit and Delete in a table say which row they act on', (t) async {
+    await open(t, Routes.adminSchedules);
+    expect(find.byTooltip('Edit General Consultation, Monday 8:00 AM'), findsOneWidget);
+    expect(find.byTooltip('Edit the 8:00 AM to 9:00 AM slot'), findsOneWidget);
+  });
+
   testWidgets('Stations page shows the four RHU stations in order', (t) async {
     await open(t, Routes.adminStations);
     for (final s in ['Vital Signs', 'Assessment', 'Consultation', 'Pharmacy']) {
