@@ -95,6 +95,11 @@ The answer must include `strict-transport-security`, `content-security-policy` (
 `x-frame-options: DENY`, `x-content-type-options: nosniff`, `referrer-policy` and `permissions-policy`.
 https://securityheaders.com gives the same check in the browser.
 
+**Two expected console errors.** On the free plan Netlify adds its own badge script to every page. It tries to
+run inline code, which the app's Content-Security-Policy refuses, so the browser console shows two "Executing
+inline script violates the following Content Security Policy directive" errors and the badge does not appear.
+They come from Netlify, not from the app, and change nothing for users. Do not loosen the policy to allow them.
+
 ## Optional: publish automatically when `main` changes
 
 Netlify can build the app itself every time `main` changes. This needs the owner of the GitHub repository to

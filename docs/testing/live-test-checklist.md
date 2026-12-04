@@ -17,7 +17,7 @@ migrations. Nobody has yet used the app logged in against the hosted project. Th
 
 ## 1. Before the run (Daniel, then everyone)
 
-- [x] **Pre-flight:** in `supabase/tests` run `npm run preflight`. Every line must say PASS. (On 3 Dec it passed: logged-out visitors **4 Dec:** all PASS after the `login` function was redeployed (it had never been given the ALLOWED_ORIGIN code); the only WARN left is the secret itself. Still to do: run it again with `https://intakequeue-luisiana.netlify.app` once the site is public, for the headers.
+- [x] **Pre-flight:** in `supabase/tests` run `npm run preflight`. Every line must say PASS. (On 3 Dec it passed: logged-out visitors **4 Dec:** all PASS after the `login` function was redeployed (it had never been given the ALLOWED_ORIGIN code); the only WARN left is the secret itself. Run again with `https://intakequeue-luisiana.netlify.app` on 4 Dec: HTTPS and every header PASS.
   see only the stations and the numbers, the `login` function is deployed, and `20261203220000_link_duplicates_once` is applied.
   It warns that `login` still allows every origin until `ALLOWED_ORIGIN` is set.) Run it again with the app's address once hosted:
   `node preflight.mjs https://...` also checks the security headers.
@@ -125,7 +125,7 @@ migrations. Nobody has yet used the app logged in against the hosted project. Th
 ## 9. Protection spot checks
 
 - [ ] Idle logout: staff after 15 minutes, patients after 30, with a warning first. (Leave a window alone, or ask for the time to be shortened for the test.)
-- [ ] F12 > Console shows no Content Security Policy errors on any page visited.
+- [ ] F12 > Console shows no Content Security Policy errors on any page visited. Two "Executing inline script" errors from Netlify's own badge script are expected on the hosted site (see `docs/deploy/netlify.md`); any other is a bug.
 - [ ] `curl -I <app address>` shows the security headers listed in `docs/security/hosting-headers.md` (HTTPS only, no framing). Skip until hosted.
 - [ ] `grep -r service_role build/web` finds nothing. Only the URL and the publishable key are in the app.
 - [ ] Rapid wrong passwords on the staff login end in a "too many attempts" message and not an endless retry.
