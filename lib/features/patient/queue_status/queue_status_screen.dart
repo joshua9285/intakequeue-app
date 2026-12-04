@@ -12,6 +12,7 @@ import '../../../core/widgets/queue_ticket.dart';
 import '../../../data/models/my_queue.dart';
 import '../../../data/repositories/my_queue_repository.dart';
 import '../../display/display_widgets.dart' show LiveStatus;
+import '../widgets/my_queue_words.dart';
 
 /// My queue (Fig. 5, roadmap J6). Owner: Jane Arianne A. Gaela.
 ///
@@ -81,47 +82,53 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> {
       // Shown in Philippine time, like every time on this page.
       lastUpdate: MyQueueSnapshot.manila(_lastUpdate?.toUtc().toIso8601String()),
     );
-    final wide = MediaQuery.sizeOf(context).width >= 840;
-
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(wide ? 24 : 16),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return PatientPage(
+      title: 'My queue',
+      children: [
+        // Says whether the numbers are live, before the numbers.
+        Semantics(
+          liveRegion: true,
+          child: Row(
             children: [
-              Text(context.tr('My queue'), style: text.headlineMedium),
-              const SizedBox(height: 4),
-              Semantics(
-                liveRegion: true,
+              ExcludeSemantics(
+                child: Icon(
+                  snapshot == null || _reconnecting ? Icons.sync_problem_outlined : Icons.sync,
+                  color: _reconnecting ? colors.skipped : scheme.secondary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
                 child: Text(
                   snapshot == null ? context.tr('Connecting to your queue…') : status.line,
-                  style: text.bodyMedium?.copyWith(
+                  style: text.bodyLarge?.copyWith(
                     color: _reconnecting ? colors.skipped : scheme.onSurfaceVariant,
                     fontWeight: _reconnecting ? FontWeight.w700 : null,
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
-              if (snapshot == null)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 48),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (snapshot.cards.isEmpty) ...[
-                const _NoVisit(),
-                const SizedBox(height: 24),
-              ] else
-                for (final card in snapshot.cards) ...[_PersonCard(card: card), const SizedBox(height: 32)],
-              Text(
-                context.tr('Updates by itself. Estimates can change.'),
-                style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-              ),
             ],
           ),
         ),
-      ),
+        const SizedBox(height: 20),
+        if (snapshot == null)
+          const PageLoading()
+        else if (snapshot.cards.isEmpty)
+          const _NoVisit()
+        else
+          for (final (i, card) in snapshot.cards.indexed) ...[
+            if (i > 0) ...[
+              const SizedBox(height: 16),
+              Divider(color: scheme.outlineVariant),
+              const SizedBox(height: 16),
+            ],
+            _PersonCard(card: card),
+          ],
+        const SizedBox(height: 24),
+        Text(
+          context.tr('Updates by itself. Estimates can change.'),
+          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+      ],
     );
   }
 }
@@ -134,21 +141,23 @@ class _NoVisit extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.confirmation_number_outlined, size: 40, color: scheme.secondary),
-            const SizedBox(height: 12),
-            Text(context.tr('No visit today'), style: text.headlineSmall),
-            const SizedBox(height: 4),
-            Text(context.tr('You have no appointment or visit at the RHU today.'), style: text.bodyLarge),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: () => context.go(Routes.patientBook), child: Text(context.tr('Book an appointment'))),
-          ],
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.confirmation_number_outlined, size: 48, color: scheme.secondary),
+          const SizedBox(height: 16),
+          Text(context.tr('No visit today'), style: text.headlineSmall),
+          const SizedBox(height: 4),
+          Text(context.tr('You have no appointment or visit at the RHU today.'), style: text.bodyLarge),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: () => context.go(Routes.patientBook),
+            icon: const Icon(Icons.event_available_outlined),
+            label: Text(context.tr('Book an appointment')),
+          ),
+        ],
       ),
     );
   }
@@ -193,23 +202,6 @@ class _PersonCard extends StatelessWidget {
     ];
   }
 
-  String get _headline => switch (card.stage) {
-    QueueStage.booked => 'Check in at the front desk',
-    QueueStage.inService => 'Being served at ${card.stationName}',
-    QueueStage.skipped => 'See the staff at ${card.stationName}',
-    QueueStage.completed => 'Visit completed',
-    _ => 'Go to ${card.stationName}',
-  };
-
-  String? get _subline {
-    final n = card.stops.length;
-    return switch (card.stage) {
-      QueueStage.booked => card.stationName == null ? null : 'Then go to ${card.stationName}',
-      QueueStage.completed => n == 0 ? null : 'All $n stations done',
-      _ => n == 0 || card.stepNumber == 0 ? null : 'Station ${card.stepNumber} of $n',
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -220,8 +212,8 @@ class _PersonCard extends StatelessWidget {
     final ticket = QueueTicket(
       caption: 'Queue number',
       number: card.queueLabel,
-      headline: _headline,
-      subline: _subline,
+      headline: card.headline,
+      subline: card.subline,
       details: [
         Wrap(
           spacing: 8,
@@ -234,69 +226,101 @@ class _PersonCard extends StatelessWidget {
             if (card.isPriority) StatusPill('Priority (P)', c.priority),
           ],
         ),
-        const SizedBox(height: 12),
-        _Detail('Service', card.serviceName),
         if (waitingLike) ...[
-          if (card.peopleAhead != null) _Detail('People ahead', '${card.peopleAhead}'),
-          if (card.bookedFor != null) _Detail('Booked for', Fmt.time(card.bookedFor!)),
-          _Detail('Estimated turn', turn),
+          const SizedBox(height: 20),
+          // The two answers people ask for, side by side and large.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (card.peopleAhead != null) ...[
+                Expanded(child: _Fact('People ahead', '${card.peopleAhead}')),
+                const SizedBox(width: 16),
+              ],
+              Expanded(child: _Fact('Estimated turn', turn)),
+            ],
+          ),
         ],
+        const SizedBox(height: 16),
+        _Detail('Service', card.serviceName),
+        if (waitingLike && card.bookedFor != null) _Detail('Booked for', Fmt.time(card.bookedFor!)),
       ],
     );
 
     final stops = card.stops;
-    final steps = Column(
-      children: [
-        for (final (i, s) in stops.indexed)
-          TicketStep(
-            number: i + 1,
-            name: s.name,
-            state: switch (card.stage) {
-              QueueStage.booked => 1,
-              QueueStage.completed => -1,
-              _ => i.compareTo(card.stepNumber - 1),
-            },
-            last: i == stops.length - 1,
-          ),
-      ],
-    );
+    int stateOf(int i) => switch (card.stage) {
+      QueueStage.booked => 1,
+      QueueStage.completed => -1,
+      _ => i.compareTo(card.stepNumber - 1),
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Icon(Icons.person_outline, color: Theme.of(context).colorScheme.secondary),
-            const SizedBox(width: 8),
-            Expanded(child: Text(card.personName, style: text.headlineSmall)),
-          ],
-        ),
+        Semantics(header: true, child: Text(card.personName, style: text.headlineSmall)),
         const SizedBox(height: 12),
         for (final m in _messages(context)) m,
         LayoutBuilder(
-          builder: (context, size) => size.maxWidth >= 720 && stops.isNotEmpty
-              ? Row(
+          builder: (context, size) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ticket,
+              if (stops.isNotEmpty) const SizedBox(height: 24),
+              // Stations across the page when there is room, down the page on a phone.
+              if (size.maxWidth >= 760 * MediaQuery.textScalerOf(context).scale(16) / 16)
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 4, child: ticket),
-                    const SizedBox(width: 48),
-                    Expanded(flex: 6, child: steps),
+                    for (final (i, s) in stops.indexed)
+                      Expanded(
+                        child: TicketTrackStep(
+                          number: i + 1,
+                          name: s.name,
+                          state: stateOf(i),
+                          last: i == stops.length - 1,
+                        ),
+                      ),
                   ],
                 )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ticket,
-                    if (stops.isNotEmpty) ...[const SizedBox(height: 16), steps],
-                  ],
-                ),
+              else
+                for (final (i, s) in stops.indexed)
+                  TicketStep(number: i + 1, name: s.name, state: stateOf(i), last: i == stops.length - 1),
+            ],
+          ),
         ),
       ],
     );
   }
 }
 
-/// A label and its value on the ticket.
+/// A large answer on the ticket with its question above it.
+class _Fact extends StatelessWidget {
+  const _Fact(this.label, this.value);
+
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) {
+    // The ticket is the inverse surface, so its text must use the inverse colour too.
+    final on = Theme.of(context).colorScheme.onInverseSurface;
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(context.tr(label), style: text.bodyLarge?.copyWith(color: on)),
+        Text(
+          context.tr(value),
+          style: text.headlineSmall?.copyWith(
+            color: on,
+            height: 1.2,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A label and its value on the ticket, on one line.
 class _Detail extends StatelessWidget {
   const _Detail(this.label, this.value);
 
@@ -305,22 +329,18 @@ class _Detail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The ticket is the inverse surface, so its text must use the inverse colour too.
     final on = Theme.of(context).colorScheme.onInverseSurface;
     final text = Theme.of(context).textTheme.bodyLarge?.copyWith(color: on);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Flexible(child: Text(context.tr(label), style: text)),
+          // Same two columns as the answers above, so the values line up.
+          Expanded(child: Text(context.tr(label), style: text)),
           const SizedBox(width: 16),
           Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: text?.copyWith(fontWeight: FontWeight.w700),
-            ),
+            child: Text(value, style: text?.copyWith(fontWeight: FontWeight.w700)),
           ),
         ],
       ),

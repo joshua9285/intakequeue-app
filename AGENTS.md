@@ -110,7 +110,7 @@ Prediction is required by the locked scope. Rules:
 
 ```
 flutter pub get
-flutter run -d chrome
+flutter run -d chrome --web-port 8080   # Supabase auth redirects are set for http://localhost:8080
 flutter analyze
 flutter test
 flutter build web

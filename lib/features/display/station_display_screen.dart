@@ -27,49 +27,59 @@ class StationDisplayScreen extends StatelessWidget {
         builder: (context, snapshot, status) {
           final board = snapshot.board(stationId);
           if (board == null) return _UnknownStation(stationId: stationId);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _TopBar(stationName: board.stationName, status: status),
-              const SizedBox(height: 16),
-              NoticeBanner([
-                if (board.isPaused) 'This station is paused for a short while. Please stay in the waiting area.',
-                ...snapshot.noticesFor(stationId),
-              ]),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, size) {
-                    final calling = _CallingPanel(board: board);
-                    final next = _NextPanel(board: board);
-                    // A TV is wide: side by side. A phone or narrow window: one above the other.
-                    return size.maxWidth >= 760
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(flex: 3, child: calling),
-                              const SizedBox(width: 20),
-                              Expanded(flex: 2, child: next),
-                            ],
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(flex: 3, child: calling),
-                              const SizedBox(height: 16),
-                              Expanded(flex: 4, child: next),
-                            ],
-                          );
-                  },
+          final top = [
+            _TopBar(stationName: board.stationName, status: status),
+            const SizedBox(height: 16),
+            NoticeBanner([
+              if (board.isPaused) 'This station is paused for a short while. Please stay in the waiting area.',
+              ...snapshot.noticesFor(stationId),
+            ]),
+          ];
+          final footer = Text(
+            context.tr('Please wait for your number. Keep your queue slip with you.'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          );
+          return LayoutBuilder(
+            builder: (context, size) {
+              // A TV is wide: the two panels side by side, filling the screen.
+              if (size.maxWidth >= 760) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...top,
+                    Expanded(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(flex: 3, child: _CallingPanel(board: board)),
+                          const SizedBox(width: 20),
+                          Expanded(flex: 2, child: _NextPanel(board: board)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    footer,
+                  ],
+                );
+              }
+              // A phone or narrow window: everything one above the other at its own height, and the whole
+              // page scrolls, so nothing is squeezed or cut off, even with large text.
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...top,
+                    _CallingPanel(board: board, compact: true),
+                    const SizedBox(height: 16),
+                    _NextPanel(board: board, compact: true),
+                    const SizedBox(height: 16),
+                    footer,
+                  ],
                 ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                context.tr('Please wait for your number. Keep your queue slip with you.'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-              ),
-            ],
+              );
+            },
           );
         },
       ),
@@ -102,7 +112,10 @@ class _UnknownStation extends StatelessWidget {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(context.tr('Station {stationId} is not on the queue board.', {'stationId': stationId}), style: Theme.of(context).textTheme.headlineSmall),
+        Text(
+          context.tr('Station {stationId} is not on the queue board.', {'stationId': stationId}),
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
         const SizedBox(height: 12),
         TextButton(onPressed: () => context.go(Routes.display), child: Text(context.tr('Show all stations'))),
       ],
@@ -111,9 +124,12 @@ class _UnknownStation extends StatelessWidget {
 }
 
 class _CallingPanel extends StatelessWidget {
-  const _CallingPanel({required this.board});
+  const _CallingPanel({required this.board, this.compact = false});
 
   final DisplayBoard board;
+
+  /// On a phone: its own height, with the number in a fixed box, instead of filling the screen.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -122,11 +138,36 @@ class _CallingPanel extends StatelessWidget {
     final current = board.calling.firstOrNull;
     final alsoCalling = board.calling.skip(1).toList();
 
+    final numberStyle = text.displayLarge!.copyWith(
+      fontSize: 200,
+      color: Theme.of(context).colorScheme.onSurface,
+      letterSpacing: 4,
+    );
+    final label = current?.label ?? '—';
+    final number = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 350),
+      transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+      child: Column(
+        key: ValueKey(current?.label),
+        children: [
+          // On a TV the number is shrunk to fit its panel. On a phone it is drawn at the largest size that
+          // fits the width, so it stays sharp and keeps clear space around it.
+          compact ? _FitWidthText(label, style: numberStyle, maxSize: 120) : Text(label, style: numberStyle),
+          if (current?.isPriority ?? false) DisplayBadge('Priority', colors.priority.withValues(alpha: .5)),
+          if (current == null)
+            Text(
+              context.tr('No number called yet'),
+              style: text.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
+        ],
+      ),
+    );
+
     return FlashOnChange(
       value: current?.label,
       builder: (context, flash) => AnimatedContainer(
         duration: const Duration(milliseconds: 400),
-        padding: const EdgeInsets.all(28),
+        padding: EdgeInsets.all(compact ? 20 : 28),
         decoration: displayPanel(flash: flash, flashColor: colors.called, ink: Theme.of(context).colorScheme.onSurface),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -135,37 +176,17 @@ class _CallingPanel extends StatelessWidget {
               context.tr('Now calling'),
               style: text.headlineMedium?.copyWith(color: colors.called, fontWeight: FontWeight.w700),
             ),
-            Expanded(
-              child: Center(
-                child: FittedBox(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 350),
-                    transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
-                    child: Column(
-                      key: ValueKey(current?.label),
-                      children: [
-                        Text(
-                          current?.label ?? '—',
-                          style: text.displayLarge?.copyWith(
-                            fontSize: 200,
-                            color: Theme.of(context).colorScheme.onSurface,
-                            letterSpacing: 4,
-                          ),
-                        ),
-                        if (current?.isPriority ?? false)
-                          DisplayBadge('Priority', colors.priority.withValues(alpha: .5)),
-                        if (current == null)
-                          Text(
-                            context.tr('No number called yet'),
-                            style: text.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+            if (compact)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Center(child: number),
+              )
+            else
+              Expanded(
+                child: Center(child: FittedBox(child: number)),
               ),
-            ),
-            if (alsoCalling.isNotEmpty) _NumberLine(label: context.tr('Also called'), numbers: alsoCalling, color: colors.called),
+            if (alsoCalling.isNotEmpty)
+              _NumberLine(label: context.tr('Also called'), numbers: alsoCalling, color: colors.called),
             if (board.inService.isNotEmpty) ...[
               const SizedBox(height: 8),
               _NumberLine(label: context.tr('In service'), numbers: board.inService, color: colors.inService),
@@ -175,6 +196,31 @@ class _CallingPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One line of text at the largest font size, up to [maxSize], that fits the width it is given.
+class _FitWidthText extends StatelessWidget {
+  const _FitWidthText(this.text, {required this.style, required this.maxSize});
+
+  final String text;
+  final TextStyle style;
+  final double maxSize;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      // Measure at size 100, then scale the size to the width (text width grows with font size).
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style.copyWith(fontSize: 100)),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final fits = 100 * box.maxWidth / painter.width;
+      painter.dispose();
+      return Text(text, maxLines: 1, style: style.copyWith(fontSize: fits.clamp(24.0, maxSize).floorToDouble() - 1));
+    },
+  );
 }
 
 /// "In service  A-010  A-011" on one line, wrapping on small screens.
@@ -204,9 +250,12 @@ class _NumberLine extends StatelessWidget {
 }
 
 class _NextPanel extends StatelessWidget {
-  const _NextPanel({required this.board});
+  const _NextPanel({required this.board, this.compact = false});
 
   final DisplayBoard board;
+
+  /// On a phone: rows at their own height instead of sharing the panel's height.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -214,8 +263,11 @@ class _NextPanel extends StatelessWidget {
     final colors = Theme.of(context).extension<QueueStatusColors>()!;
     final more = board.waitingCount - board.next.length;
 
+    // On a TV the rows share the panel's height; on a phone each row keeps its own.
+    Widget fill(Widget child) => compact ? child : Expanded(child: child);
+
     return Container(
-      padding: const EdgeInsets.all(28),
+      padding: EdgeInsets.all(compact ? 20 : 28),
       decoration: displayPanel(flash: false, flashColor: colors.called, ink: Theme.of(context).colorScheme.onSurface),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -226,8 +278,8 @@ class _NextPanel extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           if (board.next.isEmpty)
-            Expanded(
-              child: Center(
+            fill(
+              Center(
                 child: Text(
                   context.tr('No one waiting'),
                   style: text.headlineSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -235,28 +287,10 @@ class _NextPanel extends StatelessWidget {
               ),
             )
           else
-            Expanded(
-              child: Column(
-                children: [
-                  for (final n in board.next)
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: FittedBox(
-                              alignment: Alignment.centerLeft,
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                n.label,
-                                style: text.displayMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface),
-                              ),
-                            ),
-                          ),
-                          if (n.isPriority) DisplayBadge('Priority', colors.priority.withValues(alpha: .5)),
-                        ],
-                      ),
-                    ),
-                ],
+            fill(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [for (final n in board.next) fill(_nextRow(context, n))],
               ),
             ),
           if (more > 0)
@@ -266,6 +300,35 @@ class _NextPanel extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+
+  /// One waiting number, with "Priority" beside it. On a phone the badge moves under the number when the
+  /// two do not fit on one line (large text).
+  Widget _nextRow(BuildContext context, BoardNumber n) {
+    final number = FittedBox(
+      alignment: Alignment.centerLeft,
+      fit: BoxFit.scaleDown,
+      child: Text(
+        n.label,
+        style: Theme.of(context).textTheme.displayMedium?.copyWith(color: Theme.of(context).colorScheme.onSurface),
+      ),
+    );
+    final colors = Theme.of(context).extension<QueueStatusColors>()!;
+    final badge = DisplayBadge('Priority', colors.priority.withValues(alpha: .5));
+    if (compact) {
+      return Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [number, if (n.isPriority) badge],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: number),
+        if (n.isPriority) badge,
+      ],
     );
   }
 }

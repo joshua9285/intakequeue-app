@@ -91,7 +91,7 @@ class _TrendPainter extends CustomPainter {
     final dx = (size.width - left - right) / (count - 1);
     double x(num i) => left + dx * i;
     double y(num v) => base - h * v / topValue;
-    final label = style.copyWith(color: scheme.onSurfaceVariant, fontSize: 13);
+    final label = style.copyWith(color: scheme.onSurfaceVariant, fontSize: 14);
 
     // Three parts, named at the top: the last two in the middle of their band.
     final testStart = x(test - 0.5), nextStart = x(n - 0.5);

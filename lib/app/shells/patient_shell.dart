@@ -1,13 +1,15 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/i18n/language.dart';
 import '../../core/widgets/app_logo.dart';
 import '../../core/widgets/confirm_log_out.dart';
+import '../../core/widgets/display_settings.dart';
+import '../../core/widgets/menu_sheet.dart';
 import '../../core/widgets/patient_notice_bar.dart';
 import '../routes.dart';
-import '../../core/i18n/language.dart';
-import '../theme_mode.dart';
 import 'nav_item.dart';
+import 'nav_tile.dart';
 
 const _items = [
   NavItem('Home', Icons.home_outlined, Routes.patient),
@@ -17,7 +19,8 @@ const _items = [
   NavItem('Account', Icons.person_outline, Routes.patientProfile),
 ];
 
-/// Frame of the patient site: phone-first bottom bar, side rail on wide screens.
+/// Frame of the patient site: a bottom bar on phones, a side menu on wide screens. The same five pages in both.
+/// Log out is kept apart from the pages.
 class PatientShell extends StatelessWidget {
   const PatientShell({super.key, required this.location, required this.child, this.workingOnPaper});
 
@@ -35,16 +38,30 @@ class PatientShell extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const AppLogo(suffix: 'Patient'),
+        toolbarHeight: 68,
+        titleSpacing: wide ? 24 : 16,
+        title: AppLogo(suffix: wide ? 'Patient' : null),
         actions: [
-          const LanguageButton(),
-          const ThemeButton(),
-          IconButton(
-            tooltip: context.tr('Log out'),
-            icon: const Icon(Icons.logout),
-            onPressed: () => confirmLogOut(context),
-          ),
-          const SizedBox(width: 8),
+          if (wide) ...[
+            const DisplaySettingsButton(),
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
+              onPressed: () => confirmLogOut(context),
+              icon: const Icon(Icons.logout),
+              label: Text(context.tr('Log out')),
+            ),
+            const SizedBox(width: 16),
+          ] else ...[
+            MenuButton(
+              entries: [
+                MenuEntry('Queue Display', Icons.tv_outlined, () => context.go(Routes.display)),
+                MenuEntry('Help', Icons.help_outline, () => context.go(Routes.help)),
+                MenuEntry('Display settings', Icons.text_fields, () => showDisplaySettings(context)),
+                MenuEntry('Log out', Icons.logout, () => confirmLogOut(context), apart: true),
+              ],
+            ),
+            const SizedBox(width: 4),
+          ],
         ],
       ),
       body: Column(
@@ -53,15 +70,27 @@ class PatientShell extends StatelessWidget {
           Expanded(
             child: wide
                 ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      NavigationRail(
-                        selectedIndex: index < 0 ? null : index,
-                        onDestinationSelected: go,
-                        labelType: NavigationRailLabelType.all,
-                        destinations: [
-                          for (final item in _items)
-                            NavigationRailDestination(icon: Icon(item.icon), label: Text(context.tr(item.label))),
-                        ],
+                      SizedBox(
+                        width: navWidth(context, 216),
+                        child: ListView(
+                          primary: false,
+                          padding: const EdgeInsets.fromLTRB(12, 20, 12, 20),
+                          children: [
+                            for (final (i, item) in _items.indexed)
+                              NavTile(item: item, selected: i == index, onTap: () => go(i)),
+                            const Divider(height: 33, indent: 12, endIndent: 12),
+                            NavTile(
+                              item: const NavItem('Queue Display', Icons.tv_outlined, Routes.display),
+                              onTap: () => context.go(Routes.display),
+                            ),
+                            NavTile(
+                              item: const NavItem('Help', Icons.help_outline, Routes.help),
+                              onTap: () => context.go(Routes.help),
+                            ),
+                          ],
+                        ),
                       ),
                       const VerticalDivider(width: 1),
                       Expanded(child: child),
@@ -73,12 +102,17 @@ class PatientShell extends StatelessWidget {
       ),
       bottomNavigationBar: wide
           ? null
-          : NavigationBar(
-              selectedIndex: index < 0 ? 0 : index,
-              onDestinationSelected: go,
-              destinations: [
-                for (final item in _items) NavigationDestination(icon: Icon(item.icon), label: context.tr(item.label)),
-              ],
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant)),
+              ),
+              child: NavigationBar(
+                selectedIndex: index < 0 ? 0 : index,
+                onDestinationSelected: go,
+                destinations: [
+                  for (final item in _items) NavigationDestination(icon: Icon(item.icon), label: context.tr(item.label)),
+                ],
+              ),
             ),
     );
   }

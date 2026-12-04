@@ -164,7 +164,7 @@ class _DeskBookingPanelState extends State<DeskBookingPanel> {
         Align(
           alignment: Alignment.centerLeft,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 820),
+            constraints: const BoxConstraints(maxWidth: 960),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: booked != null ? _done(booked) : _steps(context),

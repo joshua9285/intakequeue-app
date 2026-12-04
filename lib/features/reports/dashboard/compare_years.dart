@@ -193,7 +193,7 @@ class _LinesPainter extends CustomPainter {
     final base = size.height - bottom;
     double x(int m) => left + (size.width - left - right) / 11 * m;
     double y(double v) => base - (base - above) * v / top;
-    final label = style.copyWith(color: scheme.onSurfaceVariant, fontSize: 13);
+    final label = style.copyWith(color: scheme.onSurfaceVariant, fontSize: 14);
     for (var v = 0.0; v <= top + 1e-9; v += step) {
       canvas.drawLine(Offset(left, y(v)), Offset(size.width - right, y(v)), Paint()..color = scheme.outlineVariant);
       final tp = chartText('${v.round()}', label);

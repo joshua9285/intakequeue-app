@@ -33,7 +33,7 @@ const _snapshot = DisplaySnapshot(
 /// The public display follows light mode as well as dark: readable, with no layout problems.
 void main() {
   for (final brightness in Brightness.values) {
-    for (final size in const [Size(1920, 1080), Size(390, 844)]) {
+    for (final size in const [Size(1920, 1080), Size(390, 844), Size(360, 640)]) {
       for (final name in ['all stations', 'one station']) {
         testWidgets('$name, ${brightness.name} mode, ${size.width.toInt()} wide', (tester) async {
           tester.view.physicalSize = size;

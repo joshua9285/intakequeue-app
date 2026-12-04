@@ -88,7 +88,7 @@ class AuthPage extends StatelessWidget {
           children: [
             Semantics(header: true, child: Text(context.tr(title), style: text.headlineLarge)),
             const SizedBox(height: 8),
-            Text(context.tr(subtitle), textAlign: TextAlign.justify, style: text.bodyLarge),
+            Text(context.tr(subtitle), style: text.bodyLarge),
             const SizedBox(height: 24),
             ...children,
           ],
@@ -96,7 +96,8 @@ class AuthPage extends StatelessWidget {
       ),
     );
     return Scaffold(
-      appBar: const PublicBar(),
+      // This page is already a way in, so the bar has no log in button of its own.
+      appBar: const PublicBar(logIn: false),
       body: wide
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -126,7 +126,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
       title: 'Barangay health service map',
       subtitle: 'Where patients come from and the service they availed. Counts, not rates.',
       actions: [
-        IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: _load),
+        TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Refresh')),
         OutlinedButton.icon(
           onPressed: counts == null || counts.isEmpty ? null : _export,
           icon: const Icon(Icons.download_outlined),

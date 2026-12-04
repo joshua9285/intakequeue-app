@@ -21,7 +21,7 @@ class LanguageController extends ValueNotifier<AppLanguage> {
   }
 
   /// The language chosen now. Only for text built outside a widget (form error messages); widgets use `context.tr`.
-  /// A controller that only says English, for [EnglishOnly]: the language button is hidden under it.
+  /// A controller that only says English, for [EnglishOnly]: the language choice is hidden under it.
   LanguageController.english() : isLocked = true, super(AppLanguage.english);
 
   final bool isLocked;
@@ -131,7 +131,7 @@ class _Template {
   final String filipino;
 }
 
-/// Keeps a page in English whatever the browser chose: the staff log in and sign up pages. The language button is hidden there.
+/// Keeps a page in English whatever the browser chose: the staff log in and sign up pages. The language choice is hidden there.
 class EnglishOnly extends StatefulWidget {
   const EnglishOnly({super.key, required this.child});
 
@@ -159,26 +159,4 @@ class _EnglishOnlyState extends State<EnglishOnly> {
 
   @override
   Widget build(BuildContext context) => LanguageScope(controller: _english, child: widget.child);
-}
-
-/// The English / Filipino choice, shown beside the light and dark button on every page.
-class LanguageButton extends StatelessWidget {
-  const LanguageButton({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = LanguageScope.of(context);
-    // Nothing to choose on the staff pages (they are English only).
-    if (controller == null || controller.isLocked || LanguageController.staffSignedIn) return const SizedBox.shrink();
-    return PopupMenuButton<AppLanguage>(
-      tooltip: context.tr('Language'),
-      position: PopupMenuPosition.under,
-      icon: const Icon(Icons.translate),
-      onSelected: controller.choose,
-      itemBuilder: (_) => [
-        for (final language in AppLanguage.values)
-          CheckedPopupMenuItem(value: language, checked: controller.value == language, child: Text(language.label)),
-      ],
-    );
-  }
 }

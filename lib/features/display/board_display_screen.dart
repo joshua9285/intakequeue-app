@@ -138,6 +138,18 @@ class _StationCard extends StatelessWidget {
     final next = board.next.take(3).toList();
     final more = board.waitingCount - next.length;
 
+    // On a TV or grid every card keeps the same room for the name and for the next numbers,
+    // so the big numbers line up across the screen even when one station name takes two lines.
+    Widget lines(int count, TextStyle? style, Widget child) {
+      if (!tall) return child;
+      final height = MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 16) * 1.25 * count;
+      return SizedBox(height: height, child: Center(child: child));
+    }
+
+    final nameStyle = text.headlineSmall?.copyWith(fontWeight: FontWeight.w800);
+    final nextStyle = text.headlineSmall?.copyWith(fontWeight: FontWeight.w700);
+    final moreStyle = text.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+
     final number = FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(
@@ -155,10 +167,16 @@ class _StationCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              board.stationName,
-              textAlign: TextAlign.center,
-              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            lines(
+              2,
+              nameStyle,
+              Text(
+                board.stationName,
+                textAlign: TextAlign.center,
+                maxLines: tall ? 2 : null,
+                overflow: tall ? TextOverflow.ellipsis : null,
+                style: nameStyle,
+              ),
             ),
             if (!compact) ...[
               const SizedBox(height: 8),
@@ -192,19 +210,23 @@ class _StationCard extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: text.titleLarge?.copyWith(color: colors.waiting),
               ),
-              Text(
-                next.isEmpty
-                    ? context.tr('No one waiting')
-                    : next.map((n) => n.isPriority ? '${n.label} (P)' : n.label).join('   '),
-                textAlign: TextAlign.center,
-                style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+              lines(
+                2,
+                nextStyle,
+                Text(
+                  next.isEmpty
+                      ? context.tr('No one waiting')
+                      : next.map((n) => n.isPriority ? '${n.label} (P)' : n.label).join('   '),
+                  textAlign: TextAlign.center,
+                  maxLines: tall ? 2 : null,
+                  style: nextStyle,
+                ),
               ),
               if (more > 0)
-                Text(
-                  context.tr('+ {more} more', {'more': more}),
-                  textAlign: TextAlign.center,
-                  style: text.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                ),
+                Text(context.tr('+ {more} more', {'more': more}), textAlign: TextAlign.center, style: moreStyle)
+              else if (tall)
+                // The same room as the line above, so the cards stay level.
+                lines(1, moreStyle, const SizedBox.shrink()),
             ],
           ],
         ),
@@ -219,40 +241,54 @@ class _Footer extends StatelessWidget {
   final List<DisplayBoard> stations;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    alignment: WrapAlignment.spaceBetween,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: 16,
-    children: [
-      Text(
-        context.tr('Queue numbers only. Names are never shown. (P) = priority lane.'),
-        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 16),
-      ),
-      Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          PopupMenuButton<String>(
-            tooltip: context.tr('Show one station on this screen'),
-            onSelected: (id) => context.go(Routes.displayFor(id)),
-            itemBuilder: (_) => [
-              for (final s in stations) PopupMenuItem(value: s.stationId, child: Text(s.stationName)),
-            ],
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Center(
-                  child: Text(context.tr('One station'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                ),
-              ),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final note = Text(
+      context.tr('Queue numbers only. Names are never shown. (P) = priority lane.'),
+      style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 16),
+    );
+    final quiet = TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant);
+    // For whoever set up the screen: small and at the edge, but still buttons that look like buttons.
+    final buttons = Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        PopupMenuButton<String>(
+          tooltip: context.tr('Show one station on this screen'),
+          onSelected: (id) => context.go(Routes.displayFor(id)),
+          itemBuilder: (_) => [
+            for (final s in stations) PopupMenuItem(value: s.stationId, child: Text(s.stationName)),
+          ],
+          child: IgnorePointer(
+            child: TextButton.icon(
+              style: quiet,
+              onPressed: () {},
+              icon: const Icon(Icons.tv_outlined),
+              label: Text(context.tr('One station')),
             ),
           ),
-          TextButton(
-            onPressed: () => context.go(Routes.landing),
-            child: Text(context.tr('Exit display'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          ),
-        ],
-      ),
-    ],
-  );
+        ),
+        TextButton.icon(
+          style: quiet,
+          onPressed: () => context.go(Routes.landing),
+          icon: const Icon(Icons.close),
+          label: Text(context.tr('Exit display')),
+        ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, size) => size.maxWidth >= 700
+          ? Row(
+              children: [
+                Expanded(child: note),
+                const SizedBox(width: 16),
+                buttons,
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [note, const SizedBox(height: 4), buttons],
+            ),
+    );
+  }
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../data/models/staff_role.dart';
@@ -305,7 +306,11 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
                     if (a.role == StaffRole.healthWorker)
                       OutlinedButton(onPressed: () => _assignStations(a), child: const Text('Stations')),
                     a.active
-                        ? OutlinedButton(onPressed: () => _setActive(a, false), child: const Text('Deactivate'))
+                        ? OutlinedButton(
+                            style: AppTheme.danger(context),
+                            onPressed: () => _setActive(a, false),
+                            child: const Text('Deactivate'),
+                          )
                         : FilledButton(onPressed: () => _setActive(a, true), child: const Text('Reactivate')),
                   ],
                 ],

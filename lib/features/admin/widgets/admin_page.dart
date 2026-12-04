@@ -15,7 +15,7 @@ class AdminPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      PatientPage(title: title, subtitle: subtitle, maxWidth: 1200, sample: source.isSample, children: children);
+      PatientPage(title: title, subtitle: subtitle, sample: source.isSample, children: children);
 }
 
 /// The name of the row whose [idKey] is [id], or [id] itself when it is not in [rows].

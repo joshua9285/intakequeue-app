@@ -110,49 +110,49 @@ void main() {
   group('sections', () {
     testWidgets('are hidden below the screen, appear when scrolled to, and stay', (t) async {
       await open(t);
-      expect(sections(t), [0, 0, 0]);
+      expect(sections(t), [0, 0, 0, 0]);
       final first = t.getTopLeft(find.byType(LandingReveal).first).dy;
       page(t).jumpTo(first - phone.height + 100);
       await t.pump();
       await t.pump(const Duration(milliseconds: 100));
       expect(sections(t).first, inExclusiveRange(0, 1));
       await t.pumpAndSettle();
-      expect(sections(t), [1, 0, 0]);
+      expect(sections(t), [1, 0, 0, 0]);
       page(t).jumpTo(0);
       await t.pumpAndSettle();
-      expect(sections(t), [1, 0, 0]);
+      expect(sections(t), [1, 0, 0, 0]);
     });
 
     testWidgets('are all shown at the end of the page', (t) async {
       await open(t);
       page(t).jumpTo(page(t).maxScrollExtent);
       await t.pumpAndSettle();
-      expect(sections(t), [1, 1, 1]);
+      expect(sections(t), [1, 1, 1, 1]);
     });
 
     testWidgets('are all shown at once on a screen that fits the page', (t) async {
-      await open(t, size: const Size(1280, 4000));
+      await open(t, size: const Size(1280, 4400));
       expect(page(t).maxScrollExtent, 0);
-      expect(sections(t), [1, 1, 1]);
+      expect(sections(t), [1, 1, 1, 1]);
     });
 
     testWidgets('appear when the window is made taller', (t) async {
       await open(t);
-      expect(sections(t), [0, 0, 0]);
+      expect(sections(t), [0, 0, 0, 0]);
       t.view.physicalSize = const Size(360, 6000);
       await t.pumpAndSettle();
-      expect(sections(t), [1, 1, 1]);
+      expect(sections(t), [1, 1, 1, 1]);
     });
 
     testWidgets('are never hidden for people who asked for less motion', (t) async {
       await open(t, still: true);
-      expect(sections(t), [1, 1, 1]);
+      expect(sections(t), [1, 1, 1, 1]);
     });
 
     testWidgets('can be read by a screen reader before they are shown', (t) async {
       final handle = t.ensureSemantics();
       await open(t);
-      expect(sections(t), [0, 0, 0]);
+      expect(sections(t), [0, 0, 0, 0]);
       expect(find.semantics.byLabel('One number for the whole visit'), findsOne);
       handle.dispose();
     });

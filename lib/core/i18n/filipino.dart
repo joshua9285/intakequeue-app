@@ -351,8 +351,6 @@ const filipino = <String, String>{
   'My queue today': 'Aking pila ngayon',
   'Your live queue could not be loaded. Open My queue to try again.':
       'Hindi na-load ang iyong live na pila. Buksan ang Aking pila para subukan muli.',
-  'No visit today. Your next booking is listed on the right.':
-      'Walang pagbisita ngayon. Nakalista sa kanan ang susunod mong booking.',
   'your reference number': 'iyong reference number',
   'Present {ref} at the front desk when you arrive.': 'Ipakita ang {ref} sa front desk pagdating mo.',
   'your station': 'iyong istasyon',
@@ -412,14 +410,7 @@ const filipino = <String, String>{
   'Town center': 'Sentro ng bayan',
   'Know your place\nin line.': 'Alamin ang iyong puwesto\nsa pila.',
   'Book a visit and follow your queue number online. No phone? Register at the RHU desk and watch the queue display.': 'Mag-book ng pagbisita at sundan online ang iyong numero sa pila. Walang telepono? Magparehistro sa desk ng RHU at panoorin ang display ng pila.',
-  'Book a visit, get a queue number and follow it.': 'Mag-book ng pagbisita, kumuha ng numero sa pila at sundan ito.',
-  'Enter as patient': 'Pumasok bilang pasyente',
   'Create patient account': 'Gumawa ng account ng pasyente',
-  'Run the queue and view the barangay map. Authorized RHU personnel only.':
-      'Patakbuhin ang pila at tingnan ang mapa ng barangay. Awtorisadong tauhan ng RHU lamang.',
-  'Enter as admin or staff': 'Pumasok bilang admin o staff',
-  'Create staff account': 'Gumawa ng account ng staff',
-  'Choose how you will use IntakeQueue': 'Piliin kung paano mo gagamitin ang IntakeQueue',
   'Queue management': 'Pamamahala ng pila',
   'See your own queue number and your place in line.': 'Tingnan ang sarili mong numero sa pila at ang iyong puwesto.',
   'Check in patients, call the next number, recall, skip or transfer.':
@@ -737,4 +728,31 @@ const filipino = <String, String>{
   'This request was already sent. The RHU will answer it.': 'Naipadala na ang kahilingang ito. Sasagutin ito ng RHU.',
   'Something went wrong. Refresh the page and try again.': 'May nangyaring mali. I-refresh ang pahina at subukan muli.',
   'Referred to another facility': 'Ni-refer sa ibang pasilidad',
+  'Menu': 'Menu',
+  'Display settings': 'Ayos ng display',
+  'Text size': 'Laki ng letra',
+  'Normal': 'Karaniwan',
+  'Large': 'Malaki',
+  'Extra large': 'Mas malaki',
+  'My page': 'Aking pahina',
+  'Loading': 'Naglo-load',
+  'For patients': 'Para sa mga pasyente',
+  'For RHU staff': 'Para sa staff ng RHU',
+  'Log in to book a visit and follow your queue number.':
+      'Mag-log in para mag-book ng pagbisita at sundan ang iyong numero sa pila.',
+  'Front desk, health staff and admin. Accounts are approved by the RHU admin.':
+      'Front desk, health staff at admin. Ang admin ng RHU ang nag-aapruba ng mga account.',
+  'Accounts': 'Mga account',
+  'Admin and staff log in': 'Log in ng admin at staff',
+  'See the full queue display': 'Tingnan ang buong display ng pila',
+  'Next: {numbers}': 'Susunod: {numbers}',
+  'One health unit, 23 barangays': 'Isang health unit, 23 barangay',
+  'Find your barangay and its way to the RHU in the town center. The map here shows places only. Patient counts are seen only by authorized RHU staff.': 'Hanapin ang iyong barangay at ang daan nito papunta sa RHU sa bayan. Mga lugar lamang ang ipinapakita ng mapa rito. Ang bilang ng mga pasyente ay nakikita lamang ng awtorisadong staff ng RHU.',
+  'No visit today. Your next booking is under Upcoming appointments.':
+      'Walang pagbisita ngayon. Ang susunod mong booking ay nasa Mga paparating na appointment.',
+  'What do you want to do?': 'Ano ang gusto mong gawin?',
+  'See, reschedule or cancel your bookings.': 'Tingnan, ilipat o kanselahin ang iyong mga booking.',
+  'Add your child or a family member you book for.': 'Idagdag ang iyong anak o kapamilyang ibinu-book mo.',
+  'Dates and services of your finished visits.': 'Mga petsa at serbisyo ng natapos mong mga pagbisita.',
+  'Ask to see, correct or delete your information.': 'Humiling na makita, itama o burahin ang iyong impormasyon.',
 };

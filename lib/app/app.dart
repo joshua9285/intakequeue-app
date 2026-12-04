@@ -31,6 +31,7 @@ import '../data/repositories/station_queue_source.dart';
 import '../features/display/sample_display_source.dart';
 import 'router.dart';
 import 'session.dart';
+import 'text_size.dart';
 import 'theme.dart';
 import 'theme_mode.dart';
 
@@ -41,6 +42,7 @@ class IntakeQueueApp extends StatefulWidget {
     super.key,
     required this.session,
     this.theme,
+    this.textSize,
     this.language,
     this.display = const SampleDisplaySource(),
     this.myQueue = const SampleMyQueueSource(),
@@ -61,6 +63,9 @@ class IntakeQueueApp extends StatefulWidget {
 
   /// The saved light or dark choice. Follows the device when not given.
   final ThemeController? theme;
+
+  /// The saved text size. Normal when not given.
+  final TextSizeController? textSize;
 
   /// The saved English or Filipino choice. English when not given.
   final LanguageController? language;
@@ -110,6 +115,7 @@ class IntakeQueueApp extends StatefulWidget {
 
 class _IntakeQueueAppState extends State<IntakeQueueApp> {
   late final ThemeController _theme = widget.theme ?? ThemeController();
+  late final TextSizeController _textSize = widget.textSize ?? TextSizeController();
   late final LanguageController _language = widget.language ?? LanguageController();
   late final GoRouter _router = buildRouter(
     widget.session,
@@ -173,18 +179,23 @@ class _IntakeQueueAppState extends State<IntakeQueueApp> {
       session: widget.session,
       child: LanguageScope(
         controller: _language,
-        child: ThemeScope(
-          controller: _theme,
-          child: ValueListenableBuilder(
-            valueListenable: _theme,
-            builder: (context, mode, _) => MaterialApp.router(
-              title: AppText.appName,
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.light,
-              darkTheme: AppTheme.dark,
-              themeMode: mode,
-              routerConfig: _router,
-              builder: (context, child) => IdleGuard(session: widget.session, child: child ?? const SizedBox()),
+        child: TextSizeScope(
+          controller: _textSize,
+          child: ThemeScope(
+            controller: _theme,
+            child: ValueListenableBuilder(
+              valueListenable: _theme,
+              builder: (context, mode, _) => MaterialApp.router(
+                title: AppText.appName,
+                debugShowCheckedModeBanner: false,
+                theme: AppTheme.light,
+                darkTheme: AppTheme.dark,
+                themeMode: mode,
+                routerConfig: _router,
+                builder: (context, child) => TextSizeApplied(
+                  child: IdleGuard(session: widget.session, child: child ?? const SizedBox()),
+                ),
+              ),
             ),
           ),
         ),

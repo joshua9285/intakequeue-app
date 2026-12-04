@@ -295,51 +295,84 @@ class _HelpScreenState extends State<HelpScreen> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final width = MediaQuery.sizeOf(context).width;
+    // Two columns on a wide screen, so the page is not one narrow strip with empty sides.
+    final wide = width >= 1000 * MediaQuery.textScalerOf(context).scale(16) / 16;
+
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(header: true, child: Text(context.tr('Help'), style: text.headlineLarge)),
+        const SizedBox(height: 8),
+        Text(
+          context.tr('How to book, what to expect at the RHU, and how your information is used.'),
+          style: text.bodyLarge,
+        ),
+      ],
+    );
+    final questions = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, (heading, questions)) in HelpScreen.topics.indexed) ...[
+          // In two columns the first topic lines up with the top of the page.
+          if (wide && i == 0)
+            Semantics(header: true, child: Text(context.tr(heading), style: text.titleLarge))
+          else
+            _heading(context, heading),
+          for (final (question, answer) in questions)
+            ExpansionTile(
+              tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+              childrenPadding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+              expandedAlignment: Alignment.centerLeft,
+              shape: const Border(),
+              collapsedShape: const Border(),
+              title: Text(context.tr(question), style: text.titleMedium),
+              children: [Text(context.tr(answer), style: text.bodyLarge)],
+            ),
+        ],
+      ],
+    );
+    final more = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _hoursAndServices(context, text),
+        const SizedBox(height: 24),
+        Text(context.tr(AppText.helpDisclaimer), style: text.bodyMedium),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => context.go(Routes.display),
+              icon: const Icon(Icons.tv_outlined),
+              label: Text(context.tr('Open the queue display')),
+            ),
+            TextButton(onPressed: () => context.go(Routes.landing), child: Text(context.tr('Back to the first page'))),
+          ],
+        ),
+      ],
+    );
+
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width >= 700 ? 24 : 20, vertical: 24),
+      padding: EdgeInsets.symmetric(horizontal: width >= 700 ? 24 : 20, vertical: 24),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(header: true, child: Text(context.tr('Help'), style: text.headlineLarge)),
-              const SizedBox(height: 8),
-              Text(
-                context.tr('How to book, what to expect at the RHU, and how your information is used.'),
-                style: text.bodyLarge,
-              ),
-              for (final (heading, questions) in HelpScreen.topics) ...[
-                _heading(context, heading),
-                for (final (question, answer) in questions)
-                  ExpansionTile(
-                    tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-                    childrenPadding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
-                    expandedAlignment: Alignment.centerLeft,
-                    shape: const Border(),
-                    collapsedShape: const Border(),
-                    title: Text(context.tr(question), style: text.titleMedium),
-                    children: [Text(context.tr(answer), style: text.bodyLarge)],
-                  ),
-              ],
-              _hoursAndServices(context, text),
-              const SizedBox(height: 24),
-              Text(context.tr(AppText.helpDisclaimer), style: text.bodyMedium),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => context.go(Routes.display),
-                    icon: const Icon(Icons.tv_outlined),
-                    label: Text(context.tr('Open the queue display')),
-                  ),
-                  TextButton(onPressed: () => context.go(Routes.landing), child: Text(context.tr('Back to the first page'))),
-                ],
-              ),
-            ],
-          ),
+          constraints: BoxConstraints(maxWidth: wide ? 1280 : 760),
+          child: wide
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // The page title, then the RHU's own hours and services, beside the questions.
+                    Expanded(
+                      flex: 4,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, more]),
+                    ),
+                    const SizedBox(width: 56),
+                    Expanded(flex: 7, child: questions),
+                  ],
+                )
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, questions, more]),
         ),
       ),
     );

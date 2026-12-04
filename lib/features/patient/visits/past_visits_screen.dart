@@ -52,7 +52,6 @@ class _PastVisitsScreenState extends State<PastVisitsScreen> {
     return PatientPage(
       title: context.tr('Past visits'),
       subtitle: context.tr('Visits of you and your family members, newest first.'),
-      maxWidth: 760,
       sample: widget.source.isSample,
       children: [
         if (_error != null)

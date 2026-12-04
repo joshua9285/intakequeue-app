@@ -65,7 +65,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return PatientPage(
       title: context.tr('Account and profile'),
       subtitle: me == null ? 'Your basic information and login settings.' : 'Patient number ${me.patientNo}',
-      maxWidth: 760,
       sample: widget.source.isSample,
       children: [
         if (_loadError != null)

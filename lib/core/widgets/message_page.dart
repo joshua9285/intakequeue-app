@@ -44,7 +44,7 @@ class MessagePage extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                Text(context.tr(message), style: text.bodyLarge, textAlign: TextAlign.justify),
+                Text(context.tr(message), style: text.bodyLarge, textAlign: TextAlign.center),
                 const SizedBox(height: 24),
                 FilledButton(onPressed: onAction ?? () => context.go(actionRoute ?? '/'), child: Text(context.tr(actionLabel))),
               ],

@@ -27,7 +27,6 @@ class AppNotice extends StatelessWidget {
             Expanded(
               child: Text(
                 context.tr(message),
-                textAlign: TextAlign.justify,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onErrorContainer),
               ),
             ),

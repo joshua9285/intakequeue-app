@@ -52,16 +52,12 @@ class _FamilyScreenState extends State<FamilyScreen> {
       title: context.tr('Family members'),
       subtitle: context.tr('People who share this login, each with their own patient number.'),
       sample: widget.source.isSample,
+      action: FilledButton.icon(
+        onPressed: () => context.go(Routes.patientFamilyNew),
+        icon: const Icon(Icons.person_add_alt),
+        label: Text(context.tr('Add a family member')),
+      ),
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.icon(
-            onPressed: () => context.go(Routes.patientFamilyNew),
-            icon: const Icon(Icons.person_add_alt),
-            label: Text(context.tr('Add a family member')),
-          ),
-        ),
-        const SizedBox(height: 16),
         if (_error != null)
           PageError(_error!, onRetry: _load)
         else if (people == null)

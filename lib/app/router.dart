@@ -108,7 +108,7 @@ GoRouter buildRouter(
     ),
     routes: [
       // ---------------------------------------------------------- public
-      page(Routes.landing, (_) => const LandingScreen()),
+      page(Routes.landing, (_) => LandingScreen(display: display)),
       page(Routes.help, (_) => _Plain(bar: true, child: HelpScreen(source: help))),
       page(Routes.login, (_) => const LoginScreen()),
       page(Routes.register, (_) => const RegisterScreen()),
@@ -125,7 +125,7 @@ GoRouter buildRouter(
         builder: (context, state) => Builder(
           builder: (context) => Theme(
             data: AppTheme.displayFor(Theme.of(context).brightness),
-            child: _Plain(bar: true, child: BoardDisplayScreen(source: display)),
+            child: _Plain(bar: true, logIn: false, child: BoardDisplayScreen(source: display)),
           ),
         ),
       ),
@@ -238,15 +238,16 @@ GoRouter buildRouter(
 
 /// A bare page (no menu) for screens that are not inside a section frame.
 class _Plain extends StatelessWidget {
-  const _Plain({required this.child, this.bar = false});
+  const _Plain({required this.child, this.bar = false, this.logIn = true});
   final Widget child;
 
   /// The waiting-area TV has no bar.
   final bool bar;
+  final bool logIn;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: bar ? const PublicBar() : null,
+    appBar: bar ? PublicBar(logIn: logIn) : null,
     body: SafeArea(child: child),
   );
 }

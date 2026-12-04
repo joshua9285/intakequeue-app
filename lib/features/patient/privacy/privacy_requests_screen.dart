@@ -119,7 +119,6 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
     return PatientPage(
       title: context.tr('Privacy requests'),
       subtitle: context.tr('Your rights under the Data Privacy Act of 2012 (RA 10173).'),
-      maxWidth: 760,
       sample: widget.source.isSample,
       children: [
         if (_loadError != null)

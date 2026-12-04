@@ -29,10 +29,13 @@ class LiveStatus {
 /// Listens to the display source and rebuilds with the latest snapshot. Keeps the last numbers on
 /// screen when the connection drops, and ticks a clock every 15 seconds.
 class LiveDisplay extends StatefulWidget {
-  const LiveDisplay({super.key, required this.source, required this.builder});
+  const LiveDisplay({super.key, required this.source, required this.builder, this.waiting});
 
   final DisplaySource source;
   final Widget Function(BuildContext context, DisplaySnapshot snapshot, LiveStatus status) builder;
+
+  /// Shown until the first numbers arrive. A spinner when not given.
+  final Widget Function(BuildContext context, bool reconnecting)? waiting;
 
   @override
   State<LiveDisplay> createState() => _LiveDisplayState();
@@ -82,6 +85,7 @@ class _LiveDisplayState extends State<LiveDisplay> {
   Widget build(BuildContext context) {
     final snapshot = _snapshot;
     if (snapshot == null) {
+      if (widget.waiting case final waiting?) return waiting(context, _reconnecting);
       return Center(
         child: _reconnecting
             ? Text(context.tr('Connecting to the queue…'), style: Theme.of(context).textTheme.headlineSmall)
@@ -122,8 +126,9 @@ class DisplayHeader extends StatelessWidget {
               children: [
                 Expanded(flex: 2, child: heading),
                 const SizedBox(width: 16),
-                // Flexible: a long connection line (Filipino, large text) wraps instead of running off the screen.
-                Flexible(child: ClockAndStatus(status)),
+                // A long connection line (Filipino, large text) wraps instead of running off the screen.
+                // The clock keeps to the right edge, in line with the last card.
+                Expanded(child: Align(alignment: Alignment.topRight, child: ClockAndStatus(status))),
               ],
             )
           : Column(
