@@ -82,11 +82,34 @@ void main() {
     final me = (await source.rows('staff_profiles')).firstWhere((p) => p['user_id'] == 'sample-admin');
     expect(me['role'], 'admin');
 
+    // No role is chosen for the admin; health staff get their stations in the same dialog.
     await tap(t, button('Approve'));
+    expect(t.widget<FilledButton>(button('Approve account')).onPressed, isNull);
+    await tap(t, find.byType(DropdownMenuFormField<StaffRole>));
+    await tap(t, find.text('Health staff').last);
+    await tap(t, find.widgetWithText(CheckboxListTile, 'Consultation'));
     await tap(t, button('Approve account'));
     final nurse = (await source.rows('staff_profiles')).firstWhere((p) => p['user_id'] == 'u-new');
-    expect((nurse['approval_status'], nurse['role'], nurse['reviewed_by']), ('approved', 'front_desk', 'sample-admin'));
+    expect(
+      (nurse['approval_status'], nurse['role'], nurse['reviewed_by']),
+      ('approved', 'health_staff', 'sample-admin'),
+    );
+    final posts = await source.rows('staff_station_assignments', equals: {'staff_id': 'u-new'});
+    expect(posts.single['station_id'], 'ST3');
     expect(find.text('Waiting for approval (0)'), findsOneWidget);
+  });
+
+  testWidgets('a rejected staff account can be approved after all', (t) async {
+    final source = await open(t, Routes.adminStaff);
+    expect(find.text('Not approved (1)'), findsOneWidget);
+    await tap(t, find.widgetWithText(OutlinedButton, 'Approve after all'));
+    expect(find.text('Approve Sample Aide after all'), findsOneWidget);
+    await tap(t, find.byType(DropdownMenuFormField<StaffRole>));
+    await tap(t, find.text('Front desk').last);
+    await tap(t, button('Approve account'));
+    final aide = (await source.rows('staff_profiles')).firstWhere((p) => p['user_id'] == 'u-rej');
+    expect((aide['approval_status'], aide['role']), ('approved', 'front_desk'));
+    expect(find.text('Not approved (1)'), findsNothing);
   });
 
   testWidgets('duplicates: two records side by side; "different people" clears the flag and keeps both', (t) async {

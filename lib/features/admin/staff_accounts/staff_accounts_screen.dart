@@ -85,9 +85,13 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
   /// True for the admin's own account, which cannot lose its access by mistake.
   bool _isMe(StaffAccount a) => widget.source?.userId == a.id;
 
+  /// Approves a waiting account, or a rejected one after all. No role is chosen for the admin: the sign-up
+  /// only says what the person asked for. Health staff get their stations in the same step, so a new nurse
+  /// does not log in to an empty queue page.
   Future<void> _approve(StaffAccount a) async {
-    var role = StaffRole.desk;
+    StaffRole? role;
     var diagnosis = false;
+    final stations = <String>{};
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -95,7 +99,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
         child: StatefulBuilder(
           builder: (c, set) => AlertDialog(
             icon: const Icon(Icons.how_to_reg_outlined),
-            title: Text('Approve ${a.name}'),
+            title: Text(a.status == 'rejected' ? 'Approve ${a.name} after all' : 'Approve ${a.name}'),
             content: SizedBox(
               width: 400,
               child: Column(
@@ -108,36 +112,59 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
                     label: 'Role',
                     value: role,
                     items: [for (final r in StaffRole.values) (r, r.label)],
-                    onChanged: (v) => set(() => role = v!),
+                    onChanged: (v) => set(() => role = v),
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                    child: Text(_roleMeaning(role), style: Theme.of(c).textTheme.bodySmall),
+                    child: Text(
+                      role == null ? 'Choose the role that matches their work.' : _roleMeaning(role!),
+                      style: Theme.of(c).textTheme.bodySmall,
+                    ),
                   ),
-                  if (role == StaffRole.healthWorker)
+                  if (role == StaffRole.healthWorker) ...[
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       value: diagnosis,
                       onChanged: (v) => set(() => diagnosis = v ?? false),
                       title: const Text('May enter diagnosis categories'),
                     ),
+                    const SizedBox(height: 8),
+                    Text('Stations they work at', style: Theme.of(c).textTheme.titleSmall),
+                    for (final st in _stations)
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: stations.contains('${st['station_id']}'),
+                        title: Text('${st['name']}'),
+                        onChanged: (v) => set(
+                          () =>
+                              v == true ? stations.add('${st['station_id']}') : stations.remove('${st['station_id']}'),
+                        ),
+                      ),
+                  ],
                 ],
               ),
             ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Approve account')),
+              FilledButton(
+                onPressed: role == null ? null : () => Navigator.pop(c, true),
+                child: const Text('Approve account'),
+              ),
             ],
           ),
         ),
       ),
     );
-    if (ok ?? false) {
-      await _run(
-        () => _repository.approve(a.id, role, canEnterDiagnosis: diagnosis),
-        '${a.name} can now log in as ${role.label}.',
-      );
-    }
+    final chosen = role;
+    if (ok != true || chosen == null) return;
+    final src = widget.source;
+    await _run(() async {
+      await _repository.approve(a.id, chosen, canEnterDiagnosis: diagnosis);
+      if (chosen != StaffRole.healthWorker || src == null) return;
+      for (final id in stations) {
+        await src.insert('staff_station_assignments', {'staff_id': a.id, 'station_id': id, 'assigned_by': src.userId});
+      }
+    }, '${a.name} can now log in as ${chosen.label}.');
   }
 
   Future<void> _reject(StaffAccount a) async {
@@ -364,6 +391,9 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
         FilledButton(onPressed: () => _approve(a), child: const Text('Approve')),
         OutlinedButton(onPressed: () => _reject(a), child: const Text('Reject')),
       ],
+      // A Reject by mistake can be put right here, without a new sign-up.
+      if (a.status == 'rejected' && widget.source != null)
+        OutlinedButton(onPressed: () => _approve(a), child: const Text('Approve after all')),
       if (canManage) ...[
         OutlinedButton(onPressed: () => _changeRole(a), child: const Text('Change role')),
         if (a.role == StaffRole.healthWorker && a.active)
@@ -395,7 +425,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
   String _statusOf(StaffAccount a) => switch (a.status) {
     // The group title already says the status, so say what happens next instead.
     'pending' => 'No access yet. You choose the role when you approve.',
-    'rejected' => 'No access. The request was not approved.',
+    'rejected' => 'No access. The request was not approved; Approve after all if that was a mistake.',
     _ when !a.active => 'Deactivated${a.role == null ? '' : ' · was ${a.role!.label}'}',
     _ => a.role?.label ?? 'Approved, no role yet',
   };

@@ -280,6 +280,7 @@ Map<String, List<DbRow>> _sample() => {
     _staff('u-desk', 'Sample Clerk', 'Front desk clerk', 'front_desk', 'approved', '2026-11-03T00:00:00Z'),
     _staff('u-old', 'Sample Midwife', 'Midwife', 'health_staff', 'approved', '2026-11-04T00:00:00Z'),
     _staff('u-new', 'Sample Nurse', 'Public health nurse', null, 'pending', '2026-12-01T00:00:00Z'),
+    _staff('u-rej', 'Sample Aide', 'Barangay health worker', null, 'rejected', '2026-11-25T00:00:00Z'),
   ],
   'user_profiles': [
     _login('sample-admin', 'sample.admin'),
@@ -287,6 +288,7 @@ Map<String, List<DbRow>> _sample() => {
     _login('u-desk', 'sample.clerk'),
     _login('u-old', 'sample.midwife', active: false),
     _login('u-new', 'sample.nurse'),
+    _login('u-rej', 'sample.aide'),
   ],
   'staff_station_assignments': [
     {'id': 1, 'staff_id': 'u-doc', 'station_id': 'ST3', 'ended_at': null},
