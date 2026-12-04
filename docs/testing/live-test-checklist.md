@@ -3,7 +3,7 @@
 Written for the three of us (Jane, Mark Joshua, Daniel) to run once, together, before the demo. Target: **Fri 11 Dec 2026**
 (full run-through), with fixes frozen **Sat 12 Dec** and the adviser verification on **Mon 14 Dec**.
 
-Why this exists: every Flutter test uses made-up sample data, and the 68 database tests run on a throwaway copy built from the
+Why this exists: every Flutter test uses made-up sample data, and the 111 database tests run on a throwaway copy built from the
 migrations. Nobody has yet used the app logged in against the hosted project. This list finds what only a real run finds
 (an example already found that way: stations came back in reverse order because of a default sort).
 
@@ -21,7 +21,8 @@ migrations. Nobody has yet used the app logged in against the hosted project. Th
   see only the stations and the numbers, the `login` function is deployed, and `20261203220000_link_duplicates_once` is applied.
   It warns that `login` still allows every origin until `ALLOWED_ORIGIN` is set.) Run it again with the app's address once hosted:
   `node preflight.mjs https://...` also checks the security headers.
-- [ ] `supabase db push` says nothing is left. (On 3 Dec all 22 migrations were live, identical to git, and in the migration history.)
+- [ ] `supabase db push` says nothing is left. (On 3 Dec the first 22 migrations were live, identical to git, and in the migration history. After them come `20261203230000` and the five dated 20261204.)
+- [ ] The scheduled check runs: in the SQL Editor `select status, start_time from cron.job_run_details order by start_time desc limit 5;` shows `succeeded`, 5 minutes apart.
 - [ ] `supabase/seed.sql` and `samples/1_setup.sql` were run (services, stations, schedules, barangays exist).
 - [ ] The first admin was made by SQL and can log in at `/staff/login`.
 - [ ] `login` function deployed: `supabase functions deploy login --no-verify-jwt`. Secret `ALLOWED_ORIGIN` set to the app's address.

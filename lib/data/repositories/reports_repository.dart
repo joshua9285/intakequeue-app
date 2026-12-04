@@ -20,23 +20,6 @@ class SupabaseReportsSource implements ReportsSource {
     return DateTime(p.year, p.month, p.day, p.hour, p.minute, p.second);
   }
 
-  static double? _minutes(Object? from, Object? to) {
-    final a = DateTime.tryParse('${from ?? ''}'), b = DateTime.tryParse('${to ?? ''}');
-    return a == null || b == null ? null : b.difference(a).inSeconds / 60;
-  }
-
-  /// Supabase returns at most 1000 rows at a time.
-  static Future<List<Map<String, dynamic>>> _all(
-    PostgrestTransformBuilder<PostgrestList> Function(int from, int to) page,
-  ) async {
-    final out = <Map<String, dynamic>>[];
-    while (true) {
-      final rows = await page(out.length, out.length + 999);
-      out.addAll(rows);
-      if (rows.length < 1000) return out;
-    }
-  }
-
   Future<List<ReportData>> _datasets(String kind) async {
     final rows = await _client
         .from('simulated_datasets')
@@ -72,50 +55,36 @@ class SupabaseReportsSource implements ReportsSource {
     return {for (final r in rows) r['psgc10'] as String: r['rhu_label'] as String};
   }
 
+  /// The same totals for every staff member: the database sends when and where, never who.
   @override
-  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data) => _pilot(from, to);
-
-  Future<List<VisitRecord>> _pilot(DateTime from, DateTime to) async {
-    final rows = await _all(
-      (a, b) => _client
-          .from('visits')
-          .select(
-            'visit_date, visit_source, status, is_emergency, outage_id, arrived_at, completed_at, reopened_at, '
-            'initial_service_id, service:services!initial_service_id(name), '
-            'queue_entries(station_id, status, original_queued_at, called_at, service_started_at, completed_at)',
-          )
-          .gte('visit_date', _day(from))
-          .lte('visit_date', _day(to))
-          .neq('status', 'cancelled')
-          .order('id', ascending: true)
-          .range(a, b),
-    );
-    return [
-      for (final r in rows)
-        VisitRecord(
-          date: DateTime.parse(r['visit_date'] as String),
-          serviceId: r['initial_service_id'] as String,
-          serviceName: (r['service']?['name'] as String?) ?? r['initial_service_id'] as String,
-          isBooked: r['visit_source'] != 'walk_in',
-          status: r['status'] as String,
-          isEmergency: r['is_emergency'] == true,
-          isOutage: r['outage_id'] != null,
-          arrivedAt: _time(r['arrived_at']),
-          totalMin: r['status'] == 'completed' && r['reopened_at'] == null
-              ? _minutes(r['arrived_at'], r['completed_at'])
-              : null,
-          steps: [
-            for (final q in r['queue_entries'] as List)
-              StepRecord(
-                stationId: q['station_id'] as String,
-                status: q['status'] as String,
-                waitMin: _minutes(q['original_queued_at'], q['called_at']),
-                serviceMin: _minutes(q['service_started_at'], q['completed_at']),
-              ),
-          ],
-        ),
-    ];
+  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data) async {
+    final rows = await _client.rpc<List<dynamic>>('report_visits', params: {'p_from': _day(from), 'p_to': _day(to)});
+    return [for (final r in rows) visitFromRow(r as Map<String, dynamic>)];
   }
+
+  static double? _minutes(Object? v) => (v as num?)?.toDouble();
+
+  /// One visit as `report_visits` sends it. The minutes are already worked out.
+  static VisitRecord visitFromRow(Map<String, dynamic> r) => VisitRecord(
+    date: DateTime.parse(r['date'] as String),
+    serviceId: r['service_id'] as String,
+    serviceName: r['service'] as String,
+    isBooked: r['booked'] == true,
+    status: r['status'] as String,
+    isEmergency: r['emergency'] == true,
+    isOutage: r['outage'] == true,
+    arrivedAt: _time(r['arrived_at']),
+    totalMin: _minutes(r['total']),
+    steps: [
+      for (final q in r['steps'] as List)
+        StepRecord(
+          stationId: q['station'] as String,
+          status: q['status'] as String,
+          waitMin: _minutes(q['wait']),
+          serviceMin: _minutes(q['service']),
+        ),
+    ],
+  );
 
   @override
   Future<DashboardFigures> simulatedFigures(
@@ -162,12 +131,7 @@ class SupabaseReportsSource implements ReportsSource {
   @override
   Future<int?> noShows(DateTime from, DateTime to, ReportData data) async {
     if (data.isSimulated) return null;
-    return _client
-        .from('appointments')
-        .count()
-        .eq('status', 'no_show')
-        .gte('appointment_date', _day(from))
-        .lte('appointment_date', _day(to));
+    return _client.rpc<int>('report_no_shows', params: {'p_from': _day(from), 'p_to': _day(to)});
   }
 
   @override

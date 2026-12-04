@@ -1,6 +1,6 @@
 # IntakeQueue database
 
-The 14 migrations are applied to the hosted Supabase project; put further changes in new migration files. The tables hold placeholder settings and sample data from `supabase/samples/` (run `delete_samples.sql` there before pilot testing).
+The migrations in `supabase/migrations` are applied to the hosted Supabase project; never edit an applied one, put further changes in a new file. The files dated 20261204 fix the gaps found in the full database check of 4 Dec 2026 (see [What the check of 4 December changed](#what-the-check-of-4-december-changed)). The tables hold placeholder settings and sample data from `supabase/samples/` (run `delete_samples.sql` there before pilot testing).
 
 - [erd.md](erd.md): diagrams of how the tables connect
 - [data-dictionary.md](data-dictionary.md): every table, column, type and rule
@@ -154,7 +154,17 @@ Proposed rows of `visit_purposes` (not inserted):
 - A station that serves two or more at once keeps moving during one emergency.
 - The public sees only the notice, never whose emergency it is.
 - A closure of several days uses `calendar_exceptions`. A disruption ends with its day.
-- The staff screen should call `refresh_today` every few minutes while a disruption is open, so saved times stay right when it overruns. Starting, extending, ending, calling, checking in and booking also refresh. A scheduled job can do this later.
+- Starting, extending, ending, calling, checking in and booking refresh the saved times. The scheduled check does it every 5 minutes as well, so they stay right when a disruption overruns.
+
+## The scheduled check
+
+`private.scheduled_check()` runs in the database every 5 minutes (Supabase Cron, migration `20261204030000`), also when no staff screen is open:
+
+1. What an earlier day left open is closed: visits that were not finished, their open steps, disruptions, and bookings nobody came for. A station pause stays until staff resume it.
+2. Booked times follow the delays of today.
+3. Who is past the no-show cutoff becomes a no-show (flowchart: the no-show check). A delay caused by the RHU does not count against the patient.
+
+The log of the runs is kept for 7 days. To see it: `select * from cron.job_run_details order by start_time desc limit 20;`
 
 ## Login
 
@@ -183,8 +193,8 @@ Email, mobile number or username, with one password.
   - G Skin/Extremities: Essentially Normal, Clubbing, Cold Clammy, Cyanosis / Mottled Skin, Edema / Swelling, Decreased Mobility, Pale Nailbeds, Weak Pulses, Others
   - H Neurological: Essentially Normal, Abnormal Gait, Abnormal Position Sense, Abnormal Sensation, Abnormal Reflex(es), Poor / Altered Memory, Poor Muscle Tone / Strength, Poor Coordination, Others
 - **priority_groups (3):** Senior citizen, PWD, Pregnant
-- **rhu_hours:** 7 rows, Monday to Sunday
-- **system_settings:** `booking_window_days` , `no_show_cutoff_minutes`, `late_grace_minutes`, `recall_limit`, `small_count_threshold` (already used by the rules); `minimum_forecast_weeks` (for a later step)
+- **rhu_hours:** 7 rows, Monday to Sunday. While it is empty no weekday counts as closed; the service schedules decide
+- **system_settings:** `booking_window_days`, `no_show_cutoff_minutes`, `late_grace_minutes`, `recall_limit`, `small_count_threshold` (0 hides nothing). All are whole numbers; the database refuses anything else. The weeks needed for a forecast are a constant in the code (`ForecastRules.minWeeks`)
 
 ## Who can see what
 
@@ -199,13 +209,36 @@ Email, mobile number or username, with one password.
 | Visits and queue | no | own, read | no | all | visits at their station | all |
 | Vital signs, warning signs and other clinical | no | no | no | no | visits at their station; author corrects with a reason | no |
 | Consultation, diagnosis, referral | no | no | no | no | read at their station; write only with diagnosis permission | no |
-| Report totals | no | no | no | yes, except weekly cases | yes | yes |
+| Report totals (the same numbers for everyone; no names, record numbers or barangay of one visit) | no | no | no | yes, except weekly cases | yes | yes |
 | Accounts, settings, duplicates | no | no | own status | no | no | manage |
 | Audit log | no | no | no | no | no | read; clinical values hidden |
 
 Row level security enforces this on all tables, so a screen cannot bypass it.
 
-Visits and queue records change only through the functions of migration 14 (check in, walk-in, call next, skip, complete, transfer, close day and others). Direct writes are blocked.
+Visits and queue records change only through the functions (check in, walk-in, call next, skip, complete, transfer, close day and others). Direct writes are blocked. A patient's direct write to a booking may only choose a slot and date or cancel it.
+
+## What the check of 4 December changed
+
+| Part | Fixed |
+|---|---|
+| Booking | Only for oneself or the family. A closed or linked record cannot book. A booking is flagged "please reschedule" when its day, slot or places change, and unflagged when they are put back |
+| Walk-in and check-in | The same service twice in one day is refused with the number the patient already has. Closed days are refused. One booking gives one visit |
+| Day's end | Open work of an earlier day is closed by itself; a step of an earlier day cannot be put back in line |
+| Stations | A station that patients still have to pass today cannot be switched off |
+| Linked duplicates | Both records answer to the same login, count as one person on the map, and follow one correction of the barangay. The record that is closed cannot get new bookings |
+| Privacy requests | One open request of each kind. Erasing covers every linked record, the written notes, the login and the audit values |
+| Accounts | The last active admin cannot be switched off. A rejected or pending staff account has no access, also with a patient page open |
+| Corrections | A correction needs its own new reason. Who made an entry cannot be set by the screen |
+| Audit log | Append-only (`20261203230000`). `20261204040000` lets an erasure empty the patient link and the typed reason, nothing else; without it erasing a patient and `delete_samples.sql` were refused |
+| Reports | The same totals for every staff member; the simulated dashboard answers in about 1 second instead of 7 |
+
+## In the database but not used yet
+
+| Item | Why |
+|---|---|
+| `rhu_hours`, form checklists (`ref_medical_condition`, `ref_vaccine`, `ref_exam_finding`) | Empty until RHU Luisiana confirms them |
+| `prediction_runs`, `prediction_run_barangays`, `prediction_points` | The trends panel computes the forecast when it is opened; nothing is saved |
+| Backups | The free plan has no automatic backups. Export the database before and during the pilot |
 
 ## Decisions made
 
@@ -226,7 +259,7 @@ Visits and queue records change only through the functions of migration 14 (chec
 1. The GUI page with the symptom checklist must become the purpose list above.
 2. Station routes, minutes, diagnosis column, purposes, and how many patients each station serves at once (RHU to confirm).
 3. Flowchart Fig. 3, 8 and 10 give the queue number at check-in. They need to say it is reserved at booking, and only walk-ins get one at the desk.
-4. Capacities, late grace, no-show cutoff, recall limit, and small-count threshold (RHU).
+4. Capacities, late grace, no-show cutoff, recall limit, and small-count threshold (RHU). Also: walk-ins after closing time, and how many open bookings one patient may have.
 5. How long clinical notes are kept after an erasure request (RHU data protection officer). The function erases basic information, medical history and audit values, and keeps clinical notes.
 6. The GUI asks for SMS consent, but SMS is out of scope. Only the consent is stored.
 

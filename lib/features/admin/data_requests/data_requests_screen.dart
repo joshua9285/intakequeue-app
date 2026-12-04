@@ -123,11 +123,20 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
   Future<void> _viewCopy(DbRow r) async {
     final id = r['patient_id'] as Object;
     try {
+      // A person registered twice and linked: the copy covers every record of that person.
+      final asked = await widget.source.rows('patients', equals: {'id': id}, limit: 1);
+      if (asked.isEmpty) {
+        _say('This record could not be found.');
+        return;
+      }
+      final kept = (asked.first['merged_into_patient_id'] ?? id) as Object;
+      final linked = await widget.source.rows('patients', equals: {'merged_into_patient_id': kept});
+      final ids = <Object>{kept, id, for (final p in linked) p['id'] as Object}.toList();
       final results = await Future.wait([
-        widget.source.rows('patients', equals: {'id': id}, limit: 1),
-        widget.source.rows('appointments', equals: {'patient_id': id}, orderBy: const ['appointment_date']),
-        widget.source.rows('visits', equals: {'patient_id': id}, orderBy: const ['visit_date']),
-        widget.source.rows('patient_consents', equals: {'patient_id': id}, orderBy: const ['consented_at']),
+        widget.source.rows('patients', equals: {'id': kept}, limit: 1),
+        widget.source.rows('appointments', oneOf: ('patient_id', ids), orderBy: const ['appointment_date']),
+        widget.source.rows('visits', oneOf: ('patient_id', ids), orderBy: const ['visit_date']),
+        widget.source.rows('patient_consents', oneOf: ('patient_id', ids), orderBy: const ['consented_at']),
         widget.source.rows('services'),
         widget.source.rows('ref_barangay'),
       ]);

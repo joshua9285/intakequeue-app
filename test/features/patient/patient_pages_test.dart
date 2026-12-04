@@ -179,7 +179,7 @@ void main() {
         personName: 'Ana',
         serviceId: 'S01',
         serviceName: 'Consultation',
-        date: DateTime(2026, 12, 3),
+        date: rhuToday(),
         startsAt: '09:00',
         status: status,
         needsReschedule: move,

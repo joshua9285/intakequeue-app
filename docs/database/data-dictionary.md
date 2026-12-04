@@ -439,7 +439,7 @@ Senior citizen, PWD and pregnant only. Children are not a priority group. Staff 
 
 ### system_settings
 
-RHU rules as key/value: booking window, no-show cutoff, recall limit, small-count threshold, minimum forecast weeks, etc.
+RHU rules as key/value: booking window, no-show cutoff, recall limit, small-count threshold. Numbers are whole numbers from 0 to 99999.
 
 | Column | Type | Required | Key / default | Notes |
 |---|---|---|---|---|

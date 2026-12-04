@@ -107,13 +107,24 @@ class SupabasePatientPortalSource implements PatientPortalSource {
     if (text.contains('user_profiles_username_key')) return 'That username is already taken.';
     if (text.contains('user_profiles_mobile_key')) return 'That mobile number is already used by another login.';
     // The database words its own rule errors for patients ("That time has already passed", ...).
-    return e.message;
+    // Anything else is technical text (a constraint or column name) that would mean nothing to them.
+    final technical = RegExp(
+      'violates|constraint|permission denied|row-level security|column|relation |function |JSON',
+    );
+    final ownWords = const {'P0001', 'P0002', '23514', '42501'}.contains(e.code) && !technical.hasMatch(e.message);
+    return ownWords ? e.message : 'Something went wrong. Refresh the page and try again.';
   }
 
   @override
   Future<List<Person>> family() => _run(() async {
     final data = await _client.from('patients').select().isFilter('archived_at', null).order('id', ascending: true);
-    final people = [for (final r in _rows(data)) Person.fromRow(r)];
+    final rows = _rows(data);
+    final ids = {for (final r in rows) r['id']};
+    // The same person registered twice and linked by the RHU shows once, under the record that was kept.
+    final people = [
+      for (final r in rows)
+        if (!ids.contains(r['merged_into_patient_id'])) Person.fromRow(r),
+    ];
     people.sort((a, b) => a.isHolder == b.isHolder ? a.id.compareTo(b.id) : (a.isHolder ? -1 : 1));
     return people;
   });
@@ -228,7 +239,11 @@ class SupabasePatientPortalSource implements PatientPortalSource {
 
   @override
   Future<List<AppointmentItem>> appointments() => _run(() async {
-    final names = {for (final p in await family()) p.id: p.firstName};
+    // Every record, also a linked one: its bookings stay in the list.
+    final names = {
+      for (final r in _rows(await _client.from('patients').select('id, first_name')))
+        (r['id'] as num).toInt(): '${r['first_name'] ?? ''}',
+    };
     final data = await _client
         .from('appointments')
         .select(_appointmentColumns)

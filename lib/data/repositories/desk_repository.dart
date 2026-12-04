@@ -245,6 +245,9 @@ class SupabaseDeskSource extends DeskSource {
   @override
   Future<List<DeskService>> servicesToday() => runAction(() async {
     final today = rhuToday();
+    // A weekday the RHU marked as closed: the database refuses a walk-in too.
+    final hours = await _client.from('rhu_hours').select('is_open').eq('weekday', today.weekday).maybeSingle();
+    if (hours?['is_open'] == false) return const [];
     final services = await _client
         .from('services')
         .select(
@@ -284,40 +287,18 @@ class SupabaseDeskSource extends DeskSource {
   @override
   Future<IssuedNumber> walkIn(int patientId, String serviceId, {String? priority, String? visitType, String? reason}) =>
       runAction(() async {
-        try {
-          final visit = await _client.rpc(
-            'register_walk_in',
-            params: {
-              'p_patient_id': patientId,
-              'p_service_id': serviceId,
-              'p_priority_group': priority,
-              'p_visit_type': visitType,
-              'p_reason': (reason ?? '').trim().isEmpty ? null : reason!.trim(),
-            },
-          );
-          return await _issued(visit as Map<String, dynamic>);
-        } on PostgrestException catch (e) {
-          if (e.code != '23505' || !e.message.contains('visit_services')) rethrow;
-          throw QueueActionException(await _alreadyInService(patientId));
-        }
+        final visit = await _client.rpc(
+          'register_walk_in',
+          params: {
+            'p_patient_id': patientId,
+            'p_service_id': serviceId,
+            'p_priority_group': priority,
+            'p_visit_type': visitType,
+            'p_reason': (reason ?? '').trim().isEmpty ? null : reason!.trim(),
+          },
+        );
+        return await _issued(visit as Map<String, dynamic>);
       });
-
-  /// The patient already has this service today: says which number, so the desk can tell them again.
-  Future<String> _alreadyInService(int patientId) async {
-    final visit = await _client
-        .from('visits')
-        .select('queue_label')
-        .eq('patient_id', patientId)
-        .eq('visit_date', _today)
-        .eq('is_emergency', false)
-        .neq('status', 'cancelled')
-        .limit(1)
-        .maybeSingle();
-    final label = visit?['queue_label'] as String?;
-    return label == null
-        ? 'This patient is already registered for this service today.'
-        : 'This patient is already registered for this service today. Their queue number is $label.';
-  }
 
   @override
   Future<List<DeskService>> services() => runAction(() async {

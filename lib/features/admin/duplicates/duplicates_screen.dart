@@ -109,7 +109,8 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
       builder: (c) => AlertDialog(
         title: const Text('Link under one patient ID'),
         content: Text(
-          'Choose the record to keep. The other is linked to it, its history moves with it, and the change is written to the audit log. Nothing is deleted.',
+          'Choose the record to keep. The other is linked to it, its history moves with it, and the change is written to the audit log. Nothing is deleted.\n\n'
+          'Check an ID first: a patient login on either record will open both.',
           style: Theme.of(context).textTheme.bodyLarge,
         ),
         actions: [

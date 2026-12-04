@@ -109,6 +109,8 @@ class SupabaseQueueFixSource implements QueueFixSource {
         .from('service_disruptions')
         .select(Disruption.columns)
         .isFilter('ended_at', null)
+        // One of an earlier day is over: the database closes it at the next check.
+        .gte('starts_at', '${_today}T00:00:00+08:00')
         .neq('kind', 'emergency')
         .order('starts_at', ascending: true);
     return [for (final r in rows) Disruption.fromRow(r)];

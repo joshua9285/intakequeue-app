@@ -24,8 +24,8 @@ await db.exec(`
 `);
 
 for (const file of readdirSync(new URL('migrations/', root)).sort()) {
-  // These two only set up pgaudit, an extension this small database does not have. They change no access rule.
-  if (/security_hardening|move_pgaudit/.test(file)) continue;
+  // These set up pgaudit and pg_cron, extensions this small database does not have. They change no access rule.
+  if (/security_hardening|move_pgaudit|scheduled_job/.test(file)) continue;
   await db.exec(read(`migrations/${file}`));
 }
 await db.exec(read('seed.sql'));

@@ -22,8 +22,12 @@ QueueActionException describeError(PostgrestException e) {
     return const QueueActionException(QueueActionException.changed);
   }
   return switch (e.code) {
-    // check_violation and raise exception: the functions' own sentences.
-    '23514' || 'P0001' => QueueActionException(message),
+    // A table's own check, named instead of explained.
+    '23514' when message.contains('violates check constraint') => const QueueActionException(
+      'One of the values is not allowed. Check the details and try again.',
+    ),
+    // check_violation, no_data_found and raise exception: the functions' own sentences.
+    '23514' || 'P0001' || 'P0002' => QueueActionException(message),
     '42501' when message.startsWith('new row violates') || message.startsWith('permission denied') =>
       const QueueActionException(QueueActionException.notAllowed),
     '42501' => QueueActionException(message),

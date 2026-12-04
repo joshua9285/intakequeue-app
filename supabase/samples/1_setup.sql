@@ -131,7 +131,8 @@ insert into public.system_settings (setting_key, setting_value, description) val
   ('recall_limit', '3', 'Times a called patient may be recalled before being skipped'),
   ('no_show_cutoff_minutes', '30', 'Minutes after the booked time when an absent patient becomes a no-show'),
   ('late_grace_minutes', '15', 'Minutes a late patient still keeps the booked place'),
-  ('booking_window_days', '30', 'How many days ahead a patient may book')
+  ('booking_window_days', '30', 'How many days ahead a patient may book'),
+  ('small_count_threshold', '0', 'Report counts below this number are hidden; 0 hides nothing')
 on conflict do nothing;
 
 -- Diagnosis categories: all 42 of the FHSIS list.
