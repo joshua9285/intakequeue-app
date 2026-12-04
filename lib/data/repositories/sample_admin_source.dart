@@ -291,7 +291,14 @@ Map<String, List<DbRow>> _sample() => {
   'staff_station_assignments': [
     {'id': 1, 'staff_id': 'u-doc', 'station_id': 'ST3', 'ended_at': null},
   ],
-  'appointments': <DbRow>[],
+  // Two upcoming bookings marked Please reschedule; a past one and a cancelled one that need nothing.
+  'appointments': [
+    _booking(1, 3, 'SV01', 2, '08:00:00', reschedule: 'No doctor that morning'),
+    _booking(2, 1, 'SV03', 5, '09:00:00', reschedule: 'Schedule changed by the RHU'),
+    _booking(3, 2, 'SV01', -3, '08:00:00', reschedule: 'Holiday'),
+    _booking(4, 2, 'SV01', 4, '10:00:00', status: 'cancelled', reschedule: 'Holiday'),
+    _booking(5, 1, 'SV01', 1, '08:00:00'),
+  ],
   'simulated_datasets': [
     {
       'id': 1,
@@ -344,6 +351,25 @@ DbRow _setting(String key, Object value, String description) => {
   'setting_value': value,
   'description': description,
   'status': 'to_confirm',
+};
+
+/// A date [days] from today in Philippine time, as YYYY-MM-DD, so the sample bookings never go stale.
+String _inDays(int days) {
+  final t = DateTime.now().toUtc().add(Duration(hours: 8, days: days));
+  return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+}
+
+DbRow _booking(int id, int patient, String service, int days, String startsAt, {String status = 'booked', String? reschedule}) => {
+  'id': id,
+  'reference_no': 'IQ-${(100 + id).toString().padLeft(6, '0')}',
+  'patient_id': patient,
+  'service_id': service,
+  'slot_id': 1,
+  'appointment_date': _inDays(days),
+  'starts_at': startsAt,
+  'status': status,
+  'needs_reschedule': reschedule != null,
+  'needs_reschedule_reason': reschedule,
 };
 
 DbRow _patient(int id, String no, String note, String first, String last, String born, String barangay) => {

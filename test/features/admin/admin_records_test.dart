@@ -49,6 +49,18 @@ void main() {
     expect(find.text('Audit log'), findsWidgets);
   });
 
+  testWidgets('bookings marked Please reschedule: home counts upcoming ones and Schedules lists them', (t) async {
+    await open(t, Routes.admin);
+    // Sample: two upcoming flagged bookings; a past one and a cancelled one are not counted.
+    final item = find.widgetWithText(ListTile, 'Bookings marked Please reschedule');
+    expect(find.descendant(of: item, matching: find.text('2')), findsOneWidget);
+    await tap(t, item);
+    expect(find.text('Bookings to reschedule (2)'), findsOneWidget);
+    expect(find.text('P-0003 · Ana Reyes'), findsOneWidget);
+    expect(find.text('No doctor that morning'), findsOneWidget);
+    expect(find.textContaining('P-0002'), findsNothing);
+  });
+
   testWidgets('staff accounts run on sample data, grouped, and the admin cannot lock themself out', (t) async {
     final source = await open(t, Routes.adminStaff);
     expect(find.text('Sample data · nothing is saved'), findsOneWidget);

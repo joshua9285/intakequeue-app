@@ -4,6 +4,7 @@ import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
+import '../widgets/record_cells.dart';
 import '../widgets/record_editor.dart';
 
 const _weekdays = [
@@ -50,10 +51,20 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
     'schedule_slots': ['schedule_id', 'starts_at'],
   };
 
+  /// Goes up after a change that can mark bookings Please reschedule, so their list reloads.
+  int _changes = 0;
+
   @override
   void initState() {
     super.initState();
     loadLookups();
+  }
+
+  void _changed() => setState(() => _changes++);
+
+  void _reloadAll() {
+    loadLookups();
+    _changed();
   }
 
   /// "General Consultation, Monday 8:00 AM to 4:00 PM"
@@ -75,13 +86,14 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
     return AdminPage(
       source: src,
       title: 'Schedules and slots',
-      subtitle: 'Bookings affected by a change are marked Please reschedule.',
+      subtitle: 'Bookings affected by a change are marked Please reschedule and listed at the top.',
       children: [
         if (lookupError != null)
           PageError(lookupError!, onRetry: loadLookups)
         else if (lookups == null)
           const PageLoading()
         else ...[
+          _RescheduleSection(src, lookups!['services']!, key: ValueKey(_changes)),
           RecordSection(
             source: src,
             title: 'Weekly schedules',
@@ -91,7 +103,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             addLabel: 'Add a schedule',
             note: 'The days and hours a service runs, and how many walk-ins it takes each day.',
             initialForAdd: () => {'is_active': true, 'effective_from': rhuDateText()},
-            onChanged: loadLookups,
+            onChanged: _reloadAll,
             itemName: (r) => _scheduleName(r['id']),
             columns: [
               RecordColumn('Service', (r) => nameIn(lookups!['services']!, 'service_id', r['service_id'])),
@@ -101,7 +113,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
               RecordColumn('Walk-ins a day', (r) => '${r['walk_in_capacity']}'),
               RecordColumn(
                 'Effective',
-                (r) => '${r['effective_from']}${r['effective_to'] == null ? '' : ' to ${r['effective_to']}'}',
+                (r) => '${_date(r['effective_from'])}${r['effective_to'] == null ? '' : ' to ${_date(r['effective_to'])}'}',
               ),
               RecordColumn('Active', (r) => r['is_active'] == true ? 'Yes' : 'No'),
             ],
@@ -145,7 +157,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             addLabel: 'Add a slot',
             note: 'The time slots patients can book. Online places are per slot, per date.',
             initialForAdd: () => {'is_active': true},
-            onChanged: loadLookups,
+            onChanged: _reloadAll,
             emptyText: 'No slots yet. Add a weekly schedule first, then its slots.',
             itemName: (r) => 'the ${_clock(r['starts_at'])} to ${_clock(r['ends_at'])} slot',
             columns: [
@@ -188,10 +200,11 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             canDelete: true,
             note: 'Close one slot, or change its places, on one date only, for example when there is no doctor that morning. Whole-day closures go under Hours and holidays.',
             emptyText: 'No changes. Every slot runs as scheduled.',
+            onChanged: _changed,
             itemName: (r) => 'the change on ${_date(r['slot_date'])} (${_slotName(r['slot_id'])})',
             columns: [
               RecordColumn('Slot', (r) => _slotName(r['slot_id'])),
-              RecordColumn('Date', (r) => '${r['slot_date']}'),
+              RecordColumn('Date', (r) => _date(r['slot_date'])),
               RecordColumn('Slot is', (r) => r['is_open'] == true ? 'Open' : 'Closed'),
               RecordColumn('Online places', (r) => r['online_capacity'] == null ? 'Usual' : '${r['online_capacity']}'),
               RecordColumn('Reason', (r) => '${r['reason']}'),
@@ -266,11 +279,12 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             canDelete: true,
             note: 'A holiday or closure applies to the whole RHU, unless one service is chosen.',
             emptyText: 'No holidays or closures recorded.',
+            onChanged: _changed,
             itemName: (r) =>
                 '${(_types.where((t) => t.$1 == r['exception_type']).firstOrNull?.$2 ?? 'closure').toLowerCase()} '
                 'on ${_date(r['exception_date'])}',
             columns: [
-              RecordColumn('Date', (r) => '${r['exception_date']}'),
+              RecordColumn('Date', (r) => _date(r['exception_date'])),
               RecordColumn(
                 'Type',
                 (r) => _types.where((t) => t.$1 == r['exception_type']).firstOrNull?.$2 ?? '${r['exception_type']}',
@@ -314,6 +328,98 @@ const _types = [
   ('service_suspended', 'Service suspended'),
   ('special_hours', 'Special hours'),
 ];
+
+/// Bookings the database marked Please reschedule that are still booked for today or later.
+/// Past and cancelled bookings need nothing, so they are left out. Admin home counts the same list.
+Future<List<DbRow>> bookingsToReschedule(AdminSource source) async {
+  final today = rhuDateText();
+  final rows = await source.rows(
+    'appointments',
+    equals: const {'needs_reschedule': true, 'status': 'booked'},
+    orderBy: const ['appointment_date', 'starts_at'],
+  );
+  return [
+    for (final r in rows)
+      if ('${r['appointment_date']}'.compareTo(today) >= 0) r,
+  ];
+}
+
+/// The bookings a schedule change affected, so the admin sees what a closure did. Read-only: the patient
+/// picks a new time on My appointments and the desk sees the mark at check-in. Hidden when there are none.
+class _RescheduleSection extends StatefulWidget {
+  const _RescheduleSection(this.source, this.services, {super.key});
+
+  final AdminSource source;
+  final List<DbRow> services;
+
+  @override
+  State<_RescheduleSection> createState() => _RescheduleSectionState();
+}
+
+class _RescheduleSectionState extends State<_RescheduleSection> {
+  List<DbRow>? _bookings;
+  Map<Object?, DbRow> _patients = const {};
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _failed = false);
+    try {
+      final bookings = await bookingsToReschedule(widget.source);
+      final ids = <Object>{for (final b in bookings) b['patient_id'] as Object}.toList();
+      final patients = ids.isEmpty ? <DbRow>[] : await widget.source.rows('patients', oneOf: ('id', ids));
+      if (!mounted) return;
+      setState(() {
+        _bookings = bookings;
+        _patients = {for (final p in patients) p['id']: p};
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  String _patient(Object? id) {
+    final p = _patients[id];
+    return p == null ? 'Record not found' : '${p['patient_no']} · ${p['first_name']} ${p['last_name']}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_failed) return PageError('The bookings to reschedule could not be loaded.', onRetry: _load);
+    final list = _bookings;
+    if (list == null || list.isEmpty) return const SizedBox.shrink();
+    final muted = Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    return SectionCard(
+      title: 'Bookings to reschedule (${list.length})',
+      children: [
+        Text(
+          'These bookings fall on a slot, day or service that was closed or changed. The patient sees '
+          'Please reschedule on My appointments and picks a new time; the front desk sees it at check-in.',
+          style: muted,
+        ),
+        const SizedBox(height: 12),
+        RecordTable(
+          columns: const ['Date', 'Time', 'Service', 'Patient', 'Why'],
+          rows: [
+            for (final b in list)
+              [
+                _date(b['appointment_date']),
+                _clock(b['starts_at']),
+                nameIn(widget.services, 'service_id', b['service_id']),
+                _patient(b['patient_id']),
+                '${b['needs_reschedule_reason'] ?? 'Schedule changed by the RHU'}',
+              ],
+          ],
+        ),
+      ],
+    );
+  }
+}
 
 /// Today's date as YYYY-MM-DD in Philippine time, for the "effective from" field.
 String rhuDateText() {

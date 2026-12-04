@@ -5,6 +5,7 @@ import '../../../app/routes.dart';
 import '../../../app/shells/staff_shell.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
+import '../schedules/schedules_screen.dart';
 import '../widgets/admin_page.dart';
 
 /// Admin home (Fig. 16, 17). Owner: Jane Arianne A. Gaela.
@@ -36,7 +37,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       final staff = await src.rows('staff_profiles', equals: {'approval_status': 'pending'});
       final dups = await src.rows('patient_duplicate_flags', equals: {'status': 'open'});
       final requests = await src.rows('data_privacy_requests');
-      final reschedule = await src.rows('appointments', equals: {'needs_reschedule': true});
+      // Only bookings still booked for today or later; Schedules and slots lists the same ones.
+      final reschedule = await bookingsToReschedule(src);
       if (!mounted) return;
       setState(() {
         _counts = {
