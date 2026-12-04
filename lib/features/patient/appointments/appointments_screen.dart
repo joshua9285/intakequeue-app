@@ -178,7 +178,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             icon: Icons.event_note_outlined,
           )
         else ...[
-          SectionCard(
+          PageSection(
             title: context.tr('Upcoming'),
             children: [
               if (upcoming.isEmpty)
@@ -189,7 +189,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             ],
           ),
           if (past.isNotEmpty)
-            SectionCard(
+            PageSection(
               title: context.tr('Past'),
               children: [for (final a in past) _AppointmentTile(a: a, busy: _busy)],
             ),
@@ -217,6 +217,7 @@ class _AppointmentTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: a.needsReschedule && a.canChange ? status : scheme.outlineVariant, width: 1.5),
       ),
@@ -244,7 +245,7 @@ class _AppointmentTile extends StatelessWidget {
             const SizedBox(height: 12),
             PageBanner(
               a.rescheduleReason ?? 'The RHU changed its schedule. Please choose a new day or time.',
-              icon: Icons.warning_amber,
+              icon: Icons.info_outline,
               strong: true,
               color: status,
             ),
@@ -260,9 +261,8 @@ class _AppointmentTile extends StatelessWidget {
                   icon: const Icon(Icons.edit_calendar_outlined),
                   label: Text(context.tr('Reschedule')),
                 ),
-                // Cancelling gives the slot away, so it looks like a warning, not like Reschedule.
-                OutlinedButton.icon(
-                  style: AppTheme.danger(context),
+                // A quiet text button: cancelling is less common than rescheduling, and it asks first.
+                TextButton.icon(
                   onPressed: busy ? null : onCancel,
                   icon: const Icon(Icons.event_busy_outlined),
                   label: Text(context.tr('Cancel')),

@@ -242,7 +242,7 @@ class _PersonCard extends StatelessWidget {
         ],
         const SizedBox(height: 16),
         _Detail('Service', card.serviceName),
-        if (waitingLike && card.bookedFor != null) _Detail('Booked for', Fmt.time(card.bookedFor!)),
+        if (waitingLike && card.bookedFor != null) _Detail('Estimate when booked', Fmt.time(card.bookedFor!)),
       ],
     );
 

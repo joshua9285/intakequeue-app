@@ -63,7 +63,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
         else if (people == null)
           const PageLoading()
         else ...[
-          SectionCard(
+          PageSection(
             title: context.tr('People under this login'),
             children: [
               for (final p in people)
@@ -71,6 +71,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
+                    color: scheme.surfaceContainerLowest,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: scheme.outlineVariant),
                   ),
@@ -105,7 +106,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   ),
                 ),
               Text(
-                context.tr('If someone is registered twice, the RHU admin checks it. Records are never merged automatically.'),
+                context.tr('Added someone twice by mistake? Tell the RHU front desk and they will fix it.'),
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],

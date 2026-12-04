@@ -210,6 +210,9 @@ class AppTheme {
       highlightColor: scheme.primary.withValues(alpha: 0.18),
       focusColor: scheme.primary.withValues(alpha: 0.2),
       inputDecorationTheme: InputDecorationTheme(
+        // Notes and errors under a field wrap instead of ending in "...": Filipino and large text need the room.
+        helperMaxLines: 4,
+        errorMaxLines: 4,
         filled: true,
         fillColor: popup,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
