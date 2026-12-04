@@ -61,6 +61,15 @@ class Validators {
     return d != null && d.toIso8601String().startsWith(t) ? d : null;
   }
 
+  /// A real calendar date from a 4-digit year, a month (1 to 12) and a day typed separately, or null.
+  /// February 30 and the like are null, not moved into March.
+  static DateTime? dateFromParts({required String year, required int? month, required String day}) {
+    final y = int.tryParse(year.trim()), d = int.tryParse(day.trim());
+    if (y == null || month == null || d == null || year.trim().length != 4 || month < 1 || month > 12) return null;
+    final date = DateTime(y, month, d);
+    return date.year == y && date.month == month && date.day == d ? date : null;
+  }
+
   static String? birthdate(DateTime? value, {DateTime? today}) {
     if (value == null) return translate('Birthdate is required');
     final now = today ?? DateTime.now();

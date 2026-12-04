@@ -10,9 +10,13 @@ class AppDropdown<T> extends StatelessWidget {
     required this.onChanged,
     this.value,
     this.validator,
+    this.helper,
   });
 
   final String label;
+
+  /// A line under the field that says what the choice is for.
+  final String? helper;
   final List<(T, String)> items;
   final ValueChanged<T?> onChanged;
   final T? value;
@@ -24,6 +28,7 @@ class AppDropdown<T> extends StatelessWidget {
     return DropdownMenuFormField<T>(
       initialSelection: value,
       label: Text(context.tr(label)),
+      helperText: helper == null ? null : context.tr(helper!),
       expandedInsets: EdgeInsets.zero,
       menuHeight: 340,
       requestFocusOnTap: false,

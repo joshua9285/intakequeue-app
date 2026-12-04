@@ -8,6 +8,7 @@ import '../../app/routes.dart';
 import '../../app/theme.dart';
 import '../constants.dart';
 import '../luisiana_shapes.dart';
+import 'language_bar.dart';
 import 'public_bar.dart';
 
 /// The two sites, in the colours of their doors on the landing page.
@@ -91,6 +92,16 @@ class AuthPage extends StatelessWidget {
             Text(context.tr(subtitle), style: text.bodyLarge),
             const SizedBox(height: 24),
             ...children,
+            // On a phone the way to the other site is here, after this site's own buttons.
+            if (showOther && !wide) ...[
+              const SizedBox(height: 24),
+              Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () => context.go(side.otherRoute),
+                child: Text(context.tr(side.otherLabel)),
+              ),
+            ],
           ],
         ),
       ),
@@ -99,13 +110,22 @@ class AuthPage extends StatelessWidget {
       // This page is already a way in, so the bar has no log in button of its own.
       appBar: const PublicBar(logIn: false),
       body: wide
-          ? Row(
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: 5, child: panel),
+                // Only between this layout's width and the top bar's: there the bar still shows Menu.
+                const LanguageBar(),
                 Expanded(
-                  flex: 6,
-                  child: _Fill(padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 28), child: form),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(flex: 5, child: panel),
+                      Expanded(
+                        flex: 6,
+                        child: _Fill(padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 28), child: form),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             )
@@ -113,8 +133,9 @@ class AuthPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const LanguageBar(),
                   panel,
-                  Padding(padding: const EdgeInsets.fromLTRB(20, 28, 20, 40), child: form),
+                  Padding(padding: const EdgeInsets.fromLTRB(20, 24, 20, 40), child: form),
                 ],
               ),
             ),
@@ -155,6 +176,23 @@ class _Panel extends StatelessWidget {
     final width = MediaQuery.sizeOf(context).width;
     final steps = side.steps;
 
+    // On a phone the form comes first: one line says which site and which step, and the way to the other site
+    // is under the form (AuthPage), so the main button stays on the first screen.
+    if (!wide) {
+      final line = step == null
+          ? '${context.tr(side.label)} · ${context.tr(AppText.siteName)}'
+          : '${context.tr(side.label)} · ${context.tr('Step {number} of {total}: {name}', {'number': step! + 1, 'total': steps.length, 'name': context.tr(steps[step!])})}';
+      return ClipRect(
+        child: CustomPaint(
+          painter: _LandPainter(side),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+            child: Text(line, style: text.bodyLarge?.copyWith(color: white, fontWeight: FontWeight.w700)),
+          ),
+        ),
+      );
+    }
+
     final top = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -177,13 +215,8 @@ class _Panel extends StatelessWidget {
     final bottom = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (step != null && wide)
+        if (step != null)
           for (final (i, name) in steps.indexed) _StepRow(number: i + 1, name: context.tr(name), state: i.compareTo(step!)),
-        if (step != null && !wide)
-          Text(
-            context.tr('Step {number} of {total}: {name}', {'number': step! + 1, 'total': steps.length, 'name': context.tr(steps[step!])}),
-            style: text.bodyLarge?.copyWith(color: white, fontWeight: FontWeight.w700),
-          ),
         if (showOther)
           TextButton(
             style: TextButton.styleFrom(foregroundColor: white, padding: const EdgeInsets.symmetric(horizontal: 2))
@@ -205,24 +238,16 @@ class _Panel extends StatelessWidget {
     return ClipRect(
       child: CustomPaint(
         painter: _LandPainter(side),
-        child: wide
-            ? _Fill(
-                padding: const EdgeInsets.fromLTRB(24, 40, 24, 28),
-                child: IntrinsicHeight(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [top, const SizedBox(height: 32), bottom],
-                  ),
-                ),
-              )
-            : Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [top, const SizedBox(height: 12), bottom],
-                ),
-              ),
+        child: _Fill(
+          padding: const EdgeInsets.fromLTRB(24, 40, 24, 28),
+          child: IntrinsicHeight(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [top, const SizedBox(height: 32), bottom],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'app/session.dart';
 import 'app/text_size.dart';
 import 'app/theme_mode.dart';
 import 'core/i18n/language.dart';
+import 'core/page_ready.dart';
 import 'config/supabase_config.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/connection_watch.dart';
@@ -54,4 +55,6 @@ Future<void> main() async {
       help: SupabaseHelpSource(client),
     ),
   );
+  // The loading screen in web/index.html stays until the first screen is drawn.
+  WidgetsBinding.instance.addPostFrameCallback((_) => pageReady());
 }

@@ -294,14 +294,12 @@ const filipino = <String, String>{
   'Choose a time slot.': 'Pumili ng time slot.',
   'The booking was not saved. Check your internet connection and try again.':
       'Hindi na-save ang booking. Tingnan ang iyong internet connection at subukan muli.',
-  'Step {n} of 5: {name}': 'Hakbang {n} sa 5: {name}',
   'Online booking is not open yet. Please register at the RHU front desk.':
       'Hindi pa bukas ang online booking. Magparehistro sa front desk ng RHU.',
-  'Step {n} of 5': 'Hakbang {n} sa 5',
   'Booking...': 'Ibinu-book...',
   'Confirm appointment': 'Kumpirmahin ang appointment',
   'Your booking': 'Iyong booking',
-  'Bring your reference number and arrive before your turn. You can be marked no-show if you are late.': 'Dalhin ang iyong reference number at dumating bago ang iyong turn. Maaari kang mamarkahang no-show kung mahuli ka.',
+  'Please come before your time slot and bring your reference number. Running late? Tell the front desk when you arrive. If nobody comes, the booking is marked as missed.': 'Pakidating bago ang iyong oras at dalhin ang iyong reference number. Mahuhuli ka? Sabihin sa front desk pagdating mo. Kung walang dumating, mamarkahang hindi natuloy ang booking.',
   'This may be urgent. Come to the RHU at once; do not wait for your booked time. Tell the front desk when you arrive. You will be attended to outside the queue.': 'Maaaring ito ay apurahan. Pumunta agad sa RHU; huwag maghintay ng oras ng iyong booking. Sabihin sa front desk pagdating mo. Aasikasuhin ka sa labas ng pila.',
   'Who is it for?': 'Para kanino ito?',
   'Add a family member': 'Magdagdag ng kapamilya',
@@ -620,7 +618,7 @@ const filipino = <String, String>{
   'No. No text messages are sent. Everything shows on the site, on My queue and on the queue display.':
       'Hindi. Walang ipinapadalang text message. Lahat ay makikita sa site, sa Aking pila at sa display ng pila.',
   'What do I do when I arrive?': 'Ano ang gagawin ko pagdating ko?',
-  'Go to the front desk with your reference number. Staff check your reference number and identity, then check you in. Arrive before your turn: you can be marked no-show if you are late.': 'Pumunta sa front desk dala ang iyong reference number. Susuriin ng staff ang iyong reference number at pagkakakilanlan, saka ka i-che-check in. Dumating bago ang iyong turn: maaari kang mamarkahang no-show kung mahuli ka.',
+  'Go to the front desk with your reference number. Staff check your reference number and identity, then check you in. Please come before your time slot. Running late? Tell the front desk when you arrive.': 'Pumunta sa front desk dala ang iyong reference number. Susuriin ng staff ang iyong reference number at pagkakakilanlan, saka ka i-che-check in. Pakidating bago ang iyong oras. Mahuhuli ka? Sabihin sa front desk pagdating mo.',
   'The desk says I am not eligible for check-in.': 'Sinabi ng desk na hindi ako karapat-dapat mag-check in.',
   'The booking may be for another day or another service. The staff will tell you what to do next.':
       'Maaaring para sa ibang araw o ibang serbisyo ang booking. Sasabihin ng staff kung ano ang susunod na gagawin.',
@@ -642,14 +640,14 @@ const filipino = <String, String>{
   'Do I pay on this website?': 'Magbabayad ba ako sa website na ito?',
   'No. This website does not take any payment. For fees and PhilHealth, ask the front desk.': 'Hindi. Walang tinatanggap na bayad ang website na ito. Para sa mga bayarin at PhilHealth, magtanong sa front desk.',
   'How do I create an account?': 'Paano ako gagawa ng account?',
-  'Choose Create patient account, read and agree to the privacy notice, enter your email and a password, then open the link we send you to confirm your email. After that you enter your basic information once.': 'Piliin ang Gumawa ng account ng pasyente, basahin at sang-ayunan ang paunawa sa privacy, ilagay ang iyong email at password, saka buksan ang link na ipapadala namin para kumpirmahin ang iyong email. Pagkatapos, isang beses mong ilalagay ang iyong pangunahing impormasyon.',
+  'Choose Create patient account and agree to the privacy notice. Enter your mobile number or a username, and a password. An email is optional. After that you enter your basic information once.': 'Piliin ang Gumawa ng account ng pasyente at sang-ayunan ang paunawa sa privacy. Ilagay ang iyong mobile number o isang username, at password. Opsyonal ang email. Pagkatapos, isang beses mong ilalagay ang iyong pangunahing impormasyon.',
   'The confirmation email did not come.': 'Hindi dumating ang confirmation email.',
-  'Check your spam folder. Open the link in the same browser you used to sign up. On another device, log in after opening it.': 'Tingnan ang iyong spam folder. Buksan ang link sa parehong browser na ginamit mo sa pag-sign up. Kung sa ibang device, mag-log in pagkatapos itong buksan.',
+  'This only applies if you gave an email. Check your spam folder. Open the link in the same browser you used to sign up. On another device, log in after opening it.': 'Para lang ito kung naglagay ka ng email. Tingnan ang iyong spam folder. Buksan ang link sa parehong browser na ginamit mo sa pag-sign up. Kung sa ibang device, mag-log in pagkatapos itong buksan.',
   'How can I log in?': 'Paano ako makakapag-log in?',
   'With your email, your username or your mobile number, and your password.':
       'Gamit ang iyong email, username o mobile number, at ang iyong password.',
   'I forgot my password.': 'Nakalimutan ko ang aking password.',
-  'On the log in page choose Forgot password and enter your email. The answer is the same whether or not an account exists. Use the link in the email to set a new password. RHU staff will never ask for your password.': 'Sa pahina ng pag-log in, piliin ang Nakalimutan ang password at ilagay ang iyong email. Pareho ang sagot kahit may account man o wala. Gamitin ang link sa email para magtakda ng bagong password. Hindi kailanman hihingin ng staff ng RHU ang iyong password.',
+  'If your account has an email, choose Forgot password on the log in page and use the link we send you. If it has no email, go to the RHU front desk with a valid ID for a temporary password, then change it on the Account page. RHU staff will never ask for your password.': 'Kung may email ang iyong account, piliin ang Nakalimutan ang password sa pahina ng pag-log in at gamitin ang link na ipapadala namin. Kung walang email, pumunta sa front desk ng RHU dala ang valid ID para sa pansamantalang password, saka ito palitan sa pahina ng Account. Hindi kailanman hihingin ng staff ng RHU ang iyong password.',
   'How do I change my password, mobile number or username?':
       'Paano ko papalitan ang aking password, mobile number o username?',
   'Open Account. Changing your password asks for your current password first.':
@@ -755,4 +753,49 @@ const filipino = <String, String>{
   'Add your child or a family member you book for.': 'Idagdag ang iyong anak o kapamilyang ibinu-book mo.',
   'Dates and services of your finished visits.': 'Mga petsa at serbisyo ng natapos mong mga pagbisita.',
   'Ask to see, correct or delete your information.': 'Humiling na makita, itama o burahin ang iyong impormasyon.',
+  // Language and text size, always in view.
+  'Language and text size': 'Wika at laki ng letra',
+  // Sign-up without an email.
+  'Mobile number': 'Mobile number',
+  'Email (optional)': 'Email (opsyonal)',
+  'Give a mobile number or a username to log in with.': 'Maglagay ng mobile number o username na gagamitin sa pag-log in.',
+  'You log in with it. Example: 09171234567': 'Ito ang gagamitin mo sa pag-log in. Halimbawa: 09171234567',
+  'If you share a phone or have no mobile number, choose a username to log in with.': 'Kung may kahati ka sa telepono o wala kang mobile number, pumili ng username na gagamitin sa pag-log in.',
+  'Only needed to reset a forgotten password by yourself. Without one, the RHU front desk can help you.': 'Kailangan lang ito para ikaw mismo ang makapagpalit ng nakalimutang password. Kung wala, matutulungan ka ng front desk ng RHU.',
+  'This mobile number or username already has an account. Log in instead.': 'May account na ang mobile number o username na ito. Mag-log in na lang.',
+  'Signing up without an email is not available right now. Add an email, or register at the RHU front desk.': 'Hindi pa puwedeng mag-sign up nang walang email sa ngayon. Maglagay ng email, o magparehistro sa front desk ng RHU.',
+  'No email on your account?': 'Walang email ang iyong account?',
+  'Go to the RHU front desk with a valid ID. Staff can give you a temporary password, which you then change on the Account page.': 'Pumunta sa front desk ng RHU dala ang valid ID. Bibigyan ka ng staff ng pansamantalang password, na papalitan mo sa pahina ng Account.',
+  'None. If you forget your password, ask the RHU front desk.': 'Wala. Kung makalimutan mo ang iyong password, magtanong sa front desk ng RHU.',
+  'Keep a mobile number or a username. Without one you cannot log in.': 'Magtira ng mobile number o username. Kung wala, hindi ka makakapag-log in.',
+  'You can log in with your username or mobile number.': 'Makakapag-log in ka gamit ang iyong username o mobile number.',
+  // Saving the patient record.
+  'This person may already be registered. Please ask the RHU front desk to check.': 'Maaaring nakarehistro na ang taong ito. Pakitanong sa front desk ng RHU para matingnan.',
+  'Not saved. Check your details and try again. If it keeps happening, ask the RHU front desk.': 'Hindi na-save. Tingnan ang iyong mga detalye at subukan muli. Kung paulit-ulit itong mangyari, magtanong sa front desk ng RHU.',
+  // Booking.
+  'Step {v} of 4': 'Hakbang {v} sa 4',
+  'Why you are coming. The service for it is chosen for you.': 'Kung bakit ka pupunta. Kami na ang pipili ng serbisyo para rito.',
+  'The RHU program that handles it. Change it only if the RHU told you another one.': 'Ang programa ng RHU na hahawak nito. Palitan lang kung iba ang sinabi sa iyo ng RHU.',
+  // Now serving, when the RHU is closed.
+  'The RHU is closed now.': 'Sarado ang RHU ngayon.',
+  'Opens today at {time}.': 'Bubukas ngayong araw nang {time}.',
+  'Opens tomorrow at {time}.': 'Bubukas bukas nang {time}.',
+  'Opens {day} at {time}.': 'Bubukas sa {day} nang {time}.',
+  'You can still book a visit for another day.': 'Puwede ka pa ring mag-book ng pagbisita sa ibang araw.',
+  // Birthdate as month, day and year.
+  'Birthdate': 'Petsa ng kapanganakan',
+  'Month': 'Buwan',
+  'Year': 'Taon',
+  'Choose the month, then type the day and the 4-digit year, for example 5 and 1958.': 'Piliin ang buwan, saka i-type ang araw at ang 4-digit na taon, halimbawa 5 at 1958.',
+  'January': 'Enero',
+  'February': 'Pebrero',
+  'March': 'Marso',
+  'April': 'Abril',
+  'June': 'Hunyo',
+  'July': 'Hulyo',
+  'August': 'Agosto',
+  'September': 'Setyembre',
+  'October': 'Oktubre',
+  'November': 'Nobyembre',
+  'December': 'Disyembre',
 };

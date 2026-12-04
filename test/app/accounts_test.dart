@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../helpers/fake_session.dart';
+import '../helpers/person_fields.dart';
 
 class FakePatients implements PatientRepository {
   /// Set to true to make the check say "possible existing record".
@@ -117,10 +118,9 @@ Future<FakePatients> openSetup(WidgetTester t) async {
 Future<void> fillSetup(WidgetTester t, String birthdate, String barangay) async {
   await type(t, 'Last name', 'Reyes');
   await type(t, 'First name', 'Sample');
-  await type(t, 'Birthdate (YYYY-MM-DD)', birthdate);
+  await enterBirthdate(t, birthdate);
   await type(t, 'Contact number', '0917 000 0001');
-  await press(t, 'Sex');
-  await press(t, 'Female');
+  await chooseSex(t, 'Female');
   await press(t, 'Barangay');
   await press(t, barangay);
 }
@@ -157,9 +157,12 @@ void main() {
     expect(find.text('Password'), findsNothing);
     await press(t, 'I agree');
     await press(t, 'Create account');
-    expect(find.text('Email is required'), findsOneWidget);
-    await type(t, 'Email', ' juan@example.com ');
-    await type(t, 'Mobile number (optional)', '0917 000 0001');
+    expect(find.text('Give a mobile number or a username to log in with.'), findsOneWidget);
+    await type(t, 'Email (optional)', 'not-an-email');
+    await press(t, 'Create account');
+    expect(find.text('Enter a valid email address'), findsOneWidget);
+    await type(t, 'Email (optional)', ' juan@example.com ');
+    await type(t, 'Mobile number', '0917 000 0001');
     await type(t, 'Password', 'secret-pass1');
     await type(t, 'Confirm password', 'other-pass1');
     await press(t, 'Create account');
@@ -172,6 +175,29 @@ void main() {
     expect(find.textContaining('We sent a link to juan@example.com'), findsOneWidget);
     await press(t, 'Send the link again');
     expect(session.resent, ['juan@example.com']);
+  });
+
+  testWidgets('a patient can sign up with only a mobile number, and is logged in at once', (t) async {
+    size(t);
+    SharedPreferences.setMockInitialValues({});
+    final session = FakeSession();
+    await open(t, session, Routes.register);
+    await press(t, 'I agree');
+    await type(t, 'Mobile number', '0917 000 0001');
+    await type(t, 'Password', 'secret-pass1');
+    await type(t, 'Confirm password', 'secret-pass1');
+    await press(t, 'Create account');
+    expect(session.lastAccount!.withoutEmail, isTrue);
+    expect(session.lastAccount!.metadata, {'account_type': 'patient', 'mobile_number': '09170000001'});
+    expect(find.text('Check your email'), findsNothing);
+  });
+
+  test('a placeholder address is never taken for a real email', () {
+    expect(isPlaceholderEmail('0c7f@$placeholderEmailDomain'), isTrue);
+    expect(isPlaceholderEmail('juan@example.com'), isFalse);
+    expect(isPlaceholderEmail(null), isFalse);
+    expect(const NewAccount.patient(password: 'x', mobileNumber: '09170000001').withoutEmail, isTrue);
+    expect(const NewAccount.patient(email: 'juan@example.com', password: 'x').withoutEmail, isFalse);
   });
 
   testWidgets('declining the notice stops registration', (t) async {
@@ -219,8 +245,11 @@ void main() {
     expect(patients.saved, isNull, reason: 'no consent yet');
     await press(t, 'I agree to the privacy notice');
     await press(t, 'Save and continue');
-    expect(find.text('Use YYYY-MM-DD'), findsOneWidget);
-    await type(t, 'Birthdate (YYYY-MM-DD)', '1990-02-28');
+    expect(
+      find.text('Choose the month, then type the day and the 4-digit year, for example 5 and 1958.'),
+      findsOneWidget,
+    );
+    await enterBirthdate(t, '1990-02-28');
     await type(t, 'Town or city', 'Cavinti');
     await press(t, 'Save and continue');
     expect(patients.saved, {

@@ -130,6 +130,10 @@ String authMessage(AuthException e) => switch (e.code) {
   'user_already_exists' || 'email_exists' => 'This email already has an account. Log in instead.',
   'weak_password' => 'Choose a stronger password.',
   'unavailable' => 'Mobile number and username log in is not available right now. Use your email.',
+  'identifier_taken' => 'This mobile number or username already has an account. Log in instead.',
+  'identifier_required' => 'Give a mobile number or a username to log in with.',
+  'signup_unavailable' =>
+    'Signing up without an email is not available right now. Add an email, or register at the RHU front desk.',
   _ =>
     e.message.contains('Database error') ? 'Not saved. The username or mobile number may already be used.' : e.message,
 };

@@ -82,6 +82,17 @@ class SampleAdminSource implements AdminSource {
   @override
   Future<void> delete(String table, DbRow key) async => _tables[table]?.remove(_find(table, key));
 
+  /// Always the same made-up password, so tests can look for it.
+  @override
+  Future<String> temporaryPassword(int patientId) async {
+    final p = _find('patients', {'id': patientId});
+    if (p == null || p['account_user_id'] == null || p['relationship_to_holder'] != 'self') {
+      throw const AdminException('This patient has no account of their own to log in with.');
+    }
+    calls.add(('patient-password', {'patient_id': patientId}));
+    return 'samplepw2468';
+  }
+
   DbRow? _find(String table, DbRow key) {
     for (final r in _tables[table] ?? const <DbRow>[]) {
       if (key.entries.every((e) => r[e.key] == e.value)) return r;
@@ -219,7 +230,7 @@ Map<String, List<DbRow>> _sample() => {
   'patients': [
     _patient(1, 'P-0001', 'Sample', 'Juan', 'Cruz', '2015-04-02', '0403415001'),
     _patient(2, 'P-0002', 'Sample', 'Juan', 'Cruz', '2015-04-02', '0403415002'),
-    _patient(3, 'P-0003', 'Sample', 'Ana', 'Reyes', '1988-09-14', '0403415001'),
+    {..._patient(3, 'P-0003', 'Sample', 'Ana', 'Reyes', '1988-09-14', '0403415001'), 'account_user_id': 'u-ana', 'relationship_to_holder': 'self'},
   ],
   'visits': [
     {'id': 1, 'patient_id': 1, 'initial_service_id': 'SV01', 'visit_date': '2026-11-20', 'status': 'completed'},

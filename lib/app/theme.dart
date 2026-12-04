@@ -10,6 +10,9 @@ abstract final class Palette {
   static const teal = Color(0xFF2E7E95);
   static const ink = Color(0xFF1B3A44);
 
+  /// Cards, menus and dialogs in light mode: white with a trace of [teal], so they belong to the page.
+  static const paper = Color(0xFFFBFDFD);
+
   /// Teal made a little darker: small text on [mist] needs 4.5:1 and [teal] gives 4.3:1.
   static const tealText = Color(0xFF236377);
 
@@ -41,8 +44,8 @@ class AppTheme {
       surface: Palette.mist,
       onSurface: Palette.ink,
       onSurfaceVariant: const Color(0xFF3F5B65),
-      surfaceContainerLowest: Colors.white,
-      surfaceContainerLow: Colors.white,
+      surfaceContainerLowest: Palette.paper,
+      surfaceContainerLow: Palette.paper,
       surfaceContainer: const Color(0xFFECF1F3),
       surfaceContainerHigh: const Color(0xFFE5ECEF),
       surfaceContainerHighest: Palette.line,

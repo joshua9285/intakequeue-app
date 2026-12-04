@@ -90,7 +90,7 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
       decoration: InputDecoration(
         labelText: context.tr(label),
         helperText: helper,
-        helperMaxLines: 2,
+        helperMaxLines: 4,
         prefixIcon: Icon(icon),
         suffixIcon: secret
             ? IconButton(
@@ -112,27 +112,52 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.isStaff)
+        if (widget.isStaff) ...[
           FieldPair(
             _field('Full name', Icons.person_outline, _name, (v) => Validators.required(v, label: context.tr('Full name'))),
             _field('Position', Icons.work_outline, _position, (v) => Validators.required(v, label: context.tr('Position'))),
           ),
-        _field('Email', Icons.mail_outline, _email, Validators.email, keyboard: TextInputType.emailAddress),
-        FieldPair(
-          _field(
-            widget.isStaff ? 'Username' : 'Username (optional)',
-            Icons.alternate_email,
-            _username,
-            (v) => Validators.username(v, isRequired: widget.isStaff),
+          _field('Email', Icons.mail_outline, _email, Validators.email, keyboard: TextInputType.emailAddress),
+          FieldPair(
+            _field('Username', Icons.alternate_email, _username, (v) => Validators.username(v, isRequired: true)),
+            _field(
+              'Mobile number (optional)',
+              Icons.phone_outlined,
+              _mobile,
+              Validators.mobileNumber,
+              keyboard: TextInputType.phone,
+            ),
           ),
+        ] else ...[
+          // Many patients have no email: they log in with a mobile number or a username. Email is optional.
           _field(
-            'Mobile number (optional)',
+            'Mobile number',
             Icons.phone_outlined,
             _mobile,
-            Validators.mobileNumber,
+            (v) => _username.text.trim().isEmpty && _email.text.trim().isEmpty && (v ?? '').trim().isEmpty
+                ? translate('Give a mobile number or a username to log in with.')
+                : Validators.mobileNumber(v),
             keyboard: TextInputType.phone,
+            helper: context.tr('You log in with it. Example: 09171234567'),
           ),
-        ),
+          _field(
+            'Username (optional)',
+            Icons.alternate_email,
+            _username,
+            (v) => Validators.username(v),
+            helper: context.tr('If you share a phone or have no mobile number, choose a username to log in with.'),
+          ),
+          _field(
+            'Email (optional)',
+            Icons.mail_outline,
+            _email,
+            (v) => (v ?? '').trim().isEmpty ? null : Validators.email(v),
+            keyboard: TextInputType.emailAddress,
+            helper: context.tr(
+              'Only needed to reset a forgotten password by yourself. Without one, the RHU front desk can help you.',
+            ),
+          ),
+        ],
         FieldPair(
           _field(
             'Password',
@@ -140,7 +165,7 @@ class _CreateAccountFormState extends State<CreateAccountForm> {
             _password,
             Validators.password,
             secret: true,
-            helper: 'At least 8 characters, with a letter and a number',
+            helper: context.tr('At least 8 characters, with a letter and a number'),
           ),
           _field(
             'Confirm password',

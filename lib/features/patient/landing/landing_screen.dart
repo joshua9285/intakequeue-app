@@ -6,7 +6,9 @@ import '../../../app/routes.dart';
 import '../../../app/theme.dart';
 import '../../../core/constants.dart';
 import '../../../core/widgets/app_logo.dart';
+import '../../../core/widgets/language_bar.dart';
 import '../../../core/widgets/public_bar.dart';
+import '../../../data/repositories/help_source.dart';
 import '../../display/display_board.dart';
 import 'landing_live.dart';
 import 'landing_map.dart';
@@ -17,10 +19,13 @@ import 'landing_visit.dart';
 /// First screen: the way in for patients and for staff, beside the numbers being served right now.
 /// Below it: the visit, the barangays, what each side can do, and help for people without a phone.
 class LandingScreen extends StatefulWidget {
-  const LandingScreen({super.key, required this.display});
+  const LandingScreen({super.key, required this.display, this.hours});
 
   /// The same numbers as the queue display: no names.
   final DisplaySource display;
+
+  /// Opening hours, so "Now serving" can say when the RHU is closed.
+  final HelpSource? hours;
 
   @override
   State<LandingScreen> createState() => _LandingScreenState();
@@ -86,21 +91,23 @@ class _LandingScreenState extends State<LandingScreen> {
         controller: _scroll,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          // What a patient needs first (the way in, how a visit goes, their questions), then how the system works.
           children: [
+            const LanguageBar(),
             _Band(
               color: hero,
               padding: const EdgeInsets.only(top: 32, bottom: 40),
-              child: _Hero(display: widget.display),
+              child: _Hero(display: widget.display, hours: widget.hours),
             ),
             const _Band(child: LandingReveal(child: LandingVisit())),
             _Band(
               color: scheme.surfaceContainer,
-              child: const LandingReveal(child: LandingMap()),
+              child: const LandingReveal(child: _Help()),
             ),
             const _Band(child: LandingReveal(child: _TwoSides())),
             _Band(
               color: scheme.surfaceContainer,
-              child: const LandingReveal(child: _Help()),
+              child: const LandingReveal(child: LandingMap()),
             ),
             const _Footer(),
           ],
@@ -135,9 +142,10 @@ class _Band extends StatelessWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.display});
+  const _Hero({required this.display, this.hours});
 
   final DisplaySource display;
+  final HelpSource? hours;
 
   @override
   Widget build(BuildContext context) {
@@ -172,16 +180,16 @@ class _Hero extends StatelessWidget {
         ),
       ],
     );
-    final staff = _Door(
-      icon: Icons.badge_outlined,
-      title: 'For RHU staff',
-      detail: 'Front desk, health staff and admin. Accounts are approved by the RHU admin.',
-      stack: stack,
-      buttons: [
-        OutlinedButton.icon(
-          style: outlined,
+    // Staff have their own way in, kept small so the patient buttons are the ones that stand out.
+    final staff = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      children: [
+        Text(context.tr('For RHU staff'), style: text.bodyLarge),
+        TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: scheme.onSurface, padding: const EdgeInsets.symmetric(horizontal: 8)),
           onPressed: () => context.go(Routes.staffLogin),
-          icon: const Icon(Icons.admin_panel_settings_outlined),
+          icon: const Icon(Icons.badge_outlined),
           label: Text(context.tr('Admin and staff log in')),
         ),
       ],
@@ -220,17 +228,11 @@ class _Hero extends StatelessWidget {
         ),
         const SizedBox(height: 28),
         patients,
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Divider(height: 1, thickness: 1, color: scheme.outline),
-          ),
-        ),
+        const SizedBox(height: 24),
         staff,
       ],
     );
-    final live = LandingLive(source: display);
+    final live = LandingLive(source: display, hours: hours);
 
     if (!wide) {
       return Column(

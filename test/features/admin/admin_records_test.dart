@@ -332,6 +332,27 @@ void main() {
     expect((await source.rows('patients')).firstWhere((p) => p['id'] == 3)['first_name'], 'Anna');
   });
 
+  testWidgets('patient records: a temporary password is given only after the ID check, and shown once', (t) async {
+    final source = await open(t, Routes.adminPatients);
+    await t.enterText(find.widgetWithText(TextField, 'Name or patient number'), 'r');
+    await tap(t, find.widgetWithText(FilledButton, 'Search'));
+    // Juan's records have no login of their own: no button.
+    await tap(t, find.text('Juan Cruz'));
+    expect(find.text('Give a temporary password'), findsNothing);
+    await tap(t, find.text('Ana Reyes'));
+    await tap(t, find.widgetWithText(OutlinedButton, 'Give a temporary password'));
+    expect(find.text('Give a temporary password?'), findsOneWidget);
+    await tap(t, find.widgetWithText(TextButton, 'Cancel'));
+    expect(source.calls.where((c) => c.$1 == 'patient-password'), isEmpty);
+    await tap(t, find.widgetWithText(OutlinedButton, 'Give a temporary password'));
+    await tap(t, button('I checked the ID'));
+    expect(find.text('samplepw2468'), findsOneWidget);
+    expect(source.calls.last.$1, 'patient-password');
+    expect(source.calls.last.$2, {'patient_id': 3});
+    await tap(t, button('Done'));
+    expect(find.text('samplepw2468'), findsNothing);
+  });
+
   group('simulated data file check', () {
     final barangays = {'Zone 1': '0403415001'};
     final categories = {'Dengue': 'M02'};

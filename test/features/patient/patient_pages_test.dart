@@ -19,6 +19,7 @@ import 'package:intakequeue_app/features/patient/profile/profile_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_session.dart';
+import '../../helpers/person_fields.dart';
 
 /// A sample source whose booking the database "refuses", to see the reason on screen.
 class _Refuses extends SamplePatientPortalSource {
@@ -252,17 +253,17 @@ void main() {
   group('Book', () {
     testWidgets('asks who it is for before going on', (tester) async {
       await _open(tester, Routes.patientBook);
-      expect(find.text('Step 1 of 5: Patient'), findsOneWidget);
+      expect(find.text('Step 1 of 4: Patient'), findsOneWidget);
       await _tap(tester, 'Continue');
       expect(find.text('Choose who the appointment is for.'), findsOneWidget);
-      expect(find.text('Step 1 of 5: Patient'), findsOneWidget);
+      expect(find.text('Step 1 of 4: Patient'), findsOneWidget);
     });
 
     testWidgets('goes from patient to purpose, day and time, review, and a reference number', (tester) async {
       await _open(tester, Routes.patientBook);
       await _tap(tester, 'Mika Reyes');
       await _tap(tester, 'Continue');
-      expect(find.text('Step 2 of 5: Purpose of visit'), findsOneWidget);
+      expect(find.text('Step 2 of 4: Purpose of visit'), findsOneWidget);
 
       await _tap(tester, 'Continue');
       expect(find.text('Choose why you are visiting.'), findsOneWidget);
@@ -271,7 +272,7 @@ void main() {
       expect(find.text('Immunization of Babies'), findsWidgets); // the suggested service
       expect(find.textContaining('Routine vaccines'), findsOneWidget);
       await _tap(tester, 'Continue');
-      expect(find.text('Step 3 of 5: Day and time'), findsOneWidget);
+      expect(find.text('Step 3 of 4: Day and time'), findsOneWidget);
 
       await _tap(tester, 'Continue');
       expect(find.text('Choose a time slot.'), findsOneWidget);
@@ -281,7 +282,7 @@ void main() {
       expect(find.textContaining('Estimated turn: 9:24 AM'), findsOneWidget);
       await _tap(tester, 'Continue');
 
-      expect(find.text('Step 4 of 5: Review'), findsOneWidget);
+      expect(find.text('Step 4 of 4: Review'), findsOneWidget);
       expect(find.text('Mika Reyes'), findsOneWidget);
       expect(find.text('Vaccination of a baby'), findsOneWidget);
       expect(find.text('RHU Luisiana'), findsOneWidget);
@@ -321,7 +322,7 @@ void main() {
       await _tap(tester, 'Continue');
       await _tap(tester, 'Confirm appointment');
       expect(find.text('That time slot was just filled. Please choose another one.'), findsOneWidget);
-      expect(find.text('Step 4 of 5: Review'), findsOneWidget);
+      expect(find.text('Step 4 of 4: Review'), findsOneWidget);
     });
 
     testWidgets('Back returns to the previous step', (tester) async {
@@ -329,7 +330,7 @@ void main() {
       await _tap(tester, 'Ana Reyes');
       await _tap(tester, 'Continue');
       await _tap(tester, 'Back');
-      expect(find.text('Step 1 of 5: Patient'), findsOneWidget);
+      expect(find.text('Step 1 of 4: Patient'), findsOneWidget);
     });
   });
 
@@ -420,8 +421,7 @@ void main() {
       await tester.enterText(find.widgetWithText(TextFormField, 'Last name'), 'Reyes');
       await tester.enterText(find.widgetWithText(TextFormField, 'First name'), 'Nico');
       final today = rhuToday();
-      await tester.enterText(find.widgetWithText(TextFormField, 'Birthdate (YYYY-MM-DD)'), '${today.year - 5}-01-15');
-      await tester.pumpAndSettle();
+      await enterBirthdate(tester, '${today.year - 5}-01-15');
       // Below 18: the guardian is filled in from the account holder.
       expect(find.text('A parent or guardian is required below 18.'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, 'Guardian name'), findsOneWidget);
@@ -429,7 +429,7 @@ void main() {
         tester.widget<TextFormField>(find.widgetWithText(TextFormField, 'Guardian name')).controller!.text,
         'Ana Reyes',
       );
-      await _choose(tester, 'Sex', 'Male');
+      await chooseSex(tester, 'Male');
       await _choose(tester, 'Barangay', 'Zone 2');
       await _tap(tester, 'Save family member');
 

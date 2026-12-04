@@ -12,6 +12,7 @@ import '../../../core/widgets/confirm_log_out.dart';
 import '../../../data/models/new_account.dart';
 import '../../../data/repositories/patient_repository.dart';
 import '../../../data/supabase_client.dart';
+import '../widgets/person_fields.dart';
 
 /// Basic information of the account holder, asked once after sign-up (Fig. 2).
 /// No medical history here. A name and birthdate that is already registered shows "Possible existing record" (Fig. 25);
@@ -44,7 +45,6 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
     ])
       k: TextEditingController(),
   };
-  final _birthdateText = TextEditingController();
   List<Barangay>? _barangays;
   DateTime? _birthdate;
   String? _sex, _barangay, _error;
@@ -58,7 +58,7 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
 
   @override
   void dispose() {
-    for (final c in [..._text.values, _birthdateText]) {
+    for (final c in _text.values) {
       c.dispose();
     }
     super.dispose();
@@ -80,20 +80,7 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
   bool get _minor => _birthdate != null && Validators.needsGuardian(_birthdate!);
   bool get _outside => _barangays?.any((b) => b.code == _barangay && b.isOutside) ?? false;
 
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _birthdate ?? DateTime(now.year - 30),
-      firstDate: DateTime(now.year - 119),
-      lastDate: now,
-    );
-    if (date == null || !mounted) return;
-    setState(() {
-      _birthdate = date;
-      _birthdateText.text = date.toIso8601String().substring(0, 10);
-    });
-  }
+  String get _birthdateText => _birthdate == null ? '' : _birthdate!.toIso8601String().substring(0, 10);
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
@@ -119,7 +106,7 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
         found = await _repository.possibleExistingRecord(
           firstName: value('first_name') ?? '',
           lastName: value('last_name') ?? '',
-          birthdate: _birthdateText.text.trim(),
+          birthdate: _birthdateText,
         );
       } catch (_) {}
       if (found && !_differentPerson) {
@@ -135,7 +122,7 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
         {
           for (final k in _text.keys)
             if (!skip.contains(k) && value(k) != null) k: value(k),
-          'birthdate': _birthdateText.text.trim(),
+          'birthdate': _birthdateText,
           'sex': _sex,
           'barangay_psgc10': _barangay,
         },
@@ -144,7 +131,14 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
       );
       await session.refresh(); // The role guard then opens the patient home.
     } on PostgrestException catch (e) {
-      if (mounted) setState(() => _error = 'Not saved: ${e.message}');
+      // The database's own words are technical and in English; say what to do instead.
+      if (mounted) {
+        setState(
+          () => _error = e.code == '23505'
+              ? 'This person may already be registered. Please ask the RHU front desk to check.'
+              : 'Not saved. Check your details and try again. If it keeps happening, ask the RHU front desk.',
+        );
+      }
     } catch (_) {
       if (mounted) setState(() => _error = 'Not saved. Check your internet connection and try again.');
     } finally {
@@ -204,34 +198,8 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
               _field('first_name', 'First name', required: true),
             ),
             FieldPair(_field('middle_name', 'Middle name (optional)'), _field('suffix', 'Suffix (optional)')),
-            FieldPair(
-              _pad(
-                TextFormField(
-                  controller: _birthdateText,
-                  decoration: InputDecoration(
-                    labelText: context.tr('Birthdate (YYYY-MM-DD)'),
-                    suffixIcon: IconButton(
-                      tooltip: context.tr('Choose a date'),
-                      icon: const Icon(Icons.calendar_today),
-                      onPressed: _pickDate,
-                    ),
-                  ),
-                  onChanged: (v) => setState(() => _birthdate = _parse(v)),
-                  validator: (v) => _parse(v) == null && (v ?? '').trim().isNotEmpty
-                      ? translate('Use YYYY-MM-DD')
-                      : Validators.birthdate(_parse(v)),
-                ),
-              ),
-              _pad(
-                AppDropdown<String>(
-                  label: context.tr('Sex'),
-                  value: _sex,
-                  items: const [('F', 'Female'), ('M', 'Male')],
-                  onChanged: (v) => setState(() => _sex = v),
-                  validator: (v) => v == null ? translate('Sex is required') : null,
-                ),
-              ),
-            ),
+            _pad(BirthdateField(onChanged: (d) => setState(() => _birthdate = d))),
+            _pad(SexChoice(value: _sex, onChanged: (v) => setState(() => _sex = v))),
             FieldPair(
               _field('contact_number', 'Contact number', validator: Validators.contactNumber),
               _pad(
@@ -272,6 +240,3 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
     ],
   );
 }
-
-/// A real calendar date written YYYY-MM-DD, or null.
-DateTime? _parse(String? text) => Validators.parseDate(text);

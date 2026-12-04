@@ -71,8 +71,10 @@ void main() {
     expect(inBar('Log in'), findsNothing);
     final home = t.getCenter(inBar('Home')).dx;
     final help = t.getCenter(inBar('Help')).dx;
-    final settings = t.getCenter(inBar('Display settings')).dx;
-    expect(home > 683 && home < help && help < settings, isTrue);
+    // The language switch is always in view, with the text size beside it.
+    final language = t.getCenter(inBar('Filipino')).dx;
+    final settings = t.getCenter(inBar('Text size')).dx;
+    expect(home > 683 && home < help && help < language && language < settings, isTrue);
 
     await t.tap(inBar('Help'));
     await t.pumpAndSettle();
@@ -110,7 +112,7 @@ void main() {
     await openLanding(t, const Size(1366, 900));
     Brightness now() => Theme.of(t.element(find.text('For patients'))).brightness;
     expect(now(), Brightness.dark);
-    await t.tap(find.text('Display settings'));
+    await t.tap(find.text('Text size'));
     await t.pumpAndSettle();
     await t.tap(find.text('Light'));
     await t.pumpAndSettle();

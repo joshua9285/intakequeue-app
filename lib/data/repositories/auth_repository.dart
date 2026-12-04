@@ -40,7 +40,29 @@ class AuthRepository {
   }
 
   /// The database trigger makes the profile: a patient, or PENDING staff that an admin must approve.
+  /// A patient without an email goes through the `patient-signup` Edge Function, which makes the account already
+  /// confirmed (there is no email to confirm) and logs it in. True when the account is logged in at once.
   Future<bool> signUp(NewAccount account) async {
+    if (account.withoutEmail) {
+      try {
+        final response = await _client.functions.invoke(
+          'patient-signup',
+          body: {
+            'username': account.username.trim(),
+            'mobile_number': cleanNumber(account.mobileNumber),
+            'password': account.password,
+          },
+        );
+        await _client.auth.setSession((response.data as Map)['refresh_token'] as String);
+        newUserId = _client.auth.currentUser?.id;
+        return true;
+      } on FunctionException catch (e) {
+        final code = e.details is Map ? (e.details as Map)['error'] as String? : null;
+        // Also when the function is not deployed yet (no error code): the screen offers the other ways to sign up.
+        final reason = code == null || code == 'unavailable' ? 'signup_unavailable' : code;
+        throw AuthException(reason, code: reason);
+      }
+    }
     final response = await _client.auth.signUp(
       email: account.email.trim(),
       password: account.password,

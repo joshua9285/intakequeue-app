@@ -5,30 +5,114 @@ import '../../../app/routes.dart';
 import '../../../app/theme.dart';
 import '../../../core/constants.dart';
 import '../../../core/i18n/language.dart';
+import '../../../core/utils/formatting.dart';
+import '../../../core/utils/opening_hours.dart';
+import '../../../data/repositories/help_source.dart';
 import '../../display/display_board.dart';
 import '../../display/display_widgets.dart';
 
 /// The numbers being served right now, the first thing a patient looks for. The same data as the queue display:
 /// queue numbers, stations and their status only, never names.
-class LandingLive extends StatelessWidget {
-  const LandingLive({super.key, required this.source});
+class LandingLive extends StatefulWidget {
+  const LandingLive({super.key, required this.source, this.hours});
 
   final DisplaySource source;
 
+  /// The RHU's opening hours. Outside them the panel says when it opens instead of showing the last numbers.
+  /// Without it the panel always shows the stations.
+  final HelpSource? hours;
+
+  @override
+  State<LandingLive> createState() => _LandingLiveState();
+}
+
+class _LandingLiveState extends State<LandingLive> {
+  List<OpeningDay> _hours = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHours();
+  }
+
+  Future<void> _loadHours() async {
+    try {
+      final info = await widget.hours?.load();
+      if (mounted && info != null) setState(() => _hours = info.hours);
+    } catch (_) {
+      // Without the hours the panel shows the stations, as before.
+    }
+  }
+
   @override
   Widget build(BuildContext context) => LiveDisplay(
-    source: source,
+    source: widget.source,
     waiting: (context, reconnecting) => _Panel(
       status: reconnecting ? context.tr('Connecting to the queue…') : context.tr('Loading'),
       rows: [for (var i = 0; i < 4; i++) const _EmptyRow()],
     ),
-    builder: (context, snapshot, live) => _Panel(
-      status: context.tr(live.line),
-      alert: live.reconnecting,
-      notices: snapshot.noticesFor(),
-      rows: [for (final b in snapshot.boards) _StationRow(b)],
-    ),
+    builder: (context, snapshot, live) {
+      // Opening hours are in Philippine time, whatever the phone's own clock zone. Sample numbers (demos and
+      // tests) are always shown.
+      final closed = live.sample ? null : closedUntil(_hours, live.now.toUtc().add(const Duration(hours: 8)));
+      return _Panel(
+        status: context.tr(live.line),
+        alert: live.reconnecting,
+        notices: snapshot.noticesFor(),
+        rows: closed == null ? [for (final b in snapshot.boards) _StationRow(b)] : [_ClosedRow(closed)],
+      );
+    },
   );
+}
+
+/// In place of the stations while the RHU is closed: no numbers are being served.
+class _ClosedRow extends StatelessWidget {
+  const _ClosedRow(this.next);
+
+  final NextOpening next;
+
+  static const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final time = Fmt.clock(next.opensAt);
+    final when = switch (next.daysFromNow) {
+      0 => context.tr('Opens today at {time}.', {'time': time}),
+      1 => context.tr('Opens tomorrow at {time}.', {'time': time}),
+      _ => context.tr('Opens {day} at {time}.', {'day': context.tr(_weekdays[next.weekday - 1]), 'time': time}),
+    };
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 22),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const ExcludeSemantics(child: Icon(Icons.nightlight_outlined, color: Palette.sky, size: 28)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.tr('The RHU is closed now.'),
+                    style: text.titleMedium?.copyWith(color: Palette.mist, height: 1.3),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(when, style: text.bodyLarge?.copyWith(color: Palette.line, height: 1.4)),
+                  const SizedBox(height: 8),
+                  Text(
+                    context.tr('You can still book a visit for another day.'),
+                    style: text.bodyMedium?.copyWith(color: Palette.line, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Panel extends StatelessWidget {

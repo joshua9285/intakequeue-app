@@ -5,6 +5,7 @@ import '../../core/i18n/language.dart';
 import '../../core/widgets/app_logo.dart';
 import '../../core/widgets/confirm_log_out.dart';
 import '../../core/widgets/display_settings.dart';
+import '../../core/widgets/language_bar.dart';
 import '../../core/widgets/menu_sheet.dart';
 import '../../core/widgets/patient_notice_bar.dart';
 import '../routes.dart';
@@ -43,7 +44,13 @@ class PatientShell extends StatelessWidget {
         title: AppLogo(suffix: wide ? 'Patient' : null),
         actions: [
           if (wide) ...[
-            const DisplaySettingsButton(),
+            // The switch needs more room with larger text; it is always in Display settings too.
+            if (MediaQuery.sizeOf(context).width >= 1100 * wordRoom(context)) ...[
+              const LanguageToggle(),
+              const SizedBox(width: 8),
+              const SettingsButton(),
+            ] else
+              const DisplaySettingsButton(),
             TextButton.icon(
               style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
               onPressed: () => confirmLogOut(context),
@@ -56,7 +63,7 @@ class PatientShell extends StatelessWidget {
               entries: [
                 MenuEntry('Queue Display', Icons.tv_outlined, () => context.go(Routes.display)),
                 MenuEntry('Help', Icons.help_outline, () => context.go(Routes.help)),
-                MenuEntry('Display settings', Icons.text_fields, () => showDisplaySettings(context)),
+                MenuEntry('Language and text size', Icons.translate, () => showDisplaySettings(context)),
                 MenuEntry('Log out', Icons.logout, () => confirmLogOut(context), apart: true),
               ],
             ),
