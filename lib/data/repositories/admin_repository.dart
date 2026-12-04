@@ -73,7 +73,7 @@ class SupabaseAdminSource implements AdminSource {
     DbRow equals = const {},
     (String, List<Object>)? oneOf,
     (List<String>, String)? search,
-  }) => _run(() async {
+  }) => _run(reading: true, () async {
     var filter = _client.from(table).select();
     for (final e in equals.entries) {
       filter = filter.eq(e.key, e.value as Object);
@@ -130,26 +130,64 @@ class SupabaseAdminSource implements AdminSource {
     await query;
   });
 
-  Future<T> _run<T>(Future<T> Function() action) async {
+  /// Runs one database call and turns any failure into plain words. [reading] picks the wording:
+  /// opening a page that fails must not say a change was not saved.
+  Future<T> _run<T>(Future<T> Function() action, {bool reading = false}) async {
     try {
       return await action();
     } on AdminException {
       rethrow;
     } on PostgrestException catch (e) {
-      throw AdminException(_explain(e));
+      throw AdminException(reading ? _explainRead(e) : explainWrite(e.code, e.message));
     } catch (_) {
-      throw const AdminException('The change could not be saved. Check your internet connection and try again.');
+      throw AdminException(
+        reading
+            ? 'This could not be loaded. Check your internet connection and try again.'
+            : 'The change could not be saved. Check your internet connection and try again.',
+      );
     }
   }
 
-  /// Plain words for the errors an admin can actually cause.
-  String _explain(PostgrestException e) => switch (e.code) {
+  String _explainRead(PostgrestException e) => switch (e.code) {
+    '42501' => 'This account is not allowed to see this. Only an admin can.',
+    _ => 'This could not be loaded. Please try again.',
+  };
+}
+
+/// Plain words for the save errors an admin can actually cause, from the Postgres error [code] and [message].
+/// A rule the database names (a unique or check constraint) gets its own sentence; a sentence the database
+/// raises on purpose, like "That time slot is full", is shown as it is.
+String explainWrite(String? code, String message) {
+  final rule = RegExp(r'constraint "([^"]+)"').firstMatch(message)?.group(1) ?? '';
+  for (final (part, words) in _ruleWords) {
+    if (rule.contains(part)) return words;
+  }
+  return switch (code) {
     '23505' => 'That code or name is already used. Choose a different one.',
     '23503' => 'It is still used by other records. Deactivate it instead of deleting it.',
-    '23514' => 'One of the values is not allowed. Check the numbers and times.',
+    // A named check the list above does not know: general words.
+    '23514' when rule.isNotEmpty => 'One of the values is not allowed. Check the numbers, dates and times.',
+    // The database's own sentences, e.g. "That time slot is full" or "This record is already linked".
+    '23514' || 'P0001' => message,
     '42501' => 'This account is not allowed to change that. Only an admin can.',
-    // The database's own sentences, e.g. when a record is already linked.
-    'P0001' => e.message,
     _ => 'The change could not be saved. Please try again.',
   };
 }
+
+/// Postgres names unnamed rules after the table and columns, e.g. "service_stations_service_id_step_order_key",
+/// and table-wide checks "<table>_check", "<table>_check1" in the order the migration lists them
+/// (checked against the hosted database). Longer names come first, since the match is by containment.
+/// The forms check most of these first; these sentences are for what slips past (another admin saving at once).
+const _ruleWords = [
+  ('service_stations_service_id_step_order', 'This service already has a step with that number.'),
+  ('schedule_slots_schedule_id_starts_at', 'This schedule already has a slot starting at that time.'),
+  ('calendar_exceptions_exception_date_service_id', 'There is already a holiday or closure on that date for it.'),
+  ('services_check', 'The maximum age cannot be below the minimum age.'),
+  ('service_schedules_check1', 'Effective until cannot be before Effective from.'),
+  ('service_schedules_check', 'Ends at must be after Starts at.'),
+  ('schedule_slots_check', 'Ends at must be after Starts at.'),
+  ('rhu_hours_check1', 'Lunch needs both a start and an end, and must end after it starts.'),
+  ('rhu_hours_check', 'An open day needs Opens and Closes, and must close after it opens.'),
+  ('calendar_exceptions_check1', 'Special hours need Opens and Closes, and must close after they open.'),
+  ('calendar_exceptions_check', 'Service suspended needs the service it applies to.'),
+];
