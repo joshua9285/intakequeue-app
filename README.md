@@ -20,8 +20,12 @@ automatic checks on every pull request (`.github/workflows/checks.yml`).
 
 ```
 flutter pub get
-flutter run -d chrome
+flutter run -d chrome --web-port 8080
 ```
+
+Always serve the app at `http://localhost:8080`. Supabase only sends password reset and sign-up links back to
+that address (see `docs/database/auth-email-setup.md`); another port opens a page that cannot finish the reset.
+In VS Code, the "IntakeQueue (Chrome, localhost:8080)" launch setting already uses this port.
 
 The app connects to the team's Supabase project using the URL and publishable key in
 `lib/config/supabase_config.dart`. Never put the secret key anywhere in the app or in git.
