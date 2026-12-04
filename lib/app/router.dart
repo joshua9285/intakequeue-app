@@ -226,11 +226,16 @@ GoRouter buildRouter(
           page(Routes.adminSchedules, (_) => SchedulesScreen(source: admin)),
           page(Routes.adminLists, (_) => ListsScreen(source: admin)),
           page(Routes.adminSettings, (_) => SettingsScreen(source: admin)),
-          page(Routes.adminPatients, (_) => PatientRecordsScreen(source: admin)),
+          // ?no=P-000123 opens that patient, from a privacy request or the audit log.
+          page(
+            Routes.adminPatients,
+            (s) => PatientRecordsScreen(source: admin, patientNo: s.uri.queryParameters['no']),
+          ),
           page(Routes.adminDuplicates, (_) => DuplicatesScreen(source: admin)),
           page(Routes.adminDataRequests, (_) => DataRequestsScreen(source: admin)),
           page(Routes.adminSimulatedData, (_) => SimulatedDataScreen(source: admin)),
-          page(Routes.adminAuditLog, (_) => AuditLogScreen(source: admin)),
+          // ?no=P-000123 shows the entries of that patient, from Patient records.
+          page(Routes.adminAuditLog, (s) => AuditLogScreen(source: admin, patientNo: s.uri.queryParameters['no'])),
         ],
       ),
     ],

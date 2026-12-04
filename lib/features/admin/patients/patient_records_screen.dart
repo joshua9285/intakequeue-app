@@ -1,4 +1,7 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../app/routes.dart';
 
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/page_parts.dart';
@@ -11,9 +14,12 @@ import '../widgets/record_editor.dart';
 /// No clinical data appears here: diagnosis and vitals are corrected by the health staff who entered them.
 /// The database writes every change to the audit log.
 class PatientRecordsScreen extends StatefulWidget {
-  const PatientRecordsScreen({super.key, required this.source});
+  const PatientRecordsScreen({super.key, required this.source, this.patientNo});
 
   final AdminSource source;
+
+  /// Opens this patient at once, when another page links here (a Correct my data request).
+  final String? patientNo;
 
   @override
   State<PatientRecordsScreen> createState() => _PatientRecordsScreenState();
@@ -47,9 +53,15 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
     widget.source.rows('ref_barangay', orderBy: const ['sort_order', 'barangay_name']).then((b) {
       if (mounted) setState(() => _barangays = b);
     }, onError: (_) {});
+    final no = widget.patientNo?.trim();
+    if (no != null && no.isNotEmpty) {
+      _query.text = no;
+      _search(open: no);
+    }
   }
 
-  Future<void> _search() async {
+  /// Searches by name or patient number. With [open], the record with that number is opened too.
+  Future<void> _search({String? open}) async {
     final text = _query.text.trim();
     if (text.isEmpty) return;
     setState(() {
@@ -70,6 +82,8 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
           _results = rows.where((r) => r['anonymized_at'] == null).toList();
           _busy = false;
         });
+        final match = _results!.where((r) => r['patient_no'] == open).firstOrNull;
+        if (match != null) await _select(match);
       }
     } on AdminException catch (e) {
       if (mounted) {
@@ -287,6 +301,14 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
         InfoRow('Contact', '${p['contact_number'] ?? '—'}'),
         if (p['guardian_name'] != null) InfoRow('Guardian', '${p['guardian_name']}'),
         if (p['merged_into_patient_id'] != null) InfoRow('Linked to', _linkedNo ?? 'Another patient record'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => context.go('${Routes.adminAuditLog}?no=${Uri.encodeQueryComponent('${p['patient_no']}')}'),
+            icon: const Icon(Icons.history),
+            label: const Text('See who changed this record (audit log)'),
+          ),
+        ),
         // Only the account holder's own record leads to a login.
         if (p['relationship_to_holder'] == 'self' && p['account_user_id'] != null) ...[
           const Divider(height: 28),

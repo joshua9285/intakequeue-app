@@ -6,6 +6,7 @@ import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/record_cells.dart';
+import '../widgets/record_editor.dart' show SavingLine;
 import 'audit_words.dart';
 
 /// Audit log (Fig. 17). Owner: Jane Arianne A. Gaela.
@@ -14,16 +15,21 @@ import 'audit_words.dart';
 /// Values of clinical entries are never shown, only that the entry changed. After an erasure request
 /// the old and new values of that patient are blanked and shown as "Redacted".
 class AuditLogScreen extends StatefulWidget {
-  const AuditLogScreen({super.key, required this.source});
+  const AuditLogScreen({super.key, required this.source, this.patientNo});
 
   final AdminSource source;
+
+  /// Starts filtered to this patient, when Patient records links here.
+  final String? patientNo;
 
   @override
   State<AuditLogScreen> createState() => _AuditLogScreenState();
 }
 
 class _AuditLogScreenState extends State<AuditLogScreen> {
-  static const _limit = 200;
+  /// How many entries are read; Show older adds this many again.
+  static const _page = 200;
+  int _limit = _page;
 
   List<DbRow>? _entries;
   AuditNames? _names;
@@ -51,7 +57,13 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    final no = widget.patientNo?.trim();
+    if (no != null && no.isNotEmpty) {
+      _patient.text = no;
+      _apply();
+    } else {
+      _load();
+    }
   }
 
   @override
@@ -95,6 +107,18 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     } catch (_) {
       if (mounted) setState(() => _error = 'The audit log could not be loaded. Check your internet connection.');
     }
+  }
+
+  /// True while older entries are being read.
+  bool _more = false;
+
+  Future<void> _showOlder() async {
+    setState(() {
+      _more = true;
+      _limit += _page;
+    });
+    await _load();
+    if (mounted) setState(() => _more = false);
   }
 
   /// "2026-12-01" stays; an empty box is no limit; anything else is a problem to show.
@@ -142,6 +166,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       _fromDate = from;
       _toDate = to;
       _entries = null;
+      _limit = _page;
     });
     await _load();
   }
@@ -155,6 +180,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       _patientId = null;
       _filterProblem = null;
       _entries = null;
+      _limit = _page;
     });
     _load();
   }
@@ -226,7 +252,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     return AdminPage(
       source: widget.source,
       title: 'Audit log',
-      subtitle: 'Who changed what, and when. Read-only. Shows the newest $_limit entries that match.',
+      subtitle: 'Who changed what, and when. Read-only. Newest first.',
       children: [
         SectionCard(
           title: 'Filters',
@@ -291,7 +317,19 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         else
           SectionCard(
             title: _countTitle(entries.length),
-            children: [for (final e in entries) _Entry(widget.source, e, _names!, _patientNos, key: ValueKey(e['id']))],
+            children: [
+              for (final e in entries) _Entry(widget.source, e, _names!, _patientNos, key: ValueKey(e['id'])),
+              // A full page means there may be more.
+              if (entries.length >= _limit) ...[
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: _more
+                      ? const SavingLine(label: 'Loading…')
+                      : OutlinedButton(onPressed: _showOlder, child: const Text('Show $_page older entries')),
+                ),
+              ],
+            ],
           ),
       ],
     );

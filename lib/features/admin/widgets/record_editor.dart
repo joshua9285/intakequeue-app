@@ -450,7 +450,9 @@ class _RecordDialogState extends State<_RecordDialog> {
 
 /// "Saving…" with a small spinner, shown where buttons are switched off while a page-level action runs.
 class SavingLine extends StatelessWidget {
-  const SavingLine({super.key});
+  const SavingLine({super.key, this.label = 'Saving…'});
+
+  final String label;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -458,7 +460,7 @@ class SavingLine extends StatelessWidget {
     children: [
       const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
       const SizedBox(width: 10),
-      Text('Saving…', style: Theme.of(context).textTheme.bodyLarge),
+      Text(label, style: Theme.of(context).textTheme.bodyLarge),
     ],
   );
 }

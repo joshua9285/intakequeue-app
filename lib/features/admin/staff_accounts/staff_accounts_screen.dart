@@ -122,90 +122,179 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
   /// only says what the person asked for. Health staff get their stations in the same step, so a new nurse
   /// does not log in to an empty queue page.
   Future<void> _approve(StaffAccount a) async {
-    StaffRole? role;
-    var diagnosis = false;
-    final stations = <String>{};
+    final src = widget.source;
+    final ok = await _roleDialog(
+      a,
+      title: a.status == 'rejected' ? 'Approve ${a.name} after all' : 'Approve ${a.name}',
+      intro: 'Asked for: ${a.position}',
+      saveLabel: 'Approve account',
+      write: (role, diagnosis, stations) async {
+        await _repository.approve(a.id, role, canEnterDiagnosis: diagnosis);
+        if (role != StaffRole.healthWorker || src == null) return;
+        for (final id in stations) {
+          await src.insert('staff_station_assignments', {
+            'staff_id': a.id,
+            'station_id': id,
+            'assigned_by': src.userId,
+          });
+        }
+      },
+    );
+    if (ok != null) await _saved('${a.name} can now log in as ${ok.label}.');
+  }
+
+  /// Changes the role of an approved account, in the same dialog as Approve.
+  Future<void> _changeRole(StaffAccount a) async {
+    final src = widget.source!;
+    final now = {...?_stationsOf[a.id]};
+    final ok = await _roleDialog(
+      a,
+      title: 'Change role of ${a.name}',
+      saveLabel: 'Save role',
+      role: a.role,
+      diagnosis: _canDiagnose[a.id] ?? false,
+      stations: now,
+      write: (role, diagnosis, stations) async {
+        await src.update('staff_profiles', {'user_id': a.id}, {'role': role.dbValue, 'can_enter_diagnosis': diagnosis});
+        // Stations belong to Health staff; another role keeps its history of them as it is.
+        if (role != StaffRole.healthWorker) return;
+        await _saveStations(src, a, now, stations);
+      },
+    );
+    if (ok != null) await _saved('Role of ${a.name} saved.');
+  }
+
+  /// Adds the stations newly picked and ends the ones no longer picked. History is kept.
+  Future<void> _saveStations(AdminSource src, StaffAccount a, Set<String> now, Set<String> picked) async {
+    for (final id in picked.difference(now)) {
+      await src.insert('staff_station_assignments', {'staff_id': a.id, 'station_id': id, 'assigned_by': src.userId});
+    }
+    for (final id in now.difference(picked)) {
+      await _endAssignment(src, a.id, id);
+    }
+  }
+
+  /// The one dialog that sets a role, for Approve and Change role. It shows what the chosen role may open;
+  /// the diagnosis tick and the stations only for Health staff, who need at least one station. Taking away
+  /// your own admin role asks first. Returns the role that was saved, or null when cancelled.
+  Future<StaffRole?> _roleDialog(
+    StaffAccount a, {
+    required String title,
+    required String saveLabel,
+    required Future<void> Function(StaffRole role, bool diagnosis, Set<String> stations) write,
+    String? intro,
+    StaffRole? role,
+    bool diagnosis = false,
+    Set<String> stations = const {},
+  }) async {
+    var chosen = role;
+    var diag = diagnosis;
+    final picked = {...stations};
     var saving = false;
     String? error;
-    final src = widget.source;
-    Future<void> write(StaffRole chosen) async {
-      await _repository.approve(a.id, chosen, canEnterDiagnosis: diagnosis);
-      if (chosen != StaffRole.healthWorker || src == null) return;
-      for (final id in stations) {
-        await src.insert('staff_station_assignments', {'staff_id': a.id, 'station_id': id, 'assigned_by': src.userId});
-      }
-    }
-
+    // Without stations loaded (tests without a source) there is nothing to pick from, so none is required.
+    final stationsNeeded = _stations.isNotEmpty;
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (c) => EscapeCloses(
+        hasChanges: () => chosen != role || diag != diagnosis || picked.length != stations.length,
         child: StatefulBuilder(
-          builder: (c, set) => AlertDialog(
-            icon: const Icon(Icons.how_to_reg_outlined),
-            title: Text(a.status == 'rejected' ? 'Approve ${a.name} after all' : 'Approve ${a.name}'),
-            content: SizedBox(
-              width: 400,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Asked for: ${a.position}'),
-                  const SizedBox(height: 16),
-                  AppDropdown<StaffRole>(
-                    label: 'Role',
-                    value: role,
-                    items: [for (final r in StaffRole.values) (r, r.label)],
-                    onChanged: (v) => set(() => role = v),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                    child: Text(
-                      role == null ? 'Choose the role that matches their work.' : _roleMeaning(role!),
-                      style: Theme.of(c).textTheme.bodySmall,
-                    ),
-                  ),
-                  if (role == StaffRole.healthWorker) ...[
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: diagnosis,
-                      onChanged: (v) => set(() => diagnosis = v ?? false),
-                      title: const Text('May enter diagnosis categories'),
-                    ),
-                    const SizedBox(height: 8),
-                    Text('Stations they work at', style: Theme.of(c).textTheme.titleSmall),
-                    for (final st in _stations)
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: stations.contains('${st['station_id']}'),
-                        title: Text('${st['name']}'),
-                        onChanged: (v) => set(
-                          () =>
-                              v == true ? stations.add('${st['station_id']}') : stations.remove('${st['station_id']}'),
+          builder: (c, set) {
+            final health = chosen == StaffRole.healthWorker;
+            final missingStation = health && stationsNeeded && picked.isEmpty;
+            final hint = Theme.of(c).textTheme.bodySmall;
+            return AlertDialog(
+              title: Text(title),
+              content: SizedBox(
+                width: 400,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (intro != null) ...[Text(intro), const SizedBox(height: 16)],
+                      AppDropdown<StaffRole>(
+                        label: 'Role',
+                        value: chosen,
+                        items: [for (final r in StaffRole.values) (r, r.label)],
+                        onChanged: (v) => set(() => chosen = v),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                        child: Text(
+                          chosen == null ? 'Choose the role that matches their work.' : _roleMeaning(chosen!),
+                          style: hint,
                         ),
                       ),
-                  ],
-                  if (error != null) ...[const SizedBox(height: 12), _errorText(c, error!)],
-                ],
+                      if (health) ...[
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: diag,
+                          onChanged: (v) => set(() => diag = v ?? false),
+                          title: const Text('May enter diagnosis categories'),
+                        ),
+                        const SizedBox(height: 8),
+                        Text('Stations they work at', style: Theme.of(c).textTheme.titleSmall),
+                        for (final st in _stations)
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: picked.contains('${st['station_id']}'),
+                            title: Text('${st['name']}'),
+                            onChanged: (v) => set(
+                              () =>
+                                  v == true ? picked.add('${st['station_id']}') : picked.remove('${st['station_id']}'),
+                            ),
+                          ),
+                        if (missingStation)
+                          Text('Pick at least one station, so their queue page is not empty.', style: hint),
+                      ],
+                      if (error != null) ...[const SizedBox(height: 12), _errorText(c, error!)],
+                    ],
+                  ),
+                ),
               ),
-            ),
-            actions: [
-              TextButton(onPressed: saving ? null : () => Navigator.pop(c, false), child: const Text('Cancel')),
-              FilledButton(
-                onPressed: role == null || saving
-                    ? null
-                    : () => _saveIn(c, set, (s, e) {
-                        saving = s;
-                        error = e;
-                      }, () => write(role!)),
-                child: Text(saving ? 'Saving…' : 'Approve account'),
-              ),
-            ],
-          ),
+              actions: [
+                TextButton(onPressed: saving ? null : () => Navigator.pop(c, false), child: const Text('Cancel')),
+                FilledButton(
+                  onPressed: chosen == null || saving || missingStation
+                      ? null
+                      : () async {
+                          final r = chosen!;
+                          if (_isMe(a) && r != StaffRole.admin) {
+                            final sure = await confirmAction(
+                              c,
+                              'Remove your own admin access?',
+                              'You are changing your own account. You will lose the Admin pages as soon as it is '
+                                  'saved, and only another admin can give them back.',
+                              yes: 'Change my role',
+                              danger: true,
+                            );
+                            if (!sure || !c.mounted) return;
+                          }
+                          await _saveIn(
+                            c,
+                            set,
+                            (s, e) {
+                              saving = s;
+                              error = e;
+                            },
+                            () => write(
+                              r,
+                              r == StaffRole.healthWorker && diag,
+                              r == StaffRole.healthWorker ? picked : {},
+                            ),
+                          );
+                        },
+                  child: Text(saving ? 'Saving…' : saveLabel),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
-    if (ok == true) await _saved('${a.name} can now log in as ${role!.label}.');
+    return ok == true ? chosen : null;
   }
 
   Widget _errorText(BuildContext c, String message) => Text(
@@ -226,69 +315,13 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
     if (v != null) await _saved('${a.name} was not approved.');
   }
 
-  Future<void> _changeRole(StaffAccount a) async {
-    final saved = await showRecordForm(
-      context,
-      title: 'Change role of ${a.name}',
-      editing: true,
-      initial: {'role': a.role?.dbValue, 'can_enter_diagnosis': _canDiagnose[a.id] ?? false},
-      fields: [
-        FieldSpec(
-          'role',
-          'Role',
-          kind: FieldKind.choice,
-          required: true,
-          choices: [for (final r in StaffRole.values) (r.dbValue, r.label)],
-          helper: StaffRole.values.map((r) => '${r.label}: ${_roleMeaning(r)}').join('\n'),
-        ),
-        const FieldSpec(
-          'can_enter_diagnosis',
-          'May enter diagnosis categories',
-          kind: FieldKind.flag,
-          helper: 'Health staff only.',
-        ),
-      ],
-    );
-    if (saved == null || !mounted) return;
-    final newRole = '${saved['role']}';
-    if (_isMe(a) && newRole != StaffRole.admin.dbValue) {
-      final sure = await confirmAction(
-        context,
-        'Remove your own admin access?',
-        'You are changing your own account. You will lose the Admin pages as soon as it is saved, and only another admin can give them back.',
-        yes: 'Change my role',
-        danger: true,
-      );
-      if (!sure) return;
-    }
-    await _run(
-      a,
-      () => widget.source!.update(
-        'staff_profiles',
-        {'user_id': a.id},
-        {
-          'role': newRole,
-          'can_enter_diagnosis': newRole == StaffRole.healthWorker.dbValue && saved['can_enter_diagnosis'] == true,
-        },
-      ),
-      'Role of ${a.name} saved.',
-    );
-  }
-
   Future<void> _assignStations(StaffAccount a) async {
     final now = {...?_stationsOf[a.id]};
     final picked = {...now};
     final src = widget.source!;
     var saving = false;
     String? error;
-    Future<void> write() async {
-      for (final id in picked.difference(now)) {
-        await src.insert('staff_station_assignments', {'staff_id': a.id, 'station_id': id, 'assigned_by': src.userId});
-      }
-      for (final id in now.difference(picked)) {
-        await _endAssignment(src, a.id, id);
-      }
-    }
+    Future<void> write() => _saveStations(src, a, now, picked);
 
     final ok = await showDialog<bool>(
       context: context,

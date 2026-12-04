@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/routes.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
@@ -139,7 +141,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
     'withdraw_consent' =>
       'The patient account will be deactivated and no new data will be collected. Past counts stay.',
     'erase_data' => 'The patient\'s personal details will be removed and blanked in the audit log. Anonymous counts by barangay and service stay. This cannot be undone.',
-    'correct_data' => 'Open Patient records to correct the details, then complete this request.',
+    'correct_data' => 'Open the patient record to correct the details, then come back and complete this request.',
     _ => 'Use View copy to read or copy their record, give it to the patient or guardian in person, then complete this request.',
   };
 
@@ -354,6 +356,17 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
                 else
                   FilledButton(onPressed: when(() => _complete(r)), child: const Text('Complete request')),
               ],
+              // Correcting happens on Patient records; this opens the right patient there.
+              if (status != 'received' && r['request_type'] == 'correct_data' && _numbers[r['patient_id']] != null)
+                OutlinedButton.icon(
+                  onPressed: when(
+                    () => context.go(
+                      '${Routes.adminPatients}?no=${Uri.encodeQueryComponent(_numbers[r['patient_id']]!)}',
+                    ),
+                  ),
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('Open patient record'),
+                ),
               OutlinedButton(onPressed: when(() => _decline(r)), child: const Text('Decline with a note')),
               if (_busy == r['id']) const SavingLine(),
             ],

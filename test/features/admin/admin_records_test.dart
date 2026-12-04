@@ -162,10 +162,13 @@ void main() {
 
     // Taking away your own admin role asks first; Cancel keeps it.
     await tap(t, find.widgetWithText(OutlinedButton, 'Change role'));
-    await tap(t, find.byType(DropdownMenuFormField<String>));
+    await tap(t, find.byType(DropdownMenuFormField<StaffRole>));
     await tap(t, find.text('Front desk').last);
-    await tap(t, button('Save'));
+    await tap(t, button('Save role'));
     expect(find.text('Remove your own admin access?'), findsOneWidget);
+    await tap(t, find.widgetWithText(TextButton, 'Cancel').last);
+    // The role dialog is still open, as chosen; Cancel closes it.
+    expect(find.text('Change role of Sample Admin'), findsOneWidget);
     await tap(t, find.widgetWithText(TextButton, 'Cancel'));
     final me = (await source.rows('staff_profiles')).firstWhere((p) => p['user_id'] == 'sample-admin');
     expect(me['role'], 'admin');
@@ -258,6 +261,46 @@ void main() {
       [for (final r in route) (r['station_id'], r['step_order'])],
       [('ST1', 1), ('ST2', 2), ('ST3', 3), ('ST4', 4)],
     );
+  });
+
+  testWidgets('the diagnosis tick and stations show only for Health staff, who need a station', (t) async {
+    await open(t, Routes.adminStaff);
+    // Sample Clerk is Front desk: no diagnosis tick.
+    await tap(t, find.widgetWithText(OutlinedButton, 'Change role').at(2));
+    expect(find.text('Change role of Sample Clerk'), findsOneWidget);
+    expect(find.text('May enter diagnosis categories'), findsNothing);
+
+    await tap(t, find.byType(DropdownMenuFormField<StaffRole>));
+    await tap(t, find.text('Health staff').last);
+    expect(find.text('May enter diagnosis categories'), findsOneWidget);
+    expect(find.text('Pick at least one station, so their queue page is not empty.'), findsOneWidget);
+    expect(t.widget<FilledButton>(button('Save role')).onPressed, isNull);
+    await tap(t, find.widgetWithText(CheckboxListTile, 'Vital Signs'));
+    expect(t.widget<FilledButton>(button('Save role')).onPressed, isNotNull);
+  });
+
+  testWidgets('a Correct my data request opens that patient on Patient records, and the record links to its log', (
+    t,
+  ) async {
+    final source = SampleAdminSource();
+    await source.insert('data_privacy_requests', {
+      'id': 3,
+      'patient_id': 1,
+      'request_type': 'correct_data',
+      'status': 'identity_verified',
+      'requested_by_name': 'Sample Cruz',
+      'requested_by_relationship': 'Parent',
+      'requested_at': '2026-12-02T03:00:00Z',
+    });
+    await open(t, Routes.adminDataRequests, using: source);
+    await tap(t, find.widgetWithText(OutlinedButton, 'Open patient record'));
+    expect(find.widgetWithText(TextField, 'P-0001'), findsOneWidget);
+    expect(find.text('Visit history'), findsOneWidget);
+
+    await tap(t, find.text('See who changed this record (audit log)'));
+    expect(find.widgetWithText(TextField, 'P-0001'), findsOneWidget);
+    expect(find.textContaining('P-0001'), findsWidgets);
+    expect(find.text('Clear filters'), findsOneWidget);
   });
 
   testWidgets('a rejected staff account can be approved after all', (t) async {
