@@ -121,8 +121,8 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
                 numericChoice: true,
                 choices: _weekdays,
               ),
-              const FieldSpec('starts_at', 'From', kind: FieldKind.time, required: true),
-              const FieldSpec('ends_at', 'To', kind: FieldKind.time, required: true),
+              const FieldSpec('starts_at', 'Starts at', kind: FieldKind.time, required: true),
+              const FieldSpec('ends_at', 'Ends at', kind: FieldKind.time, required: true),
               const FieldSpec(
                 'walk_in_capacity',
                 'Walk-ins a day',
@@ -165,8 +165,8 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
                 lockedWhenEditing: true,
                 choices: [for (final s in lookups!['service_schedules']!) ('${s['id']}', _scheduleName(s['id']))],
               ),
-              const FieldSpec('starts_at', 'From', kind: FieldKind.time, required: true),
-              const FieldSpec('ends_at', 'To', kind: FieldKind.time, required: true),
+              const FieldSpec('starts_at', 'Starts at', kind: FieldKind.time, required: true),
+              const FieldSpec('ends_at', 'Ends at', kind: FieldKind.time, required: true),
               const FieldSpec(
                 'online_capacity',
                 'Online places',

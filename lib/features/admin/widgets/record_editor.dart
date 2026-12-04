@@ -64,6 +64,8 @@ Future<DbRow?> showRecordForm(
   Future<void> Function(DbRow values)? onSave,
 }) => showDialog<DbRow>(
   context: context,
+  // A click beside the form must not throw away what was typed: only Cancel closes it.
+  barrierDismissible: false,
   builder: (_) => _RecordDialog(
     title: title,
     fields: fields,
@@ -132,7 +134,8 @@ class _RecordDialogState extends State<_RecordDialog> {
 
   String? _check(FieldSpec f, String? raw) {
     final v = (raw ?? '').trim();
-    if (v.isEmpty) return f.required ? 'Required' : null;
+    // The error names the field, so a screen reader that reads only the error still says which one.
+    if (v.isEmpty) return f.required ? '${f.label} is required' : null;
     if (f.pattern != null && !f.pattern!.hasMatch(v)) return f.patternMessage ?? 'Check this value';
     switch (f.kind) {
       case FieldKind.integer:
@@ -250,7 +253,7 @@ class _RecordDialogState extends State<_RecordDialog> {
           value: _picked[f.key] as String?,
           items: f.choices,
           onChanged: (v) => _picked[f.key] = v,
-          validator: (v) => f.required && v == null ? 'Required' : null,
+          validator: (v) => f.required && v == null ? '${f.label}: choose one' : null,
         );
         // The dropdown has no helper line of its own.
         if (f.helper == null) return dropdown;
@@ -284,14 +287,56 @@ class _RecordDialogState extends State<_RecordDialog> {
             helperText:
                 f.helper ??
                 switch (f.kind) {
-                  FieldKind.time => 'HH:MM, 24-hour',
-                  FieldKind.date => 'YYYY-MM-DD',
+                  FieldKind.time => 'Pick a time, or type it as HH:MM (24-hour)',
+                  FieldKind.date => 'Pick a date, or type it as YYYY-MM-DD',
                   _ => null,
                 },
+            // Typing stays possible; the picker is for those who would rather click.
+            suffixIcon: locked
+                ? null
+                : switch (f.kind) {
+                    FieldKind.time => IconButton(
+                      tooltip: 'Pick a time: ${f.label}',
+                      icon: const Icon(Icons.schedule),
+                      onPressed: () => _pickTime(f),
+                    ),
+                    FieldKind.date => IconButton(
+                      tooltip: 'Pick a date: ${f.label}',
+                      icon: const Icon(Icons.calendar_today_outlined),
+                      onPressed: () => _pickDate(f),
+                    ),
+                    _ => null,
+                  },
           ),
           validator: (v) => _check(f, v),
         );
     }
+  }
+
+  Future<void> _pickTime(FieldSpec f) async {
+    final now = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(_text[f.key]!.text.trim());
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: now == null
+          ? const TimeOfDay(hour: 8, minute: 0)
+          : TimeOfDay(hour: int.parse(now[1]!) % 24, minute: int.parse(now[2]!) % 60),
+    );
+    if (picked == null) return;
+    String two(int n) => n.toString().padLeft(2, '0');
+    setState(() => _text[f.key]!.text = '${two(picked.hour)}:${two(picked.minute)}');
+  }
+
+  Future<void> _pickDate(FieldSpec f) async {
+    final now = DateTime.tryParse(_text[f.key]!.text.trim()) ?? DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: now,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2040),
+    );
+    if (picked == null) return;
+    String two(int n) => n.toString().padLeft(2, '0');
+    setState(() => _text[f.key]!.text = '${picked.year}-${two(picked.month)}-${two(picked.day)}');
   }
 }
 

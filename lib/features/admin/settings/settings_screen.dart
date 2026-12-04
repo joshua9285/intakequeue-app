@@ -51,9 +51,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final current = row['setting_value'];
     final isFlag = current is bool;
     final isNumber = current is num;
+    final rule = _rules[row['setting_key']];
     final saved = await showRecordForm(
       context,
-      title: _readable(row['setting_key']),
+      title: rule?.title ?? _readable(row['setting_key']),
       editing: true,
       initial: {
         'value': isFlag ? (current ? 'yes' : 'no') : (current is String ? current : jsonEncode(current)),
@@ -71,12 +72,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         else
           FieldSpec(
             'value',
-            'Value',
+            rule?.unit ?? 'Value',
             kind: isNumber ? FieldKind.integer : FieldKind.text,
             required: true,
-            min: isNumber ? 0 : null,
-            max: isNumber ? 99999 : null,
-            helper: '${row['description']}',
+            min: isNumber ? (rule?.min ?? 0) : null,
+            max: isNumber ? (rule?.max ?? 99999) : null,
+            helper: rule == null
+                ? '${row['description']}'
+                : '${'${row['description']}'.replaceAll(RegExp(r'\.$'), '')}. From ${rule.min} to ${rule.max}.',
           ),
         const FieldSpec(
           'status',
@@ -110,7 +113,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return AdminPage(
       source: widget.source,
       title: 'Settings',
-      subtitle: 'RHU rules that stay editable until RHU Luisiana confirms them. Each change is audit-logged.',
+      subtitle: 'RHU rules that stay editable until RHU Luisiana confirms them. Every change is kept in the Audit log.',
       children: [
         if (_error != null)
           PageError(_error!, onRetry: _load)
@@ -137,7 +140,7 @@ extension on _SettingsScreenState {
       spacing: 12,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(_show(r['setting_value']), style: text.titleMedium),
+        Text(_withUnit(r['setting_key'], r['setting_value']), style: text.titleMedium),
         Text(confirmationLabel(r['status']), style: text.bodyMedium),
         OutlinedButton(onPressed: () => _edit(r), child: const Text('Edit')),
       ],
@@ -145,7 +148,7 @@ extension on _SettingsScreenState {
     final detail = Text('${r['description']}', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant));
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      title: Text(_readable(r['setting_key']), style: text.titleMedium),
+      title: Text(_rules[r['setting_key']]?.title ?? _readable(r['setting_key']), style: text.titleMedium),
       subtitle: stacked
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,6 +158,24 @@ extension on _SettingsScreenState {
       trailing: stacked ? null : controls,
     );
   }
+}
+
+/// The known number rules: a plain title, the unit the admin types, and realistic limits.
+/// A setting not listed here still works, as "Value" from 0 to 99999.
+typedef _Rule = ({String title, String unit, String word, int min, int max});
+
+const Map<String, _Rule> _rules = {
+  'booking_window_days': (title: 'Booking window', unit: 'Days ahead', word: 'days', min: 1, max: 365),
+  'late_grace_minutes': (title: 'Grace period for late patients', unit: 'Minutes', word: 'minutes', min: 0, max: 240),
+  'no_show_cutoff_minutes': (title: 'No-show cutoff', unit: 'Minutes', word: 'minutes', min: 0, max: 240),
+  'recall_limit': (title: 'Recall limit', unit: 'Times', word: 'times', min: 1, max: 10),
+  'small_count_threshold': (title: 'Hide small report counts', unit: 'Smallest count shown', word: '', min: 0, max: 50),
+};
+
+/// "30 days", "3 times"; other values as they are.
+String _withUnit(Object? key, Object? value) {
+  final word = _rules[key]?.word ?? '';
+  return value is num && word.isNotEmpty ? '${_show(value)} $word' : _show(value);
 }
 
 /// "booking_window_days" -> "Booking window days"

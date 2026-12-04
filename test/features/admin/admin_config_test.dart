@@ -58,7 +58,7 @@ void main() {
     final source = await open(t, Routes.adminServices);
     await tapButton(t, 'Add a service');
     await tapButton(t, 'Save');
-    expect(find.text('Required'), findsWidgets);
+    expect(find.text('Service code is required'), findsOneWidget);
 
     await t.enterText(find.widgetWithText(TextFormField, 'Service code *'), 'SV09');
     await t.enterText(find.widgetWithText(TextFormField, 'Name *'), 'Dental');
@@ -111,14 +111,33 @@ void main() {
     expect(find.text('Purposes of visit'), findsOneWidget);
   });
 
-  testWidgets('a setting keeps its type when edited', (t) async {
+  testWidgets('a setting has a plain name, a unit and realistic limits, and keeps its type when edited', (t) async {
     final source = await open(t, Routes.adminSettings);
-    expect(find.text('Booking window days'), findsOneWidget);
+    expect(find.text('Booking window'), findsOneWidget);
+    expect(find.text('30 days'), findsOneWidget);
     await t.tap(find.widgetWithText(OutlinedButton, 'Edit').first);
     await t.pumpAndSettle();
-    await t.enterText(find.widgetWithText(TextFormField, 'Value *'), '45');
+    await t.enterText(find.widgetWithText(TextFormField, 'Days ahead *'), '500');
+    await tapButton(t, 'Save');
+    expect(find.text('At most 365'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextFormField, 'Days ahead *'), '45');
     await tapButton(t, 'Save');
     final row = (await source.rows('system_settings')).firstWhere((r) => r['setting_key'] == 'booking_window_days');
     expect(row['setting_value'], 45);
+    expect(find.text('45 days'), findsOneWidget);
+  });
+
+  testWidgets('a form keeps what was typed when the admin clicks beside it, and offers a time picker', (t) async {
+    await open(t, Routes.adminSchedules);
+    await tapButton(t, 'Add a schedule');
+    await t.enterText(find.widgetWithText(TextFormField, 'Walk-ins a day *'), '25');
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, '25'), findsOneWidget);
+    await t.tap(find.byTooltip('Pick a time: Starts at'));
+    await t.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+    await tapButton(t, 'OK');
+    expect(find.widgetWithText(TextFormField, '08:00'), findsOneWidget);
   });
 }

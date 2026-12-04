@@ -108,7 +108,7 @@ void main() {
     expect(find.text('Complete request'), findsNothing);
     await tap(t, button('Verify identity'));
     await tap(t, button('Identity verified'));
-    expect(find.text('Required'), findsOneWidget, reason: 'the kind of ID must be chosen');
+    expect(find.text('ID that was checked: choose one'), findsOneWidget);
     await tap(t, find.byType(DropdownMenuFormField<String>));
     await tap(t, find.text('PhilHealth ID').last);
     await tap(t, button('Identity verified'));
