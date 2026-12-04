@@ -31,7 +31,7 @@ void main() {
     expect(fieldWords('is_active'), 'Active');
     expect(fieldWords('barangay_psgc10'), 'Barangay');
     expect(fieldWords('appointment_id'), 'Appointment ID');
-    expect(recordWords('2'), ' #2');
+    expect(recordWords('2'), '', reason: 'an internal number says nothing to the admin');
     expect(recordWords(admin), '');
   });
 

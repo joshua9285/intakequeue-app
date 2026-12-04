@@ -55,6 +55,7 @@ class _Failing extends SampleAdminSource {
     DbRow equals = const {},
     (String, List<Object>)? oneOf,
     (List<String>, String)? search,
+    (String, Object?, Object?)? between,
   }) {
     if (fail && table == this.table) throw const AdminException('This could not be loaded.');
     return super.rows(
@@ -65,6 +66,7 @@ class _Failing extends SampleAdminSource {
       equals: equals,
       oneOf: oneOf,
       search: search,
+      between: between,
     );
   }
 }
@@ -257,9 +259,41 @@ void main() {
     expect(find.textContaining('Added · Consultation'), findsOneWidget);
     expect(find.textContaining('System setting'), findsNothing);
 
+    // The entry names the patient by number, not an internal record number.
+    expect(find.text('Added · Consultation · P-0003'), findsOneWidget);
+
     await tap(t, find.widgetWithText(TextButton, 'Clear filters'));
     expect(find.text('2 entries'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'P-0003'), findsNothing);
+  });
+
+  testWidgets('audit log: every filter waits for Apply, and dates limit the range', (t) async {
+    await open(t, Routes.adminAuditLog);
+    // Picking a record type alone changes nothing until Apply.
+    await tap(t, find.widgetWithText(DropdownMenuFormField<String?>, 'Record'));
+    await tap(t, find.text('Consultation').last);
+    expect(find.text('2 entries'), findsOneWidget);
+    await tap(t, button('Apply'));
+    expect(find.text('1 entry · Consultation'), findsOneWidget);
+    await tap(t, find.widgetWithText(TextButton, 'Clear filters'));
+
+    // Both sample entries are on 1 Dec 2026.
+    await t.enterText(find.widgetWithText(TextField, 'To'), '2026-11-30');
+    await tap(t, button('Apply'));
+    expect(find.text('No entries match: to 30 Nov 2026.'), findsOneWidget);
+
+    await t.enterText(find.widgetWithText(TextField, 'From'), '2026-12-05');
+    await tap(t, button('Apply'));
+    expect(find.text('The To date cannot be before the From date.'), findsOneWidget);
+
+    await t.enterText(find.widgetWithText(TextField, 'To'), '');
+    await t.enterText(find.widgetWithText(TextField, 'From'), '2026-12-01');
+    await tap(t, button('Apply'));
+    expect(find.text('2 entries · from 1 Dec 2026'), findsOneWidget);
+
+    await t.enterText(find.widgetWithText(TextField, 'From'), 'yesterday');
+    await tap(t, button('Apply'));
+    expect(find.text('Use dates like 2026-12-25, or pick them with the calendar.'), findsOneWidget);
   });
 
   testWidgets('patient records: a failed visit history says so, never "No visits yet"', (t) async {

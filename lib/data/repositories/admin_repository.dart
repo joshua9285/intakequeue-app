@@ -26,6 +26,8 @@ abstract class AdminSource {
   /// Rows of [table], ordered by the given columns. Optional narrowing:
   /// [equals] keeps rows whose columns have those values, [oneOf] keeps rows whose column is in a list,
   /// [search] keeps rows where any of the columns contains the text, [limit] caps the number of rows.
+  /// [between] keeps rows whose column is from the first value (included) up to the second (left out);
+  /// either end may be null for an open range, e.g. audit entries from one date to another.
   Future<List<DbRow>> rows(
     String table, {
     List<String> orderBy = const [],
@@ -34,6 +36,7 @@ abstract class AdminSource {
     DbRow equals = const {},
     (String, List<Object>)? oneOf,
     (List<String>, String)? search,
+    (String, Object?, Object?)? between,
   });
 
   /// Calls a `public` database function, such as `complete_privacy_request`.
@@ -73,10 +76,16 @@ class SupabaseAdminSource implements AdminSource {
     DbRow equals = const {},
     (String, List<Object>)? oneOf,
     (List<String>, String)? search,
+    (String, Object?, Object?)? between,
   }) => _run(reading: true, () async {
     var filter = _client.from(table).select();
     for (final e in equals.entries) {
       filter = filter.eq(e.key, e.value as Object);
+    }
+    if (between != null) {
+      final (column, from, to) = between;
+      if (from != null) filter = filter.gte(column, from);
+      if (to != null) filter = filter.lt(column, to);
     }
     if (oneOf != null) filter = filter.inFilter(oneOf.$1, oneOf.$2);
     if (search != null && search.$2.trim().isNotEmpty) {

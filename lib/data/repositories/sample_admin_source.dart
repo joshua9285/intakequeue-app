@@ -27,10 +27,20 @@ class SampleAdminSource implements AdminSource {
     DbRow equals = const {},
     (String, List<Object>)? oneOf,
     (List<String>, String)? search,
+    (String, Object?, Object?)? between,
   }) async {
+    // Dates and timestamps are ISO text here, so comparing the text compares the moments.
+    bool inRange(DbRow r) {
+      if (between == null) return true;
+      final (column, from, to) = between;
+      final v = '${r[column]}';
+      return (from == null || v.compareTo('$from') >= 0) && (to == null || v.compareTo('$to') < 0);
+    }
+
     var list = [
       for (final r in _tables[table] ?? const <DbRow>[])
-        if (equals.entries.every((e) => r[e.key] == e.value) &&
+        if (inRange(r) &&
+            equals.entries.every((e) => r[e.key] == e.value) &&
             (oneOf == null || oneOf.$2.contains(r[oneOf.$1])) &&
             (search == null ||
                 search.$2.trim().isEmpty ||
@@ -361,7 +371,15 @@ String _inDays(int days) {
   return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
 }
 
-DbRow _booking(int id, int patient, String service, int days, String startsAt, {String status = 'booked', String? reschedule}) => {
+DbRow _booking(
+  int id,
+  int patient,
+  String service,
+  int days,
+  String startsAt, {
+  String status = 'booked',
+  String? reschedule,
+}) => {
   'id': id,
   'reference_no': 'IQ-${(100 + id).toString().padLeft(6, '0')}',
   'patient_id': patient,

@@ -27,16 +27,23 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
 
   List<DbRow>? _entries;
   AuditNames? _names;
-  List<String> _tables = const [];
   String? _error;
+
+  // What is picked in the filter boxes. Nothing changes until Apply, so every filter works the same way.
   String? _table, _action;
   final _patient = TextEditingController();
+  final _from = TextEditingController();
+  final _to = TextEditingController();
 
-  /// The patient filter as applied: the number typed and the record behind it. Staff only ever see
-  /// the patient number (P-000123), so the filter takes that and looks up the internal id itself.
-  String? _patientNo;
+  // What is applied, shown in the count line ("3 entries · P-000002 · Changed").
+  String? _appliedTable, _appliedAction, _patientNo, _fromDate, _toDate;
+
+  /// The record behind [_patientNo]. Staff only ever see the patient number (P-000123), so the filter takes
+  /// that and looks up the internal id itself.
   Object? _patientId;
-  bool _noSuchPatient = false;
+
+  /// Why Apply did not run: a patient number no record has, or a date that is not a date.
+  String? _filterProblem;
 
   /// Patient numbers of the patients in the loaded entries, by internal id.
   Map<Object?, String> _patientNos = const {};
@@ -50,18 +57,28 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   @override
   void dispose() {
     _patient.dispose();
+    _from.dispose();
+    _to.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     try {
-      final patientId = _patientId;
+      // "To" includes the whole day, so the range ends at the next midnight. Dates are the admin's own days.
+      final to = _toDate == null ? null : DateTime.parse(_toDate!).add(const Duration(days: 1));
       final rows = await widget.source.rows(
         'audit_logs',
         orderBy: const ['occurred_at'],
         descending: true,
         limit: _limit,
-        equals: {'table_name': ?_table, 'action': ?_action, 'patient_id': ?patientId},
+        equals: {'table_name': ?_appliedTable, 'action': ?_appliedAction, 'patient_id': ?_patientId},
+        between: _fromDate == null && to == null
+            ? null
+            : (
+                'occurred_at',
+                _fromDate == null ? null : DateTime.parse(_fromDate!).toUtc().toIso8601String(),
+                to?.toUtc().toIso8601String(),
+              ),
       );
       final names = _names ?? await _loadNames();
       final ids = <Object>{for (final r in rows) ?r['patient_id']}.toList();
@@ -71,10 +88,6 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         _entries = rows;
         _names = names;
         _patientNos = {for (final p in patients) p['id']: '${p['patient_no']}'};
-        if (_table == null && _action == null && patientId == null) {
-          _tables = ({for (final r in rows) '${r['table_name']}'}.toList()
-            ..sort((a, b) => tableWords(a).compareTo(tableWords(b))));
-        }
         _error = null;
       });
     } on AdminException catch (e) {
@@ -84,45 +97,81 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     }
   }
 
-  /// Reads the Patient no. field, finds the record with that number, then reloads.
+  /// "2026-12-01" stays; an empty box is no limit; anything else is a problem to show.
+  (String?, bool) _readDate(TextEditingController c) {
+    final t = c.text.trim();
+    if (t.isEmpty) return (null, true);
+    return RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(t) && DateTime.tryParse(t) != null ? (t, true) : (null, false);
+  }
+
+  /// Applies every filter at once: checks the dates, finds the patient behind the number, then reloads.
   /// A number that matches no record says so, instead of quietly showing every entry.
-  Future<void> _applyPatient() async {
+  Future<void> _apply() async {
+    final (from, fromOk) = _readDate(_from);
+    final (to, toOk) = _readDate(_to);
+    if (!fromOk || !toOk) {
+      setState(() => _filterProblem = 'Use dates like 2026-12-25, or pick them with the calendar.');
+      return;
+    }
+    if (from != null && to != null && to.compareTo(from) < 0) {
+      setState(() => _filterProblem = 'The To date cannot be before the From date.');
+      return;
+    }
     final no = _patient.text.trim().toUpperCase();
-    if (no.isEmpty) {
-      setState(() {
-        _patientNo = _patientId = null;
-        _noSuchPatient = false;
-      });
-      return _load();
+    Object? patientId;
+    if (no.isNotEmpty) {
+      try {
+        final found = await widget.source.rows('patients', equals: {'patient_no': no}, limit: 1);
+        if (!mounted) return;
+        if (found.isEmpty) {
+          setState(() => _filterProblem = 'No patient has the number $no. Check it on Patient records.');
+          return;
+        }
+        patientId = found.first['id'];
+      } on AdminException catch (e) {
+        if (mounted) setState(() => _error = e.message);
+        return;
+      }
     }
-    try {
-      final found = await widget.source.rows('patients', equals: {'patient_no': no}, limit: 1);
-      if (!mounted) return;
-      setState(() {
-        _patientNo = no;
-        _patientId = found.firstOrNull?['id'];
-        _noSuchPatient = found.isEmpty;
-      });
-      if (found.isNotEmpty) await _load();
-    } on AdminException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    }
+    setState(() {
+      _filterProblem = null;
+      _appliedTable = _table;
+      _appliedAction = _action;
+      _patientNo = no.isEmpty ? null : no;
+      _patientId = patientId;
+      _fromDate = from;
+      _toDate = to;
+      _entries = null;
+    });
+    await _load();
   }
 
   void _clearFilters() {
-    _patient.clear();
+    for (final c in [_patient, _from, _to]) {
+      c.clear();
+    }
     setState(() {
-      _table = _action = _patientNo = _patientId = null;
-      _noSuchPatient = false;
+      _table = _action = _appliedTable = _appliedAction = _patientNo = _fromDate = _toDate = null;
+      _patientId = null;
+      _filterProblem = null;
+      _entries = null;
     });
     _load();
   }
 
-  bool get _filtered => _table != null || _action != null || _patientNo != null;
+  bool get _filtered =>
+      _appliedTable != null || _appliedAction != null || _patientNo != null || _fromDate != null || _toDate != null;
 
-  /// The active filters in words: "P-000002 · Changed".
-  String get _filterWords => [?_patientNo, if (_table != null) tableWords(_table), if (_action != null) _actionWords(_action)]
-      .join(' · ');
+  String _day(String iso) => Fmt.date(DateTime.parse(iso));
+
+  /// The applied filters in words: "P-000002 · Changed · from 1 Dec 2026".
+  String get _filterWords => [
+    ?_patientNo,
+    if (_appliedTable != null) tableWords(_appliedTable),
+    if (_appliedAction != null) _actionWords(_appliedAction),
+    if (_fromDate != null) 'from ${_day(_fromDate!)}',
+    if (_toDate != null) 'to ${_day(_toDate!)}',
+  ].join(' · ');
 
   /// "3 entries · P-000002 · Changed"
   String _countTitle(int n) => ['$n ${n == 1 ? 'entry' : 'entries'}', if (_filtered) _filterWords].join(' · ');
@@ -140,9 +189,40 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     );
   }
 
+  Future<void> _pickDate(TextEditingController c) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.tryParse(c.text.trim()) ?? DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2040),
+    );
+    if (picked == null) return;
+    String two(int n) => n.toString().padLeft(2, '0');
+    c.text = '${picked.year}-${two(picked.month)}-${two(picked.day)}';
+  }
+
+  Widget _dateBox(TextEditingController c, String label) => SizedBox(
+    width: 190,
+    child: TextField(
+      controller: c,
+      // The hint sits inside the field, so the field is as tall as the dropdowns beside it.
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: 'YYYY-MM-DD',
+        suffixIcon: IconButton(
+          tooltip: 'Pick a date: $label',
+          icon: const Icon(Icons.calendar_today_outlined),
+          onPressed: () => _pickDate(c),
+        ),
+      ),
+      onSubmitted: (_) => _apply(),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final entries = _entries;
+    final tables = auditedTables.toList()..sort((a, b) => tableWords(a).compareTo(tableWords(b)));
     return AdminPage(
       source: widget.source,
       title: 'Audit log',
@@ -161,11 +241,8 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                   child: AppDropdown<String?>(
                     label: 'Record',
                     value: _table,
-                    items: [(null, 'All records'), for (final t in _tables) (t, tableWords(t))],
-                    onChanged: (v) {
-                      _table = v;
-                      _load();
-                    },
+                    items: [(null, 'All records'), for (final t in tables) (t, tableWords(t))],
+                    onChanged: (v) => _table = v,
                   ),
                 ),
                 SizedBox(
@@ -184,34 +261,29 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                       ('export', 'Export'),
                       ('override', 'Override'),
                     ],
-                    onChanged: (v) {
-                      _action = v;
-                      _load();
-                    },
+                    onChanged: (v) => _action = v,
                   ),
                 ),
                 SizedBox(
                   width: 200,
                   child: TextField(
                     controller: _patient,
-                    // The hint sits inside the field, so the field is as tall as the dropdowns beside it.
                     decoration: const InputDecoration(labelText: 'Patient no.', hintText: 'Like P-000123'),
-                    onSubmitted: (_) => _applyPatient(),
+                    onSubmitted: (_) => _apply(),
                   ),
                 ),
-                FilledButton(onPressed: _applyPatient, child: const Text('Apply')),
+                _dateBox(_from, 'From'),
+                _dateBox(_to, 'To'),
+                FilledButton(onPressed: _apply, child: const Text('Apply')),
                 if (_filtered) TextButton(onPressed: _clearFilters, child: const Text('Clear filters')),
               ],
             ),
           ],
         ),
-        if (_error != null)
+        if (_filterProblem != null)
+          PageBanner(_filterProblem!, icon: Icons.info_outline)
+        else if (_error != null)
           PageError(_error!, onRetry: _load)
-        else if (_noSuchPatient)
-          PageBanner(
-            'No patient has the number $_patientNo. Check it on Patient records.',
-            icon: Icons.info_outline,
-          )
         else if (entries == null)
           const PageLoading()
         else if (entries.isEmpty)
@@ -219,9 +291,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         else
           SectionCard(
             title: _countTitle(entries.length),
-            children: [
-              for (final e in entries) _Entry(widget.source, e, _names!, _patientNos, key: ValueKey(e['id'])),
-            ],
+            children: [for (final e in entries) _Entry(widget.source, e, _names!, _patientNos, key: ValueKey(e['id']))],
           ),
       ],
     );
@@ -289,7 +359,8 @@ class _EntryState extends State<_Entry> {
         ),
       ),
       title: Text(
-        '${_actionWords(r['action'])} · ${tableWords(r['table_name'])}${recordWords(r['record_id'])}',
+        '${_actionWords(r['action'])} · ${tableWords(r['table_name'])}${recordWords(r['record_id'])}'
+        '${widget.patientNos[r['patient_id']] == null ? '' : ' · ${widget.patientNos[r['patient_id']]}'}',
         style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
       ),
       subtitle: Text(

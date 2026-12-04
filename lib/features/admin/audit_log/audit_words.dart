@@ -107,10 +107,15 @@ String fieldWords(String field) {
 }
 
 /// "#2" for a numbered record, the words of a code, nothing for an account's long id.
+/// Every table the log can name, for the Record filter, so the list does not depend on what was loaded.
+Iterable<String> get auditedTables => _tables.keys;
+
+/// The record named after the table: a setting key or code in words. Internal numbers and ids say nothing
+/// to the admin, so they are left out; the screen adds the patient number when there is one.
 String recordWords(Object? id) {
   if (id == null || _uuid.hasMatch('$id')) return '';
   final t = '$id';
-  if (int.tryParse(t) != null) return ' #$t';
+  if (int.tryParse(t) != null) return '';
   return ': ${t.contains('_') ? _sentence(t) : t}';
 }
 
