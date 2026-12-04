@@ -24,7 +24,8 @@ Future<SampleAdminSource> open(WidgetTester t, String route) async {
 }
 
 Future<void> tapButton(WidgetTester t, String label) async {
-  final b = find.widgetWithText(FilledButton, label);
+  // Add is an outlined button, Save a filled one: any button with the label.
+  final b = find.ancestor(of: find.text(label), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton));
   await t.ensureVisible(b.first);
   await t.tap(b.first);
   await t.pumpAndSettle();

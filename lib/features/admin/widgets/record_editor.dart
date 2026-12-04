@@ -280,17 +280,33 @@ class _RecordDialogState extends State<_RecordDialog> {
 }
 
 /// A short yes/no confirmation. True when the admin agrees.
-Future<bool> confirmAction(BuildContext context, String title, String message, {String yes = 'Yes'}) async =>
+/// [danger] colors the yes button as a warning, for actions that cannot be undone.
+Future<bool> confirmAction(
+  BuildContext context,
+  String title,
+  String message, {
+  String yes = 'Yes',
+  bool danger = false,
+}) async =>
     await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
-        ],
-      ),
+      builder: (c) {
+        final scheme = Theme.of(c).colorScheme;
+        return AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            FilledButton(
+              style: danger
+                  ? FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError)
+                  : null,
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(yes),
+            ),
+          ],
+        );
+      },
     ) ??
     false;
 
@@ -359,6 +375,15 @@ class RecordSectionState extends State<RecordSection> {
   List<DbRow>? _rows;
   String? _error;
 
+  /// For the scrollbar under a table wider than the card, so it is clear there are more columns.
+  final _sideways = ScrollController();
+
+  @override
+  void dispose() {
+    _sideways.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -400,7 +425,14 @@ class RecordSectionState extends State<RecordSection> {
   }
 
   Future<void> _delete(DbRow row) async {
-    if (!await confirmAction(context, 'Delete this record?', 'It cannot be undone.', yes: 'Delete')) return;
+    final sure = await confirmAction(
+      context,
+      'Delete this record?',
+      'It cannot be undone.',
+      yes: 'Delete',
+      danger: true,
+    );
+    if (!sure) return;
     try {
       await widget.source.delete(widget.table, _key(row));
       if (!mounted) return;
@@ -419,7 +451,8 @@ class RecordSectionState extends State<RecordSection> {
     return SectionCard(
       title: widget.title,
       action: widget.canAdd
-          ? FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: Text(widget.addLabel))
+          // A page has several of these sections, so Add is a quieter button, not a filled one in every card.
+          ? OutlinedButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: Text(widget.addLabel))
           : null,
       children: [
         if (widget.note != null) ...[
@@ -436,31 +469,51 @@ class RecordSectionState extends State<RecordSection> {
             child: Text(widget.emptyText, style: text.bodyLarge),
           )
         else
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-              columns: [
-                for (final c in widget.columns) DataColumn(label: Text(c.label)),
-                const DataColumn(label: Text('Actions')),
-              ],
-              rows: [
-                for (final r in rows)
-                  DataRow(
-                    cells: [
-                      for (final c in widget.columns) DataCell(Text(c.cell(r))),
-                      DataCell(
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TextButton(onPressed: () => _edit(r), child: const Text('Edit')),
-                            if (widget.canDelete) TextButton(onPressed: () => _delete(r), child: const Text('Delete')),
-                            ...?widget.extraActions?.call(r, reload),
-                          ],
+          Scrollbar(
+            controller: _sideways,
+            thumbVisibility: true,
+            child: SingleChildScrollView(
+              controller: _sideways,
+              scrollDirection: Axis.horizontal,
+              // Room for the scrollbar under the last row.
+              padding: const EdgeInsets.only(bottom: 14),
+              child: DataTable(
+                // Tighter than the default so the Actions column fits in the card on a laptop.
+                columnSpacing: 28,
+                horizontalMargin: 16,
+                columns: [
+                  for (final c in widget.columns) DataColumn(label: Text(c.label)),
+                  const DataColumn(label: Text('Actions')),
+                ],
+                rows: [
+                  for (final r in rows)
+                    DataRow(
+                      cells: [
+                        for (final c in widget.columns) DataCell(Text(c.cell(r))),
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextButton.icon(
+                                onPressed: () => _edit(r),
+                                icon: const Icon(Icons.edit_outlined, size: 20),
+                                label: const Text('Edit'),
+                              ),
+                              if (widget.canDelete)
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(foregroundColor: scheme.error),
+                                  onPressed: () => _delete(r),
+                                  icon: const Icon(Icons.delete_outline, size: 20),
+                                  label: const Text('Delete'),
+                                ),
+                              ...?widget.extraActions?.call(r, reload),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-              ],
+                      ],
+                    ),
+                ],
+              ),
             ),
           ),
       ],

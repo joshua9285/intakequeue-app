@@ -140,7 +140,8 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                   child: TextField(
                     controller: _patient,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Patient ID', helperText: 'Number only'),
+                    // The hint sits inside the field, so the field is as tall as the dropdowns beside it.
+                    decoration: const InputDecoration(labelText: 'Patient ID', hintText: 'Number only'),
                     onSubmitted: (_) => _load(),
                   ),
                 ),
