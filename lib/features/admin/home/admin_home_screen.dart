@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
+import '../../../app/shells/staff_shell.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
@@ -55,7 +56,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final c = _counts;
     return AdminPage(
       source: widget.source,
-      title: 'Admin',
+      title: 'Admin home',
       subtitle: 'What needs attention, and every admin page.',
       children: [
         if (_failed)
@@ -72,57 +73,21 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               _Attention('Bookings marked Please reschedule', c['reschedule']!, Routes.adminSchedules),
             ],
           ),
-        const _Group('Accounts and records', [
-          _Tile(
-            Icons.badge_outlined,
-            'Staff accounts',
-            'Approve, set roles and stations, deactivate',
-            Routes.adminStaff,
-          ),
-          _Tile(
-            Icons.person_search_outlined,
-            'Patient records',
-            'Search and correct basic information',
-            Routes.adminPatients,
-          ),
-          _Tile(
-            Icons.merge_type,
-            'Possible duplicates',
-            'Compare and link or clear flagged records',
-            Routes.adminDuplicates,
-          ),
-          _Tile(
-            Icons.privacy_tip_outlined,
-            'Data privacy requests',
-            'Withdraw consent, delete, correct, copy',
-            Routes.adminDataRequests,
-          ),
+        // The same groups as the menu, so a link here never lands somewhere unexpected.
+        const _Group('Admin pages', null, [
+          _Tile(Routes.adminStaff, 'Approve, set roles and stations, deactivate'),
+          _Tile(Routes.adminServices, 'Programs and the stations each passes'),
+          _Tile(Routes.adminStations, 'Where patients wait, in order'),
+          _Tile(Routes.adminSchedules, 'Days, hours, slots, holidays'),
+          _Tile(Routes.adminLists, 'Priority groups, diagnoses, barangays, purposes'),
+          _Tile(Routes.adminSettings, 'Booking window, no-show cutoff, recall limit'),
+          _Tile(Routes.adminSimulatedData, 'Weekly counts for possible trends'),
         ]),
-        const _Group('How the RHU runs', [
-          _Tile(
-            Icons.medical_services_outlined,
-            'Services and routes',
-            'Programs and the stations each passes',
-            Routes.adminServices,
-          ),
-          _Tile(Icons.meeting_room_outlined, 'Stations', 'Where patients wait, in order', Routes.adminStations),
-          _Tile(
-            Icons.event_available_outlined,
-            'Schedules and slots',
-            'Days, hours, slots, holidays',
-            Routes.adminSchedules,
-          ),
-          _Tile(Icons.list_alt_outlined, 'Lists', 'Priority groups, diagnoses, barangays, purposes', Routes.adminLists),
-          _Tile(Icons.tune, 'Settings', 'Booking window, no-show cutoff, recall limit', Routes.adminSettings),
-        ]),
-        const _Group('Data and oversight', [
-          _Tile(
-            Icons.science_outlined,
-            'Simulated datasets',
-            'Weekly counts for possible trends',
-            Routes.adminSimulatedData,
-          ),
-          _Tile(Icons.history, 'Audit log', 'Who changed what, and when', Routes.adminAuditLog),
+        const _Group('Records', 'These pages are under Records in the menu.', [
+          _Tile(Routes.adminPatients, 'Search and correct basic information'),
+          _Tile(Routes.adminDuplicates, 'Compare and link or clear flagged records'),
+          _Tile(Routes.adminDataRequests, 'Withdraw consent, erase, correct, copy'),
+          _Tile(Routes.adminAuditLog, 'Who changed what, and when'),
         ]),
       ],
     );
@@ -156,28 +121,41 @@ class _Attention extends StatelessWidget {
 }
 
 class _Group extends StatelessWidget {
-  const _Group(this.title, this.tiles);
+  const _Group(this.title, this.note, this.tiles);
 
   final String title;
+  final String? note;
   final List<_Tile> tiles;
 
   @override
   Widget build(BuildContext context) => SectionCard(
     title: title,
-    children: [Wrap(spacing: 12, runSpacing: 12, children: tiles)],
+    children: [
+      if (note != null) ...[
+        Text(
+          note!,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 12),
+      ],
+      Wrap(spacing: 12, runSpacing: 12, children: tiles),
+    ],
   );
 }
 
+/// A link to one admin page, with the menu's label and icon.
 class _Tile extends StatelessWidget {
-  const _Tile(this.icon, this.title, this.subtitle, this.route);
+  const _Tile(this.route, this.subtitle);
 
-  final IconData icon;
-  final String title, subtitle, route;
+  final String route, subtitle;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final item = staffNavItem(route);
+    final icon = item.icon, title = item.label;
     return SizedBox(
       width: 260,
       child: OutlinedButton(

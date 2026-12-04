@@ -14,14 +14,7 @@ class HelpService {
 
 /// One row of rhu_hours. Times are database `time` text such as "08:00:00".
 class OpeningDay {
-  const OpeningDay({
-    required this.weekday,
-    required this.isOpen,
-    this.opensAt,
-    this.closesAt,
-    this.lunchStart,
-    this.lunchEnd,
-  });
+  const OpeningDay({required this.weekday, required this.isOpen, this.opensAt, this.closesAt, this.lunchStart, this.lunchEnd});
 
   /// ISO: 1 = Monday to 7 = Sunday.
   final int weekday;

@@ -12,6 +12,7 @@ import 'nav_item.dart';
 import 'nav_tile.dart';
 
 /// Every staff menu entry. Items the user's role cannot open are hidden (role_guard.canOpen).
+/// Each label is also the title of its page, and Admin home links use the same label and icon.
 const staffNavItems = [
   NavItem('My station', Icons.how_to_reg_outlined, Routes.staff, group: 'Queue'),
   NavItem('Front desk', Icons.desk_outlined, Routes.desk, group: 'Queue'),
@@ -25,18 +26,21 @@ const staffNavItems = [
   NavItem('Barangay map', Icons.map_outlined, Routes.reportsMap, group: 'Reports'),
   NavItem('Possible trends', Icons.trending_up, Routes.reportsPrediction, group: 'Reports'),
   NavItem('Patient records', Icons.folder_shared_outlined, Routes.adminPatients, group: 'Records'),
-  NavItem('Duplicates', Icons.content_copy_outlined, Routes.adminDuplicates, group: 'Records'),
-  NavItem('Data requests', Icons.privacy_tip_outlined, Routes.adminDataRequests, group: 'Records'),
+  NavItem('Possible duplicates', Icons.content_copy_outlined, Routes.adminDuplicates, group: 'Records'),
+  NavItem('Data privacy requests', Icons.privacy_tip_outlined, Routes.adminDataRequests, group: 'Records'),
   NavItem('Audit log', Icons.history, Routes.adminAuditLog, group: 'Records'),
   NavItem('Admin home', Icons.admin_panel_settings_outlined, Routes.admin, group: 'Admin'),
   NavItem('Staff accounts', Icons.badge_outlined, Routes.adminStaff, group: 'Admin'),
   NavItem('Services and routes', Icons.medical_services_outlined, Routes.adminServices, group: 'Admin'),
   NavItem('Stations', Icons.meeting_room_outlined, Routes.adminStations, group: 'Admin'),
-  NavItem('Schedules', Icons.calendar_month_outlined, Routes.adminSchedules, group: 'Admin'),
+  NavItem('Schedules and slots', Icons.calendar_month_outlined, Routes.adminSchedules, group: 'Admin'),
   NavItem('Lists', Icons.list_alt_outlined, Routes.adminLists, group: 'Admin'),
   NavItem('Settings', Icons.tune, Routes.adminSettings, group: 'Admin'),
-  NavItem('Simulated data', Icons.science_outlined, Routes.adminSimulatedData, group: 'Admin'),
+  NavItem('Simulated datasets', Icons.science_outlined, Routes.adminSimulatedData, group: 'Admin'),
 ];
+
+/// The menu entry of [route], for links elsewhere (Admin home) that must look the same as the menu.
+NavItem staffNavItem(String route) => staffNavItems.firstWhere((i) => i.route == route);
 
 const _areaIcons = {
   'Queue': Icons.groups_outlined,
@@ -82,7 +86,8 @@ class StaffShell extends StatelessWidget {
               ),
               const SizedBox(width: 4),
             ],
-            Flexible(child: AppLogo(suffix: wide ? 'Admin / Staff' : null)),
+            // Where you are: the work area and the page, like "Admin · Schedules and slots".
+            Flexible(child: AppLogo(suffix: wide ? _whereAmI(items, selected, area) : null)),
           ],
         ),
         actions: [
@@ -154,6 +159,9 @@ class _Who extends StatelessWidget {
     );
   }
 }
+
+String _whereAmI(List<NavItem> items, int selected, String area) =>
+    selected < 0 ? area : '$area · ${items[selected].label}';
 
 List<String> _areasOf(List<NavItem> items) => {for (final i in items) i.group!}.toList();
 

@@ -93,8 +93,8 @@ void main() {
     await open(tester, FakeSession(staffSession(StaffRole.admin)), Routes.desk);
     for (final (area, page) in const [
       ('Reports', 'Barangay map'),
-      ('Records', 'Data requests'),
-      ('Admin', 'Simulated data'),
+      ('Records', 'Data privacy requests'),
+      ('Admin', 'Simulated datasets'),
       ('Queue', 'Close the day'),
     ]) {
       await tester.tap(find.text(area).first);
