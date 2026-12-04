@@ -1,0 +1,214 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/routes.dart';
+import '../../../app/theme.dart';
+import '../../../core/constants.dart';
+import '../../../core/i18n/language.dart';
+import '../../display/display_board.dart';
+import '../../display/display_widgets.dart';
+
+/// The numbers being served right now, the first thing a patient looks for. The same data as the queue display:
+/// queue numbers, stations and their status only, never names.
+class LandingLive extends StatelessWidget {
+  const LandingLive({super.key, required this.source});
+
+  final DisplaySource source;
+
+  @override
+  Widget build(BuildContext context) => LiveDisplay(
+    source: source,
+    waiting: (context, reconnecting) => _Panel(
+      status: reconnecting ? context.tr('Connecting to the queue…') : context.tr('Loading'),
+      rows: [for (var i = 0; i < 4; i++) const _EmptyRow()],
+    ),
+    builder: (context, snapshot, live) => _Panel(
+      status: context.tr(live.line),
+      alert: live.reconnecting,
+      notices: snapshot.noticesFor(),
+      rows: [for (final b in snapshot.boards) _StationRow(b)],
+    ),
+  );
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.status, required this.rows, this.alert = false, this.notices = const []});
+
+  final String status;
+  final bool alert;
+  final List<String> notices;
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    const edge = Color(0xFF2B4C57);
+    return Container(
+      decoration: BoxDecoration(
+        color: dark ? Palette.nightCard : Palette.ink,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: edge),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(context.tr('Now serving'), style: text.headlineSmall?.copyWith(color: Palette.mist)),
+                ),
+                Text(context.tr(AppText.siteName), style: text.bodyMedium?.copyWith(color: Palette.line)),
+              ],
+            ),
+          ),
+          for (final n in notices)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline, color: QueueStatusColors.dark.called),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      n,
+                      style: text.bodyMedium?.copyWith(
+                        color: QueueStatusColors.dark.called,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          for (final row in rows) ...[const Divider(height: 1, thickness: 1, color: edge), row],
+          const Divider(height: 1, thickness: 1, color: edge),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 6, 12, 6),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              children: [
+                Text(
+                  status,
+                  style: text.bodySmall?.copyWith(
+                    color: alert ? QueueStatusColors.dark.called : Palette.line,
+                    fontWeight: alert ? FontWeight.w700 : null,
+                  ),
+                ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: Palette.sky),
+                  onPressed: () => context.go(Routes.display),
+                  icon: const Icon(Icons.tv_outlined),
+                  label: Text(context.tr('See the full queue display')),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One station: its name, whether it is calling, the number, and who comes next.
+class _StationRow extends StatelessWidget {
+  const _StationRow(this.board);
+
+  final DisplayBoard board;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final calling = board.calling.firstOrNull;
+    final number = calling ?? board.inService.firstOrNull;
+    final still = MediaQuery.disableAnimationsOf(context);
+    const c = QueueStatusColors.dark;
+    final (String word, Color color) = board.isPaused
+        ? ('Paused', c.called)
+        : calling != null
+        ? ('Called', c.called)
+        : number != null
+        ? ('In service', c.inService)
+        : ('No number called yet', Palette.line);
+    final next = board.next.take(3).map((n) => n.label).join(', ');
+    return MergeSemantics(
+      child: FlashOnChange(
+        value: calling?.label,
+        builder: (context, flash) => AnimatedContainer(
+          duration: Duration(milliseconds: still ? 0 : 240),
+          color: flash ? Palette.teal.withValues(alpha: .55) : Colors.transparent,
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 6,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.tr(board.stationName),
+                      style: text.titleMedium?.copyWith(color: Palette.mist, height: 1.25),
+                    ),
+                    Text(
+                      context.tr(word),
+                      style: text.bodyMedium?.copyWith(color: color, height: 1.35),
+                    ),
+                    if (next.isNotEmpty)
+                      Text(
+                        context.tr('Next: {numbers}', {'numbers': next}),
+                        style: text.bodySmall?.copyWith(color: Palette.line, height: 1.35),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              if (number != null)
+                Expanded(
+                  flex: 5,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      number.label,
+                      style: text.displayMedium?.copyWith(
+                        fontSize: 48,
+                        height: 1.1,
+                        color: Colors.white,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The space of a station until its number is known.
+class _EmptyRow extends StatelessWidget {
+  const _EmptyRow();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget block(double w, double h) => Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(color: const Color(0xFF2B4C57), borderRadius: BorderRadius.circular(6)),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
+      child: Row(children: [block(120, 18), const Spacer(), block(110, 40)]),
+    );
+  }
+}

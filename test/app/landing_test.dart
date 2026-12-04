@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intakequeue_app/app/app.dart';
 import 'package:intakequeue_app/app/theme.dart';
 import 'package:intakequeue_app/app/theme_mode.dart';
+import 'package:intakequeue_app/core/widgets/public_bar.dart';
+import 'package:intakequeue_app/features/patient/landing/landing_map.dart';
+import 'package:intakequeue_app/features/patient/landing/landing_visit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -43,15 +46,17 @@ void main() {
     }
   });
 
-  testWidgets('both ways in are on the first screen of a laptop', (t) async {
+  testWidgets('both ways in and the live numbers are on the first screen of a laptop', (t) async {
     await openLanding(t, const Size(1366, 650));
-    for (final label in ['Enter as patient', 'Enter as admin or staff']) {
-      expect(t.getBottomLeft(find.text(label)).dy, lessThan(650), reason: label);
+    for (final label in ['Patient log in', 'Create patient account', 'Admin and staff log in', 'Now serving']) {
+      expect(t.getBottomLeft(find.text(label).first).dy, lessThan(650), reason: label);
     }
   });
 
   testWidgets('a barangay can be chosen from the list', (t) async {
     await openLanding(t, const Size(1366, 900));
+    await t.ensureVisible(find.byType(LandingMap));
+    await t.pumpAndSettle();
     await t.tap(find.text('Find your barangay'));
     await t.pumpAndSettle();
     await t.tap(find.text('Dela Paz').last);
@@ -59,19 +64,34 @@ void main() {
     expect(find.textContaining('Coming from Dela Paz?'), findsOneWidget);
   });
 
-  testWidgets('the top bar has Home, Queue Display and the theme', (t) async {
+  testWidgets('the top bar is on the right and leaves out what the landing page already has', (t) async {
     await openLanding(t, const Size(1366, 760));
-    final home = t.getCenter(find.text('Home')).dx;
-    final display = t.getCenter(find.text('Queue Display')).dx;
-    final theme = t.getCenter(find.byTooltip('Light or dark mode')).dx;
-    expect(home < display && display < theme, isTrue);
+    Finder inBar(String label) => find.descendant(of: find.byType(PublicBar), matching: find.text(label));
+    expect(inBar('Queue Display'), findsNothing);
+    expect(inBar('Log in'), findsNothing);
+    final home = t.getCenter(inBar('Home')).dx;
+    final help = t.getCenter(inBar('Help')).dx;
+    final settings = t.getCenter(inBar('Display settings')).dx;
+    expect(home > 683 && home < help && help < settings, isTrue);
 
-    await t.tap(find.text('Queue Display'));
+    await t.tap(inBar('Help'));
     await t.pumpAndSettle();
-    expect(find.text('Enter as patient'), findsNothing);
-    await t.tap(find.text('Home'));
+    // Away from the landing page the bar has the queue display and log in again.
+    expect(inBar('Queue Display'), findsOneWidget);
+    expect(inBar('Log in'), findsOneWidget);
+    await t.tap(inBar('Home'));
     await t.pumpAndSettle();
-    expect(find.text('Enter as patient'), findsOneWidget);
+    expect(find.text('For patients'), findsOneWidget);
+  });
+
+  testWidgets('the footer has the ways in and the privacy line', (t) async {
+    await openLanding(t, const Size(1366, 900));
+    await t.ensureVisible(find.text('At the RHU'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('RA 10173'), findsOneWidget);
+    await t.tap(find.text('Forgot password?'));
+    await t.pumpAndSettle();
+    expect(find.text('For patients'), findsNothing);
   });
 
   testWidgets('the sample ticket moves through the stations', (t) async {
@@ -80,7 +100,7 @@ void main() {
     await t.tap(find.text('Next station'));
     await t.pumpAndSettle();
     expect(find.text('Station 2 of 4'), findsOneWidget);
-    await t.tap(find.text('Pharmacy'));
+    await t.tap(find.descendant(of: find.byType(LandingVisit), matching: find.text('Pharmacy')));
     await t.pumpAndSettle();
     expect(find.text('Start again'), findsOneWidget);
   });
@@ -88,9 +108,9 @@ void main() {
   testWidgets('follows the device, and a chosen mode is remembered', (t) async {
     t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     await openLanding(t, const Size(1366, 900));
-    Brightness now() => Theme.of(t.element(find.text('Enter as patient'))).brightness;
+    Brightness now() => Theme.of(t.element(find.text('For patients'))).brightness;
     expect(now(), Brightness.dark);
-    await t.tap(find.byTooltip('Light or dark mode'));
+    await t.tap(find.text('Display settings'));
     await t.pumpAndSettle();
     await t.tap(find.text('Light'));
     await t.pumpAndSettle();

@@ -15,7 +15,7 @@ const whole = Rect.fromLTWH(0, 0, luisianaWidth, luisianaHeight);
 final wholeMap = find.byIcon(Icons.zoom_out);
 final map = find.descendant(
   of: find.byType(LandingMap),
-  matching: find.byWidgetPredicate((w) => w is GestureDetector && w.onTapUp != null && w.child is ValueListenableBuilder),
+  matching: find.byWidgetPredicate((w) => w is GestureDetector && w.onTapUp != null && w.child is CustomPaint),
 );
 
 BarangayShape shape(String name) => luisianaBarangays.firstWhere((b) => b.name == name);

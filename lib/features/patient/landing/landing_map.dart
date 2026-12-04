@@ -7,18 +7,13 @@ import '../../../app/theme.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/luisiana_shapes.dart';
 
-/// Which door of the landing page the pointer is on.
-enum LandingSide { patient, staff }
-
 /// The 23 barangays of Luisiana. Choose one, by map or by list, to zoom to it and draw its way to the town center.
 /// The zoom stays inside the map. There is no dragging or wheel zoom, so the page still scrolls over the map.
 /// Shapes only: patient counts are shown to authorized staff, never here.
 class LandingMap extends StatefulWidget {
-  const LandingMap({super.key, required this.side, this.height});
+  const LandingMap({super.key, this.height});
 
-  final ValueNotifier<LandingSide?> side;
-
-  /// Fixed map height on wide screens; null follows the width.
+  /// The most height the map may take on a wide screen.
   final double? height;
 
   @override
@@ -120,21 +115,17 @@ class _LandingMapState extends State<LandingMap> with TickerProviderStateMixin {
           onExit: (_) => setState(() => _hovered = null),
           child: GestureDetector(
             onTapUp: (e) => _tap(_at(e.localPosition, box.biggest)),
-            child: ValueListenableBuilder(
-              valueListenable: widget.side,
-              builder: (context, side, _) => CustomPaint(
-                painter: _MapPainter(
-                  scheme: scheme,
-                  label: text.bodyMedium!.copyWith(fontWeight: FontWeight.w700),
-                  intro: _intro,
-                  route: _route,
-                  zoom: _zoom,
-                  view: () => _view,
-                  selected: _selected,
-                  hovered: _hovered,
-                  showAll: side == LandingSide.staff,
-                  townLabel: context.tr('Town center'),
-                ),
+            child: CustomPaint(
+              painter: _MapPainter(
+                scheme: scheme,
+                label: text.bodyMedium!.copyWith(fontWeight: FontWeight.w700),
+                intro: _intro,
+                route: _route,
+                zoom: _zoom,
+                view: () => _view,
+                selected: _selected,
+                hovered: _hovered,
+                townLabel: context.tr('Town center'),
               ),
             ),
           ),
@@ -167,27 +158,17 @@ class _LandingMapState extends State<LandingMap> with TickerProviderStateMixin {
       ],
     );
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    final choose = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        widget.height == null
-            ? framed
-            : SizedBox(
-                height: widget.height,
-                child: Center(child: framed),
-              ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: 300,
-          child: AppDropdown<int>(
-            key: ValueKey(_selected),
-            label: context.tr('Find your barangay'),
-            value: _selected,
-            items: [for (final (i, b) in luisianaBarangays.indexed) (i, b.name)],
-            onChanged: _select,
-          ),
+        AppDropdown<int>(
+          key: ValueKey(_selected),
+          label: context.tr('Find your barangay'),
+          value: _selected,
+          items: [for (final (i, b) in luisianaBarangays.indexed) (i, b.name)],
+          onChanged: _select,
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         Semantics(
           liveRegion: true,
           child: Text(
@@ -196,11 +177,47 @@ class _LandingMapState extends State<LandingMap> with TickerProviderStateMixin {
               BarangayShape(inTown: true) => context.tr('{name} is in the town center.', {'name': chosen.name}),
               _ => context.tr('Coming from {name}? Book before you travel to town.', {'name': chosen.name}),
             },
-            textAlign: TextAlign.center,
-            style: text.bodyMedium,
+            style: text.bodyLarge,
           ),
         ),
       ],
+    );
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(context.tr('One health unit, 23 barangays'), style: text.headlineLarge),
+        const SizedBox(height: 12),
+        Text(
+          context.tr(
+            'Find your barangay and its way to the RHU in the town center. The map here shows places only. '
+            'Patient counts are seen only by authorized RHU staff.',
+          ),
+          style: text.bodyLarge,
+        ),
+        const SizedBox(height: 24),
+        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: choose),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth >= 900
+          ? Row(
+              children: [
+                Expanded(flex: 5, child: words),
+                const SizedBox(width: 48),
+                Expanded(
+                  flex: 7,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: widget.height ?? 560),
+                    // As tall as the map itself, so there is no empty band above and below it.
+                    child: Align(heightFactor: 1, child: framed),
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [words, const SizedBox(height: 24), framed],
+            ),
     );
   }
 }
@@ -230,7 +247,6 @@ class _MapPainter extends CustomPainter {
     required this.view,
     required this.selected,
     required this.hovered,
-    required this.showAll,
     required this.townLabel,
   }) : super(repaint: Listenable.merge([intro, route, zoom]));
 
@@ -241,7 +257,6 @@ class _MapPainter extends CustomPainter {
   /// The part of the map to draw.
   final Rect Function() view;
   final int? selected, hovered;
-  final bool showAll;
   final String townLabel;
 
   @override
@@ -299,7 +314,7 @@ class _MapPainter extends CustomPainter {
       for (final b in luisianaBarangays.where((b) => !b.inTown)) {
         final metric = _way(Offset(b.x, b.y), _town, inside).computeMetrics().first;
         canvas.drawPath(metric.extractPath(0, metric.length * reach), thin);
-        canvas.drawCircle(Offset(b.x, b.y), px(showAll ? 6 : 3.5), Paint()..color = scheme.onSurface);
+        canvas.drawCircle(Offset(b.x, b.y), px(3.5), Paint()..color = scheme.onSurface);
       }
       canvas.drawCircle(_town, px(7 * reach), Paint()..color = scheme.onSurface);
     }
@@ -377,6 +392,5 @@ class _MapPainter extends CustomPainter {
       old.scheme != scheme ||
       old.selected != selected ||
       old.hovered != hovered ||
-      old.showAll != showAll ||
       old.townLabel != townLabel;
 }

@@ -5,23 +5,28 @@ import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
 import '../../../app/theme.dart';
 import '../../../core/constants.dart';
+import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/public_bar.dart';
+import '../../display/display_board.dart';
+import 'landing_live.dart';
 import 'landing_map.dart';
 import 'landing_reveal.dart';
 import 'landing_visit.dart';
 
 /// Public landing page (Fig. 1). Owner: Jane Arianne A. Gaela.
-/// First screen: the choice between the patient site and the admin and staff site.
-/// Below it: the visit, what each side can do, and help for people without a phone.
+/// First screen: the way in for patients and for staff, beside the numbers being served right now.
+/// Below it: the visit, the barangays, what each side can do, and help for people without a phone.
 class LandingScreen extends StatefulWidget {
-  const LandingScreen({super.key});
+  const LandingScreen({super.key, required this.display});
+
+  /// The same numbers as the queue display: no names.
+  final DisplaySource display;
 
   @override
   State<LandingScreen> createState() => _LandingScreenState();
 }
 
 class _LandingScreenState extends State<LandingScreen> {
-  final _side = ValueNotifier<LandingSide?>(null);
   final _scroll = ScrollController();
 
   /// Whether the page is scrolled far enough for the back to top button.
@@ -35,7 +40,6 @@ class _LandingScreenState extends State<LandingScreen> {
 
   @override
   void dispose() {
-    _side.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -64,7 +68,7 @@ class _LandingScreenState extends State<LandingScreen> {
     final scheme = Theme.of(context).colorScheme;
     final hero = scheme.brightness == Brightness.dark ? Palette.night : Palette.line;
     return Scaffold(
-      appBar: PublicBar(onHome: _toTop),
+      appBar: PublicBar(onHome: _toTop, onLanding: true),
       floatingActionButtonAnimator: MediaQuery.disableAnimationsOf(context)
           ? FloatingActionButtonAnimator.noAnimation
           : null,
@@ -85,15 +89,19 @@ class _LandingScreenState extends State<LandingScreen> {
           children: [
             _Band(
               color: hero,
-              padding: const EdgeInsets.only(top: 20, bottom: 24),
-              child: _Hero(side: _side),
+              padding: const EdgeInsets.only(top: 32, bottom: 40),
+              child: _Hero(display: widget.display),
             ),
             const _Band(child: LandingReveal(child: LandingVisit())),
             _Band(
               color: scheme.surfaceContainer,
-              child: const LandingReveal(child: _TwoSides()),
+              child: const LandingReveal(child: LandingMap()),
             ),
-            const _Band(child: LandingReveal(child: _Help())),
+            const _Band(child: LandingReveal(child: _TwoSides())),
+            _Band(
+              color: scheme.surfaceContainer,
+              child: const LandingReveal(child: _Help()),
+            ),
             const _Footer(),
           ],
         ),
@@ -127,9 +135,9 @@ class _Band extends StatelessWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.side});
+  const _Hero({required this.display});
 
-  final ValueNotifier<LandingSide?> side;
+  final DisplaySource display;
 
   @override
   Widget build(BuildContext context) {
@@ -137,15 +145,52 @@ class _Hero extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final wide = size.width >= 1000;
+    // On a narrow phone each button takes the whole width.
+    final stack = size.width < 480;
+    final outlined = OutlinedButton.styleFrom(
+      foregroundColor: scheme.onSurface,
+      side: BorderSide(color: scheme.onSurface, width: 1.5),
+    );
+
+    // Patients and staff go in through different doors, so each has its own labelled group.
+    final patients = _Door(
+      icon: Icons.person_outline,
+      title: 'For patients',
+      detail: 'Log in to book a visit and follow your queue number.',
+      stack: stack,
+      buttons: [
+        FilledButton.icon(
+          onPressed: () => context.go(Routes.login),
+          icon: const Icon(Icons.login),
+          label: Text(context.tr('Patient log in')),
+        ),
+        OutlinedButton.icon(
+          style: outlined,
+          onPressed: () => context.go(Routes.register),
+          icon: const Icon(Icons.person_add_alt_outlined),
+          label: Text(context.tr('Create patient account')),
+        ),
+      ],
+    );
+    final staff = _Door(
+      icon: Icons.badge_outlined,
+      title: 'For RHU staff',
+      detail: 'Front desk, health staff and admin. Accounts are approved by the RHU admin.',
+      stack: stack,
+      buttons: [
+        OutlinedButton.icon(
+          style: outlined,
+          onPressed: () => context.go(Routes.staffLogin),
+          icon: const Icon(Icons.admin_panel_settings_outlined),
+          label: Text(context.tr('Admin and staff log in')),
+        ),
+      ],
+    );
 
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          context.tr(AppText.siteName),
-          style: text.titleMedium?.copyWith(color: scheme.secondary, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 10),
         Semantics(
           header: true,
           // Shrinks rather than breaking into more lines.
@@ -155,234 +200,106 @@ class _Hero extends StatelessWidget {
             child: Text(
               context.tr('Know your place\nin line.'),
               style: text.displayLarge?.copyWith(
-                fontSize: wide ? (size.width * 0.06).clamp(56.0, 132.0) : 42.0,
+                fontSize: wide ? (size.width * 0.058).clamp(56.0, 112.0) : 44.0,
                 height: 1.0,
                 letterSpacing: -1.5,
               ),
             ),
           ),
         ),
-        const SizedBox(height: 14),
-        Text(
-          context.tr('Book a visit and follow your queue number online. '
-          'No phone? Register at the RHU desk and watch the queue display.'),
-          textAlign: TextAlign.justify,
-          style: text.bodyLarge?.copyWith(fontSize: wide ? (size.width * 0.013).clamp(17.0, 24.0) : 17),
+        const SizedBox(height: 16),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Text(
+            context.tr(
+              'Book a visit and follow your queue number online. '
+              'No phone? Register at the RHU desk and watch the queue display.',
+            ),
+            style: text.bodyLarge?.copyWith(fontSize: wide ? 19 : 17),
+          ),
         ),
+        const SizedBox(height: 28),
+        patients,
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Divider(height: 1, thickness: 1, color: scheme.outline),
+          ),
+        ),
+        staff,
       ],
     );
-
-    final patient = _Door(
-      side: LandingSide.patient,
-      hovered: side,
-      title: context.tr('Patient'),
-      description: 'Book a visit, get a queue number and follow it.',
-      icon: Icons.person_outline,
-      background: Palette.teal,
-      foreground: Colors.white,
-      button: Colors.white,
-      onButton: Palette.ink,
-      enterLabel: 'Enter as patient',
-      enter: Routes.login,
-      createLabel: 'Create patient account',
-      create: Routes.register,
-    );
-    final staff = _Door(
-      side: LandingSide.staff,
-      hovered: side,
-      title: context.tr('Admin / Staff'),
-      description: 'Run the queue and view the barangay map. Authorized RHU personnel only.',
-      icon: Icons.badge_outlined,
-      background: Palette.ink,
-      foreground: Palette.mist,
-      button: Palette.sky,
-      onButton: Palette.night,
-      enterLabel: 'Enter as admin or staff',
-      enter: Routes.staffLogin,
-      createLabel: 'Create staff account',
-      create: Routes.staffRegister,
-    );
-
-    final choose = Semantics(
-      header: true,
-      child: Text(context.tr('Choose how you will use IntakeQueue'), style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-    );
+    final live = LandingLive(source: display);
 
     if (!wide) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          words,
-          const SizedBox(height: 24),
-          choose,
-          const SizedBox(height: 12),
-          // Two doors side by side on tablets, one above the other on phones.
-          if (size.width >= 680)
-            _Doors(patient: patient, staff: staff)
-          else ...[
-            patient,
-            const SizedBox(height: 12),
-            staff,
-          ],
-          const SizedBox(height: 32),
-          LandingMap(side: side),
-        ],
+        children: [words, const SizedBox(height: 32), live],
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Row(
       children: [
-        Row(
-          children: [
-            Expanded(flex: 10, child: words),
-            const SizedBox(width: 48),
-            Expanded(
-              flex: 11,
-              child: LandingMap(
-                side: side,
-                height: (size.height - (size.width >= 1200 ? 396 : 472)).clamp(190.0, 1000.0),
-              ),
-            ),
-          ],
+        Expanded(flex: 11, child: words),
+        const SizedBox(width: 48),
+        Expanded(
+          flex: 10,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 680), child: live),
+          ),
         ),
-        const SizedBox(height: 12),
-        choose,
-        const SizedBox(height: 12),
-        _Doors(patient: patient, staff: staff),
       ],
     );
   }
 }
 
-class _Doors extends StatelessWidget {
-  const _Doors({required this.patient, required this.staff});
-
-  final Widget patient, staff;
-
-  @override
-  Widget build(BuildContext context) => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: patient),
-        const SizedBox(width: 16),
-        Expanded(child: staff),
-      ],
-    ),
-  );
-}
-
-/// One of the two ways into the system.
+/// One way in: who it is for, one line about it, and its buttons.
 class _Door extends StatelessWidget {
   const _Door({
-    required this.side,
-    required this.hovered,
-    required this.title,
-    required this.description,
     required this.icon,
-    required this.background,
-    required this.foreground,
-    required this.button,
-    required this.onButton,
-    required this.enterLabel,
-    required this.enter,
-    required this.createLabel,
-    required this.create,
+    required this.title,
+    required this.detail,
+    required this.buttons,
+    required this.stack,
   });
 
-  final LandingSide side;
-  final ValueNotifier<LandingSide?> hovered;
-  final String title, description, enterLabel, enter, createLabel, create;
   final IconData icon;
-  final Color background, foreground, button, onButton;
+  final String title, detail;
+  final List<Widget> buttons;
+  final bool stack;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final still = MediaQuery.disableAnimationsOf(context);
-    // White focus ring: the normal one is hard to see on these colours.
-    final focus = WidgetStateProperty.resolveWith<BorderSide?>(
-      (s) => s.contains(WidgetState.focused) ? BorderSide(color: foreground, width: 3) : null,
-    );
-    // On wide screens the buttons sit beside the words and fill the door.
-    // Larger text needs the stacked layout too, or the buttons run out of the door (WCAG 1.4.4).
-    final beside = MediaQuery.sizeOf(context).width >= 1200 && MediaQuery.textScalerOf(context).scale(16) <= 20;
-    final words = Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            ExcludeSemantics(child: Icon(icon, color: foreground, size: 30)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(context.tr(title), style: text.headlineMedium?.copyWith(color: foreground)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          context.tr(description),
-          textAlign: TextAlign.justify,
-          style: text.bodyLarge?.copyWith(color: foreground),
-        ),
-      ],
-    );
-    final buttons = [
-      FilledButton(
-        style: FilledButton.styleFrom(backgroundColor: button, foregroundColor: onButton).copyWith(side: focus),
-        onPressed: () => context.go(enter),
-        child: Text(context.tr(enterLabel)),
-      ),
-      TextButton(
-        style: TextButton.styleFrom(
-          foregroundColor: foreground,
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-        ).copyWith(side: focus),
-        onPressed: () => context.go(create),
-        child: Text(
-          context.tr(createLabel),
-          style: TextStyle(decoration: TextDecoration.underline, decorationColor: foreground),
-        ),
-      ),
-    ];
-    final actions = beside
-        ? Column(mainAxisSize: MainAxisSize.min, children: buttons)
-        : Wrap(spacing: 24, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: buttons);
-    return MouseRegion(
-      onEnter: (_) => hovered.value = side,
-      onExit: (_) => hovered.value = null,
-      child: ValueListenableBuilder(
-        valueListenable: hovered,
-        builder: (context, now, child) => AnimatedSlide(
-          duration: Duration(milliseconds: still ? 0 : 220),
-          curve: Curves.easeOutQuart,
-          offset: Offset(0, now == side && !still ? -0.025 : 0),
-          child: child,
-        ),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 18),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(18),
-            border: dark ? Border.all(color: Palette.sky.withValues(alpha: 0.5)) : null,
+        Semantics(
+          header: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 22),
+              const SizedBox(width: 8),
+              Flexible(child: Text(context.tr(title), style: text.titleMedium)),
+            ],
           ),
-          child: beside
-              ? Row(
-                  children: [
-                    Expanded(child: words),
-                    const SizedBox(width: 24),
-                    // Longer words (Filipino) wrap inside the buttons instead of pushing the words out of the door.
-                    ConstrainedBox(constraints: const BoxConstraints(maxWidth: 230), child: actions),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [words, const SizedBox(height: 14), actions],
-                ),
         ),
-      ),
+        const SizedBox(height: 4),
+        Text(context.tr(detail), style: text.bodyMedium),
+        const SizedBox(height: 12),
+        if (stack)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, b) in buttons.indexed) ...[if (i > 0) const SizedBox(height: 12), b],
+            ],
+          )
+        else
+          Wrap(spacing: 12, runSpacing: 12, children: buttons),
+      ],
     );
   }
 }
@@ -410,45 +327,60 @@ class _TwoSides extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    final bold = text.bodyLarge?.copyWith(fontWeight: FontWeight.w700, color: scheme.secondary);
+    final line = Divider(color: scheme.outlineVariant, height: 1, thickness: 1);
+    final label = text.titleMedium?.copyWith(color: scheme.secondary);
 
-    Widget side(String label, String value) => Column(
+    Widget side(String who, String what) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(context.tr(label), style: bold),
-        Text(context.tr(value), textAlign: TextAlign.justify, style: text.bodyLarge),
+        Text(context.tr(who), style: label),
+        Text(context.tr(what), style: text.bodyLarge),
+      ],
+    );
+    Widget columns(Widget a, Widget b, Widget c) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(flex: 4, child: a),
+        const SizedBox(width: 32),
+        Expanded(flex: 4, child: b),
+        const SizedBox(width: 32),
+        Expanded(flex: 4, child: c),
       ],
     );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(context.tr('One system, two sides'), style: text.headlineLarge),
         const SizedBox(height: 12),
         Text(
           context.tr('Patients and staff work from the same records, so both sides agree.'),
-          textAlign: TextAlign.justify,
           style: text.bodyLarge,
         ),
         const SizedBox(height: 24),
+        if (wide) ...[
+          // The table's own headings; on a phone each answer carries its heading instead.
+          columns(
+            const SizedBox(),
+            Text(context.tr('Patient'), style: label),
+            Text(context.tr('Admin / Staff'), style: label),
+          ),
+          const SizedBox(height: 12),
+        ],
         for (final (name, patient, staff) in _rows) ...[
-          Divider(color: scheme.outlineVariant, height: 1),
+          line,
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 22),
+            padding: const EdgeInsets.symmetric(vertical: 20),
             child: wide
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(flex: 4, child: Text(context.tr(name), style: text.headlineSmall)),
-                      Expanded(flex: 4, child: side('Patient', patient)),
-                      const SizedBox(width: 32),
-                      Expanded(flex: 4, child: side('Admin / Staff', staff)),
-                    ],
+                ? columns(
+                    Text(context.tr(name), style: text.titleLarge),
+                    Text(context.tr(patient), style: text.bodyLarge),
+                    Text(context.tr(staff), style: text.bodyLarge),
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(context.tr(name), style: text.headlineSmall),
+                      Text(context.tr(name), style: text.titleLarge),
                       const SizedBox(height: 10),
                       side('Patient', patient),
                       const SizedBox(height: 10),
@@ -500,12 +432,12 @@ class _Help extends StatelessWidget {
       children: [
         for (final (question, answer) in _questions)
           ExpansionTile(
-            tilePadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            tilePadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             childrenPadding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
             expandedAlignment: Alignment.centerLeft,
             shape: const Border(),
             title: Text(context.tr(question), style: text.titleLarge),
-            children: [Text(context.tr(answer), textAlign: TextAlign.justify, style: text.bodyLarge)],
+            children: [Text(context.tr(answer), style: text.bodyLarge)],
           ),
       ],
     );
@@ -532,45 +464,114 @@ class _Help extends StatelessWidget {
   }
 }
 
+/// The end of the page: who runs the system, the ways in, and the privacy line.
+/// Always drawn in the dark colors, so the logo and the links keep their contrast in light mode too.
 class _Footer extends StatelessWidget {
   const _Footer();
 
-  static const _lines = [
-    AppText.fullTitle,
-    'Undergraduate thesis prototype for pilot testing, Southern Luzon State University, College of Engineering.',
-    'Patient information is protected under the Data Privacy Act of 2012 (RA 10173).',
-  ];
-
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: Palette.mist);
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    return _Band(
-      color: Theme.of(context).brightness == Brightness.dark ? Palette.headerDark : Palette.ink,
-      // Room at the bottom so the back to top button does not cover the words.
-      padding: const EdgeInsets.only(top: 32, bottom: 80),
-      child: wide
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return Theme(
+      data: AppTheme.dark,
+      child: Builder(
+        builder: (context) {
+          final text = Theme.of(context).textTheme;
+          final soft = text.bodyMedium?.copyWith(color: Palette.mist);
+          final about = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const AppLogo(),
+              const SizedBox(height: 16),
+              Text(context.tr(AppText.fullTitle), style: text.titleMedium),
+              const SizedBox(height: 6),
+              Text(context.tr(AppText.siteName), style: soft),
+            ],
+          );
+          final accounts = _FooterLinks('Accounts', [
+            ('Patient log in', Routes.login),
+            ('Create patient account', Routes.register),
+            ('Forgot password?', Routes.forgotPassword),
+            ('Admin and staff log in', Routes.staffLogin),
+          ]);
+          const atRhu = _FooterLinks('At the RHU', [
+            ('Queue Display', Routes.display),
+            ('Help', Routes.help),
+          ]);
+          final notes = [
+            'Undergraduate thesis prototype for pilot testing, Southern Luzon State University, College of Engineering.',
+            'Patient information is protected under the Data Privacy Act of 2012 (RA 10173).',
+          ];
+          return _Band(
+            color: Palette.headerDark,
+            // Room at the bottom so the back to top button does not cover the words.
+            padding: const EdgeInsets.only(top: 48, bottom: 72),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final (i, line) in _lines.indexed) ...[
-                  if (i > 0) const SizedBox(width: 48),
-                  Expanded(
-                    child: Text(context.tr(line), textAlign: TextAlign.justify, style: style),
-                  ),
+                if (wide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 5, child: about),
+                      const SizedBox(width: 48),
+                      Expanded(flex: 3, child: accounts),
+                      const SizedBox(width: 32),
+                      const Expanded(flex: 2, child: atRhu),
+                    ],
+                  )
+                else ...[
+                  about,
+                  const SizedBox(height: 28),
+                  accounts,
+                  const SizedBox(height: 20),
+                  atRhu,
                 ],
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final line in _lines)
+                const SizedBox(height: 32),
+                Divider(height: 1, thickness: 1, color: Theme.of(context).colorScheme.outlineVariant),
+                const SizedBox(height: 20),
+                for (final line in notes)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(context.tr(line), textAlign: TextAlign.justify, style: style),
+                    child: Text(context.tr(line), style: text.bodySmall?.copyWith(color: Palette.mist)),
                   ),
               ],
             ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A heading and its links in the footer.
+class _FooterLinks extends StatelessWidget {
+  const _FooterLinks(this.title, this.links);
+
+  final String title;
+  final List<(String, String)> links;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(header: true, child: Text(context.tr(title), style: text.titleSmall)),
+        const SizedBox(height: 4),
+        for (final (label, route) in links)
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Palette.mist,
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(0, 44),
+              alignment: Alignment.centerLeft,
+              textStyle: text.bodyLarge,
+            ),
+            onPressed: () => context.go(route),
+            child: Text(context.tr(label)),
+          ),
+      ],
     );
   }
 }
