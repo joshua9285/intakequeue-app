@@ -482,7 +482,8 @@ Future<bool> confirmAction(
         final scheme = Theme.of(c).colorScheme;
         return AlertDialog(
           title: Text(title),
-          content: Text(message),
+          // As narrow as the forms, so a long message reads as a short paragraph, not one wide line.
+          content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: Text(message)),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: Text(no)),
             FilledButton(
