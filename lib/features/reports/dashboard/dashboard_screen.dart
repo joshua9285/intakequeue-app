@@ -192,7 +192,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       title: 'Dashboard',
       subtitle: 'Patient volume and waiting time, from the queue timestamps.',
       actions: [
-        IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: _load),
+        TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Refresh')),
         OutlinedButton.icon(
           onPressed: visits == null || _figures.patients == 0 ? null : _export,
           icon: const Icon(Icons.download_outlined),
@@ -392,7 +392,7 @@ class _Separate extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(header: true, child: Text('Reported separately', style: text.headlineSmall?.copyWith(fontSize: 21))),
+        Semantics(header: true, child: Text('Reported separately', style: text.titleLarge)),
         const SizedBox(height: 12),
         Wrap(
           spacing: 36,

@@ -160,9 +160,9 @@ void main() {
       await tester.pumpAndSettle();
       // Asked for ST1 but may only work ST3: still opens ST1 to look, with actions off.
       expect(find.textContaining('View only. You are not assigned'), findsOneWidget);
-      final call = find.widgetWithText(FilledButton, 'Patient is here: start service');
+      final call = _button('Patient is here: start service');
       expect(call, findsNothing); // ST1 is serving A-014 (in service), so the complete button is shown instead
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Complete this step')).onPressed, isNull);
+      expect(tester.widget<ButtonStyleButton>(_button('Complete this step')).onPressed, isNull);
     });
 
     testWidgets('fits a phone without overflow', (tester) async {

@@ -261,9 +261,7 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
     final filter = queue.services.any((s) => s.letter == _serviceFilter) ? _serviceFilter : null;
     return StaffPage(
       title: 'Station queues',
-      intro:
-          'A station is where a patient waits. A service is what they came for. '
-          'The queue number (its letter is the service) stays the same from station to station.',
+      intro: 'The letter of a queue number is the service. The number stays the same from station to station.',
       status: LiveChip(sample: widget.source.isSample, reconnecting: _error != null),
       bandChildren: [
         _StationPicker(
@@ -352,6 +350,7 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
                     }
                   },
                 ),
+                if (queue.services.isNotEmpty) ...[const SizedBox(height: 8), _Services(queue)],
               ],
             );
             return size.maxWidth >= 900
@@ -387,12 +386,9 @@ class _StationPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final c = Theme.of(context).extension<QueueStatusColors>()!;
     return LayoutBuilder(
       builder: (context, size) {
-        final columns = size.maxWidth >= 900 ? stations.length : (size.maxWidth >= 480 ? 2 : 1);
+        final columns = size.maxWidth >= 860 ? stations.length : (size.maxWidth >= 480 ? 2 : 1);
         final gap = 12.0;
         final width = (size.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
@@ -406,75 +402,97 @@ class _StationPicker extends StatelessWidget {
                   button: true,
                   selected: s.stationId == selectedId,
                   label: 'Station ${s.stepOrder}, ${s.name}, ${s.waitingCount} waiting',
-                  child: Material(
-                    color: s.stationId == selectedId ? scheme.primaryContainer : scheme.surfaceContainerLow,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(
-                        color: s.stationId == selectedId ? scheme.primary : scheme.outlineVariant,
-                        width: s.stationId == selectedId ? 2 : 1,
-                      ),
-                    ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => onPick(s.stationId),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 124),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  CircleAvatar(
-                                    radius: 14,
-                                    backgroundColor: scheme.primary,
-                                    foregroundColor: scheme.onPrimary,
-                                    child: Text('${s.stepOrder}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      s.name,
-                                      style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                                      maxLines: 2,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                '${s.waitingCount} waiting',
-                                style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                              Text(
-                                s.nowServing == null ? 'No one called' : 'Serving ${s.nowServing}',
-                                style: text.bodyMedium?.copyWith(
-                                  color: s.nowServing == null ? scheme.onSurfaceVariant : c.inService,
-                                ),
-                              ),
-                              if (s.isPaused || !canAct(s.stationId)) ...[
-                                const SizedBox(height: 6),
-                                Wrap(
-                                  spacing: 6,
-                                  children: [
-                                    if (s.isPaused) _Tag('Paused', c.called),
-                                    if (!canAct(s.stationId)) _Tag('View only', scheme.outline),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                  child: _StationTab(
+                    station: s,
+                    selected: s.stationId == selectedId,
+                    viewOnly: !canAct(s.stationId),
+                    onTap: () => onPick(s.stationId),
                   ),
                 ),
               ),
           ],
         );
       },
+    );
+  }
+}
+
+/// One station in the picker. The open one is filled.
+class _StationTab extends StatelessWidget {
+  const _StationTab({required this.station, required this.selected, required this.viewOnly, required this.onTap});
+
+  final QueueStation station;
+  final bool selected, viewOnly;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = station;
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final c = Theme.of(context).extension<QueueStatusColors>()!;
+    final on = selected ? scheme.onPrimary : scheme.onSurface;
+    final quiet = selected ? scheme.onPrimary : scheme.onSurfaceVariant;
+    return Material(
+      color: selected ? scheme.primary : scheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: selected ? scheme.primary : scheme.outlineVariant),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 104),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: on, width: 2),
+                      ),
+                      child: Text(
+                        '${s.stepOrder}',
+                        textScaler: TextScaler.noScaling,
+                        style: text.titleSmall?.copyWith(color: on, height: 1),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(s.name, style: text.titleMedium?.copyWith(color: on, height: 1.25)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${s.waitingCount} waiting · ${s.nowServing == null ? 'No one called' : 'Serving ${s.nowServing}'}',
+                  style: text.bodyMedium?.copyWith(color: quiet),
+                ),
+                if (s.isPaused || viewOnly) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      if (s.isPaused) _Tag('Paused', selected ? scheme.onPrimary : c.called),
+                      if (viewOnly) _Tag('View only', quiet),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -491,7 +509,6 @@ class _StationHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -511,28 +528,36 @@ class _StationHeader extends StatelessWidget {
             ?action,
           ],
         ),
-        if (queue.services.isNotEmpty)
-          Theme(
-            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: const EdgeInsets.only(bottom: 8),
-              title: Text(
-                '${queue.services.length} services pass through this station',
-                style: text.bodyMedium?.copyWith(color: scheme.secondary, fontWeight: FontWeight.w700),
-              ),
-              expandedCrossAxisAlignment: CrossAxisAlignment.start,
-              expandedAlignment: Alignment.centerLeft,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [for (final s in queue.services) _ServiceChip(s.letter, s.name)],
-                ),
-              ],
-            ),
-          ),
       ],
+    );
+  }
+}
+
+/// Which services pass through this station.
+class _Services extends StatelessWidget {
+  const _Services(this.queue);
+
+  final StationQueue queue;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        title: Text(
+          '${queue.services.length} services pass through this station',
+          style: text.bodyMedium?.copyWith(color: scheme.secondary, fontWeight: FontWeight.w700),
+        ),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        expandedAlignment: Alignment.centerLeft,
+        children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [for (final s in queue.services) _ServiceChip(s.letter, s.name)]),
+        ],
+      ),
     );
   }
 }
@@ -670,7 +695,7 @@ class _NowServing extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(nextLine, style: text.bodyLarge),
                 const SizedBox(height: 20),
-                Align(alignment: Alignment.centerLeft, child: call),
+                call,
                 if (blocked != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(blocked)),
               ],
             );
@@ -686,20 +711,13 @@ class _NowServing extends StatelessWidget {
         for (final e in active) ...[_current(e), const SizedBox(height: 12)],
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 16,
-              runSpacing: 10,
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(nextLine, style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700)),
-                    if (blocked != null) Text(blocked, style: text.bodyMedium),
-                  ],
-                ),
+                Text(nextLine, style: text.titleMedium),
+                if (blocked != null) Text(blocked, style: text.bodyMedium),
+                const SizedBox(height: 14),
                 call,
               ],
             ),
@@ -742,7 +760,19 @@ class _NowServing extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 4),
-        Text(e.queueLabel, style: text.displayMedium?.copyWith(height: 1.1)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            e.queueLabel,
+            style: text.displayLarge?.copyWith(
+              fontSize: 80,
+              height: 1.1,
+              letterSpacing: -1.5,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
         const SizedBox(height: 8),
         _ServiceChip(e.serviceLetter, e.serviceName),
         const SizedBox(height: 12),
@@ -751,34 +781,50 @@ class _NowServing extends StatelessWidget {
           style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
         ),
         Text('Check the number and name privately. Never call out the name.', style: text.bodySmall),
-        const SizedBox(height: 16),
-        if (calling)
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton(
-                onPressed: canAct ? () => onStart(e) : null,
-                child: const Text('Patient is here: start service'),
-              ),
-              OutlinedButton(
-                onPressed: canAct && !atLimit ? () => onRecall(e) : null,
-                child: Text(limit == null ? 'Recall (${e.recallCount})' : 'Recall (${e.recallCount} of $limit)'),
-              ),
-              OutlinedButton(onPressed: canAct ? () => onSkip(e) : null, child: const Text('Skip')),
-              TextButton(onPressed: canAct ? () => onTransfer(e) : null, child: const Text('Wrong station: transfer')),
-            ],
-          )
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton(onPressed: canAct ? () => onComplete(e) : null, child: const Text('Complete this step')),
-              OutlinedButton(onPressed: () => onOpenRecord(e), child: const Text('Open service record')),
-              TextButton(onPressed: canAct ? () => onTransfer(e) : null, child: const Text('Wrong station: transfer')),
-            ],
+        const SizedBox(height: 20),
+        if (calling) ...[
+          // The step that moves the patient on is the widest button; the others are under it.
+          FilledButton.icon(
+            onPressed: canAct ? () => onStart(e) : null,
+            icon: const Icon(Icons.how_to_reg_outlined),
+            label: const Text('Patient is here: start service'),
           ),
+          const SizedBox(height: 12),
+          _Pair(
+            OutlinedButton.icon(
+              onPressed: canAct && !atLimit ? () => onRecall(e) : null,
+              icon: const Icon(Icons.campaign_outlined),
+              label: Text(limit == null ? 'Recall (${e.recallCount})' : 'Recall (${e.recallCount} of $limit)'),
+            ),
+            OutlinedButton.icon(
+              style: AppTheme.danger(context),
+              onPressed: canAct ? () => onSkip(e) : null,
+              icon: const Icon(Icons.skip_next_outlined),
+              label: const Text('Skip'),
+            ),
+          ),
+        ] else ...[
+          FilledButton.icon(
+            onPressed: canAct ? () => onComplete(e) : null,
+            icon: const Icon(Icons.check),
+            label: const Text('Complete this step'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => onOpenRecord(e),
+            icon: const Icon(Icons.assignment_outlined),
+            label: const Text('Open service record'),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: canAct ? () => onTransfer(e) : null,
+            icon: const Icon(Icons.swap_horiz),
+            label: const Text('Wrong station: transfer'),
+          ),
+        ),
         if (calling && atLimit)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -857,7 +903,8 @@ class _WaitingList extends StatelessWidget {
                   style: text.bodyLarge,
                 ),
               )
-            else
+            else ...[
+              const _ListHeader(),
               for (final (i, e) in shown.indexed) ...[
                 if (i > 0) Divider(height: 1, color: scheme.outlineVariant),
                 Padding(
@@ -876,9 +923,63 @@ class _WaitingList extends StatelessWidget {
                   ),
                 ),
               ],
+            ],
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Two buttons sharing a row, or one above the other when there is no room.
+class _Pair extends StatelessWidget {
+  const _Pair(this.first, this.second);
+
+  final Widget first, second;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => box.maxWidth >= 360 * MediaQuery.textScalerOf(context).scale(16) / 16
+        ? Row(
+            children: [
+              Expanded(child: first),
+              const SizedBox(width: 12),
+              Expanded(child: second),
+            ],
+          )
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [first, const SizedBox(height: 12), second]),
+  );
+}
+
+/// What each column of the waiting list is. Hidden when the rows stack on a phone.
+class _ListHeader extends StatelessWidget {
+  const _ListHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.5);
+    final style = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    return LayoutBuilder(
+      builder: (context, size) => size.maxWidth < 460 * scale
+          ? const SizedBox.shrink()
+          : Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 56 * scale,
+                    child: Text('Place', style: style),
+                  ),
+                  SizedBox(
+                    width: 100 * scale,
+                    child: Text('Number', style: style),
+                  ),
+                  Expanded(child: Text('Service', style: style)),
+                  Text('Waiting for', style: style),
+                ],
+              ),
+            ),
     );
   }
 }
@@ -923,26 +1024,25 @@ class _SkippedList extends StatelessWidget {
 
 /// The service a number belongs to: its letter and name.
 class _ServiceChip extends StatelessWidget {
-  const _ServiceChip(this.letter, this.name, {this.compact = false});
+  const _ServiceChip(this.letter, this.name);
 
   final String letter;
   final String name;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: EdgeInsets.fromLTRB(4, 3, compact ? 10 : 12, 3),
+      padding: EdgeInsets.fromLTRB(4, 3, 12, 3),
       decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(20)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           CircleAvatar(
-            radius: 11,
+            radius: 13,
             backgroundColor: scheme.secondary,
             foregroundColor: scheme.onSecondary,
-            child: Text(letter, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+            child: Text(letter, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: 8),
           Flexible(
@@ -970,7 +1070,7 @@ class _Tag extends StatelessWidget {
     ),
     child: Text(
       label,
-      style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13),
+      style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 15),
     ),
   );
 }
@@ -1041,24 +1141,28 @@ class _EntryRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     // The number column grows with the text size, so large text is not cut off.
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.5);
-    final number = Row(
+    Widget number(double place) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (position != null)
           SizedBox(
-            width: 28 * scale,
+            width: place * scale,
             child: Text('$position', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
           ),
-        Text(entry.queueLabel, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+        Text(
+          entry.queueLabel,
+          style: text.titleMedium?.copyWith(fontSize: 19, fontFeatures: const [FontFeature.tabularFigures()]),
+        ),
       ],
     );
-    final chip = _ServiceChip(entry.serviceLetter, entry.serviceName, compact: true);
+    // The letter is already in the number, so the row needs only the name.
+    final chip = Text(entry.serviceName, style: text.bodyMedium);
     return LayoutBuilder(
       builder: (context, size) {
         if (size.maxWidth >= 460 * scale) {
           return Row(
             children: [
-              SizedBox(width: ((position != null ? 28 : 0) + 84) * scale, child: number),
+              SizedBox(width: ((position != null ? 56 : 0) + 100) * scale, child: number(56)),
               Expanded(
                 child: Align(alignment: Alignment.centerLeft, child: chip),
               ),
@@ -1073,7 +1177,7 @@ class _EntryRow extends StatelessWidget {
               spacing: 12,
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
-              children: [number, ...trailing],
+              children: [number(28), ...trailing],
             ),
             const SizedBox(height: 6),
             chip,

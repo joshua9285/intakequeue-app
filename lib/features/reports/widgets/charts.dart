@@ -13,7 +13,7 @@ class GrowIn extends StatelessWidget {
       ? builder(context, 1)
       : TweenAnimationBuilder(
           tween: Tween(begin: 0.0, end: 1.0),
-          duration: const Duration(milliseconds: 600),
+          duration: const Duration(milliseconds: 350),
           curve: Curves.easeOutQuart,
           builder: (context, t, _) => builder(context, t),
         );
@@ -140,7 +140,7 @@ class _ColumnPainter extends CustomPainter {
     final max = points.map((p) => p.value).reduce(math.max).toDouble();
     final step = axisStep(max), topValue = math.max(step, (max / step).ceil() * step);
     final base = size.height - bottom, h = base - above;
-    final label = style.copyWith(color: scheme.onSurfaceVariant, fontSize: 13);
+    final label = style.copyWith(color: scheme.onSurfaceVariant, fontSize: 14);
     final grid = Paint()..color = scheme.outlineVariant;
     for (var v = 0.0; v <= topValue + 1e-9; v += step) {
       final y = base - h * v / topValue;

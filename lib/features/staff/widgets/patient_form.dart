@@ -223,7 +223,7 @@ class _PatientFormState extends State<PatientForm> {
     return Align(
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820),
+        constraints: const BoxConstraints(maxWidth: 960),
         child: Form(
           key: _form,
           child: Column(

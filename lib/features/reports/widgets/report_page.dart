@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_dropdown.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/reports.dart';
 import 'charts.dart';
 
@@ -266,7 +267,7 @@ class ReportPanel extends StatelessWidget {
               spacing: 16,
               runSpacing: 8,
               children: [
-                Semantics(header: true, child: Text(title, style: text.headlineSmall?.copyWith(fontSize: 21))),
+                Semantics(header: true, child: Text(title, style: text.titleLarge)),
                 ?trailing,
               ],
             ),
@@ -384,9 +385,19 @@ class ReportLoading extends StatelessWidget {
   const ReportLoading({super.key});
 
   @override
-  Widget build(BuildContext context) => const SizedBox(
-    height: 320,
-    child: Center(child: CircularProgressIndicator(semanticsLabel: 'Loading the report')),
+  Widget build(BuildContext context) => Semantics(
+    label: 'Loading the report',
+    liveRegion: true,
+    child: const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LinearProgressIndicator(minHeight: 4),
+        SizedBox(height: 20),
+        SkeletonBlock(height: 112),
+        SizedBox(height: 20),
+        SkeletonBlock(height: 280),
+      ],
+    ),
   );
 }
 
@@ -408,8 +419,8 @@ class ReportTable extends StatelessWidget {
           constraints: BoxConstraints(minWidth: box.maxWidth),
           child: DataTable(
             headingRowHeight: 44,
-            dataRowMinHeight: 40,
-            dataRowMaxHeight: 48,
+            dataRowMinHeight: 46,
+            dataRowMaxHeight: 56,
             horizontalMargin: 4,
             columnSpacing: 24,
             headingTextStyle: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),

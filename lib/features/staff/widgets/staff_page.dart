@@ -59,7 +59,10 @@ class StaffPage extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  Text(intro, style: text.bodyLarge),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 820),
+                    child: Text(intro, style: text.bodyLarge),
+                  ),
                   if (bandChildren.isNotEmpty) ...[const SizedBox(height: 20), ...bandChildren],
                 ],
               ),

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 /// The body of a Queue page that has two steps: the first on the left, the next one on the right.
 ///
 /// On a wide screen (960 or more) the two sit side by side, so the page uses the whole width.
-/// On a narrow screen they stack, [main] first, in one column of at most 820 (as before).
+/// On a narrow screen they stack, [main] first, in one column that fills the page.
 class StaffColumns extends StatelessWidget {
   const StaffColumns({super.key, required this.main, this.side = const [], this.waiting});
 
@@ -23,9 +23,6 @@ class StaffColumns extends StatelessWidget {
   /// Past this, the columns stop growing, so fields stay a readable length.
   static const maxWidth = 1600.0;
 
-  /// The narrow single column.
-  static const narrowMax = 820.0;
-
   static const gap = 24.0;
 
   @override
@@ -33,7 +30,7 @@ class StaffColumns extends StatelessWidget {
     builder: (context, size) {
       if (size.maxWidth < wideFrom) {
         // A little more space between the two steps than inside one.
-        return _capped(narrowMax, _column([...main, if (side.isNotEmpty) const SizedBox(height: 12), ...side]));
+        return _column([...main, if (side.isNotEmpty) const SizedBox(height: 12), ...side]);
       }
       final right = side.isNotEmpty ? side : [?waiting];
       if (right.isEmpty) return _capped(maxWidth, _column(main));
