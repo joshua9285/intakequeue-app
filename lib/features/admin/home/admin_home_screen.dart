@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
+import '../../../app/shells/nav_tile.dart';
 import '../../../app/shells/staff_shell.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
@@ -56,13 +57,17 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final c = _counts;
+    // On a wide screen the side menu already lists the admin pages; repeating them here was only noise.
+    // The Records pages sit under another menu, so their shortcuts stay. On a phone the menu is a drawer,
+    // so every tile stays.
+    final menuShown = MediaQuery.sizeOf(context).width >= navWidth(context, 1080);
     return AdminPage(
       source: widget.source,
       title: 'Admin home',
-      subtitle: 'What needs attention, and every admin page.',
+      subtitle: 'What needs attention. The admin pages are in the menu.',
       children: [
         if (_failed)
-          PageError('The counts could not be loaded. The pages below still work.', onRetry: _load)
+          PageError('The counts could not be loaded. The admin pages still work.', onRetry: _load)
         else if (c == null)
           const PageLoading()
         else
@@ -76,15 +81,16 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             ],
           ),
         // The same groups as the menu, so a link here never lands somewhere unexpected.
-        const _Group('Admin pages', null, [
-          _Tile(Routes.adminStaff, 'Approve, set roles and stations, deactivate'),
-          _Tile(Routes.adminServices, 'Programs and the stations each passes'),
-          _Tile(Routes.adminStations, 'Where patients wait, in order'),
-          _Tile(Routes.adminSchedules, 'Days, hours, slots, holidays'),
-          _Tile(Routes.adminLists, 'Priority groups, diagnoses, barangays, purposes'),
-          _Tile(Routes.adminSettings, 'Booking window, no-show cutoff, recall limit'),
-          _Tile(Routes.adminSimulatedData, 'Weekly counts for possible trends'),
-        ]),
+        if (!menuShown)
+          const _Group('Admin pages', null, [
+            _Tile(Routes.adminStaff, 'Approve, set roles and stations, deactivate'),
+            _Tile(Routes.adminServices, 'Programs and the stations each passes'),
+            _Tile(Routes.adminStations, 'Where patients wait, in order'),
+            _Tile(Routes.adminSchedules, 'Days, hours, slots, holidays'),
+            _Tile(Routes.adminLists, 'Priority groups, diagnoses, barangays, purposes'),
+            _Tile(Routes.adminSettings, 'Booking window, no-show cutoff, recall limit'),
+            _Tile(Routes.adminSimulatedData, 'Weekly counts for possible trends'),
+          ]),
         const _Group('Records', 'These pages are under Records in the menu.', [
           _Tile(Routes.adminPatients, 'Search and correct basic information'),
           _Tile(Routes.adminDuplicates, 'Compare and link or clear flagged records'),
