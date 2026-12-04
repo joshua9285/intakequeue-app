@@ -165,6 +165,31 @@ void main() {
     expect(find.textContaining('{'), findsNothing, reason: 'words, not code');
     await tap(t, find.textContaining('Added · Consultation'));
     expect(find.textContaining('not shown to the admin'), findsOneWidget);
+    // The entry names the patient by the number staff see, not the internal id.
+    expect(find.text('P-0003'), findsOneWidget);
+  });
+
+  testWidgets('audit log filters by the patient number staff see, and says when there is no such patient', (t) async {
+    await open(t, Routes.adminAuditLog);
+    expect(find.text('2 entries'), findsOneWidget);
+    final field = find.widgetWithText(TextField, 'Patient no.');
+
+    // A number no patient has: say so, never fall back to every entry.
+    await t.enterText(field, 'P-0099');
+    await tap(t, button('Apply'));
+    expect(find.text('No patient has the number P-0099. Check it on Patient records.'), findsOneWidget);
+    expect(find.text('2 entries'), findsNothing);
+
+    // Small letters are fine; the count names the filter.
+    await t.enterText(field, 'p-0003');
+    await tap(t, button('Apply'));
+    expect(find.text('1 entry · P-0003'), findsOneWidget);
+    expect(find.textContaining('Added · Consultation'), findsOneWidget);
+    expect(find.textContaining('System setting'), findsNothing);
+
+    await tap(t, find.widgetWithText(TextButton, 'Clear filters'));
+    expect(find.text('2 entries'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'P-0003'), findsNothing);
   });
 
   testWidgets('patient records: search, see visits, correct basic information', (t) async {

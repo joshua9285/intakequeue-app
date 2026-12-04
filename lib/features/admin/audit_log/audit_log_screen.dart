@@ -32,6 +32,15 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   String? _table, _action;
   final _patient = TextEditingController();
 
+  /// The patient filter as applied: the number typed and the record behind it. Staff only ever see
+  /// the patient number (P-000123), so the filter takes that and looks up the internal id itself.
+  String? _patientNo;
+  Object? _patientId;
+  bool _noSuchPatient = false;
+
+  /// Patient numbers of the patients in the loaded entries, by internal id.
+  Map<Object?, String> _patientNos = const {};
+
   @override
   void initState() {
     super.initState();
@@ -46,7 +55,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
 
   Future<void> _load() async {
     try {
-      final patientId = int.tryParse(_patient.text.trim());
+      final patientId = _patientId;
       final rows = await widget.source.rows(
         'audit_logs',
         orderBy: const ['occurred_at'],
@@ -55,10 +64,13 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         equals: {'table_name': ?_table, 'action': ?_action, 'patient_id': ?patientId},
       );
       final names = _names ?? await _loadNames();
+      final ids = <Object>{for (final r in rows) ?r['patient_id']}.toList();
+      final patients = ids.isEmpty ? <DbRow>[] : await widget.source.rows('patients', oneOf: ('id', ids));
       if (!mounted) return;
       setState(() {
         _entries = rows;
         _names = names;
+        _patientNos = {for (final p in patients) p['id']: '${p['patient_no']}'};
         if (_table == null && _action == null && patientId == null) {
           _tables = ({for (final r in rows) '${r['table_name']}'}.toList()
             ..sort((a, b) => tableWords(a).compareTo(tableWords(b))));
@@ -71,6 +83,49 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       if (mounted) setState(() => _error = 'The audit log could not be loaded. Check your internet connection.');
     }
   }
+
+  /// Reads the Patient no. field, finds the record with that number, then reloads.
+  /// A number that matches no record says so, instead of quietly showing every entry.
+  Future<void> _applyPatient() async {
+    final no = _patient.text.trim().toUpperCase();
+    if (no.isEmpty) {
+      setState(() {
+        _patientNo = _patientId = null;
+        _noSuchPatient = false;
+      });
+      return _load();
+    }
+    try {
+      final found = await widget.source.rows('patients', equals: {'patient_no': no}, limit: 1);
+      if (!mounted) return;
+      setState(() {
+        _patientNo = no;
+        _patientId = found.firstOrNull?['id'];
+        _noSuchPatient = found.isEmpty;
+      });
+      if (found.isNotEmpty) await _load();
+    } on AdminException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  void _clearFilters() {
+    _patient.clear();
+    setState(() {
+      _table = _action = _patientNo = _patientId = null;
+      _noSuchPatient = false;
+    });
+    _load();
+  }
+
+  bool get _filtered => _table != null || _action != null || _patientNo != null;
+
+  /// The active filters in words: "P-000002 · Changed".
+  String get _filterWords => [?_patientNo, if (_table != null) tableWords(_table), if (_action != null) _actionWords(_action)]
+      .join(' · ');
+
+  /// "3 entries · P-000002 · Changed"
+  String _countTitle(int n) => ['$n ${n == 1 ? 'entry' : 'entries'}', if (_filtered) _filterWords].join(' · ');
 
   /// The names behind the ids in the log, read once.
   Future<AuditNames> _loadNames() async {
@@ -91,7 +146,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     return AdminPage(
       source: widget.source,
       title: 'Audit log',
-      subtitle: 'Who changed what, and when. Read-only. The newest $_limit entries match your filters.',
+      subtitle: 'Who changed what, and when. Read-only. Shows the newest $_limit entries that match.',
       children: [
         SectionCard(
           title: 'Filters',
@@ -139,27 +194,34 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                   width: 200,
                   child: TextField(
                     controller: _patient,
-                    keyboardType: TextInputType.number,
                     // The hint sits inside the field, so the field is as tall as the dropdowns beside it.
-                    decoration: const InputDecoration(labelText: 'Patient ID', hintText: 'Number only'),
-                    onSubmitted: (_) => _load(),
+                    decoration: const InputDecoration(labelText: 'Patient no.', hintText: 'Like P-000123'),
+                    onSubmitted: (_) => _applyPatient(),
                   ),
                 ),
-                FilledButton(onPressed: _load, child: const Text('Apply')),
+                FilledButton(onPressed: _applyPatient, child: const Text('Apply')),
+                if (_filtered) TextButton(onPressed: _clearFilters, child: const Text('Clear filters')),
               ],
             ),
           ],
         ),
         if (_error != null)
           PageError(_error!, onRetry: _load)
+        else if (_noSuchPatient)
+          PageBanner(
+            'No patient has the number $_patientNo. Check it on Patient records.',
+            icon: Icons.info_outline,
+          )
         else if (entries == null)
           const PageLoading()
         else if (entries.isEmpty)
-          const PageBanner('No entries match.', icon: Icons.info_outline)
+          PageBanner(_filtered ? 'No entries match: $_filterWords.' : 'No entries yet.', icon: Icons.info_outline)
         else
           SectionCard(
-            title: '${entries.length} entries',
-            children: [for (final e in entries) _Entry(widget.source, e, _names!, key: ValueKey(e['id']))],
+            title: _countTitle(entries.length),
+            children: [
+              for (final e in entries) _Entry(widget.source, e, _names!, _patientNos, key: ValueKey(e['id'])),
+            ],
           ),
       ],
     );
@@ -167,11 +229,12 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
 }
 
 class _Entry extends StatefulWidget {
-  const _Entry(this.source, this.row, this.names, {super.key});
+  const _Entry(this.source, this.row, this.names, this.patientNos, {super.key});
 
   final AdminSource source;
   final DbRow row;
   final AuditNames names;
+  final Map<Object?, String> patientNos;
 
   @override
   State<_Entry> createState() => _EntryState();
@@ -226,7 +289,7 @@ class _EntryState extends State<_Entry> {
         ),
       ),
       title: Text(
-        '${_action(r['action'])} · ${tableWords(r['table_name'])}${recordWords(r['record_id'])}',
+        '${_actionWords(r['action'])} · ${tableWords(r['table_name'])}${recordWords(r['record_id'])}',
         style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
       ),
       subtitle: Text(
@@ -236,7 +299,7 @@ class _EntryState extends State<_Entry> {
       childrenPadding: const EdgeInsets.only(bottom: 16),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (r['patient_id'] != null) InfoRow('Patient ID', '${r['patient_id']}'),
+        if (r['patient_id'] != null) InfoRow('Patient', widget.patientNos[r['patient_id']] ?? 'Record not found'),
         if (r['reason'] != null) InfoRow('Reason', '${r['reason']}'),
         if (r['is_clinical'] == true) ...[
           if (fields.isNotEmpty) InfoRow('Fields', fields.join(', ')),
@@ -291,7 +354,7 @@ IconData _icon(Object? a) => switch (a) {
   _ => Icons.history,
 };
 
-String _action(Object? a) => switch (a) {
+String _actionWords(Object? a) => switch (a) {
   'insert' => 'Added',
   'update' => 'Changed',
   'delete' => 'Deleted',
