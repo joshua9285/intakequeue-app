@@ -4,6 +4,8 @@
 below from inside itself, so whoever hosts the built app (`flutter build web`) must send them. Check with
 https://securityheaders.com or `curl -I <address>` after deploying.
 
+**Netlify (the team's host):** `web/_headers` sends all of them; see `docs/deploy/netlify.md`.
+
 | Header | Value | Why |
 |---|---|---|
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | Browsers use HTTPS only. Serve the app over HTTPS only. |

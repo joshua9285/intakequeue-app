@@ -1,0 +1,16 @@
+# Security headers for Netlify (docs/security/hosting-headers.md, docs/deploy/netlify.md).
+# Flutter copies this file into build/web, so every way of deploying sends them.
+# The Content-Security-Policy is the one in web/index.html plus frame-ancestors (a test keeps them the same).
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com https://www.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.gstatic.com https://fonts.gstatic.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+
+# The page itself is always checked again, so a fix reaches people on their next visit.
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
