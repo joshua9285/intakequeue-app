@@ -66,7 +66,7 @@ class StationDisplayScreen extends StatelessWidget {
               Text(
                 context.tr('Please wait for your number. Keep your queue slip with you.'),
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium
+                style: Theme.of(context).textTheme.bodyLarge
                     ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ],
@@ -126,7 +126,7 @@ class _CallingPanel extends StatelessWidget {
       value: current?.label,
       builder: (context, flash) => AnimatedContainer(
         duration: const Duration(milliseconds: 400),
-        padding: const EdgeInsets.all(28),
+        padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 700 ? 20 : 28),
         decoration: displayPanel(flash: flash, flashColor: colors.called, ink: Theme.of(context).colorScheme.onSurface),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
