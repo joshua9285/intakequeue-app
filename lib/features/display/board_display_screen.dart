@@ -134,7 +134,10 @@ class _StationCard extends StatelessWidget {
     final colors = Theme.of(context).extension<QueueStatusColors>()!;
     // Grid on a medium window: less text around the number so the number stays big.
     final compact = tall && !big;
-    final current = board.calling.firstOrNull;
+    // The number being called; when none is, the one being served, as on the first page's live box.
+    final calling = board.calling.firstOrNull;
+    final current = calling ?? board.inService.firstOrNull;
+    final serving = calling == null && current != null;
     final next = board.next.take(3).toList();
     final more = board.waitingCount - next.length;
 
@@ -159,7 +162,8 @@ class _StationCard extends StatelessWidget {
     );
 
     return FlashOnChange(
-      value: current?.label,
+      // Flash only for a new call, not when a called number moves on to being served.
+      value: calling?.label,
       builder: (context, flash) => AnimatedContainer(
         duration: const Duration(milliseconds: 400),
         padding: EdgeInsets.all(compact ? 12 : 20),
@@ -181,12 +185,17 @@ class _StationCard extends StatelessWidget {
             if (!compact) ...[
               const SizedBox(height: 8),
               Text(
-                context.tr('Now serving'),
+                context.tr(serving ? 'In service' : 'Now serving'),
                 textAlign: TextAlign.center,
-                style: text.titleLarge?.copyWith(color: colors.called, fontWeight: FontWeight.w700),
+                style: text.titleLarge?.copyWith(
+                  color: serving ? colors.inService : colors.called,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
             if (tall) Expanded(child: Center(child: number)) else Center(child: number),
+            // The grid has no line above the number, so it says "In service" here instead.
+            if (compact && serving) Center(child: DisplayBadge('In service', colors.inService.withValues(alpha: .5))),
             if (current?.isPriority ?? false)
               Center(child: DisplayBadge('Priority', colors.priority.withValues(alpha: .5))),
             if (board.isPaused) ...[

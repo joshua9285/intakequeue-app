@@ -84,6 +84,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Reconnecting'), findsNothing);
     });
+
+    // Bug log row 3 (4 Dec): a station serving B-001 with no one called showed "Now serving —".
+    for (final size in [const Size(1920, 1080), const Size(800, 1000), const Size(390, 844)]) {
+      testWidgets('a number in service is shown when none is called (${size.width.toInt()} wide)', (tester) async {
+        final source = await show(tester, (s) => BoardDisplayScreen(source: s));
+        tester.view.physicalSize = size;
+        source.controller.add(
+          const DisplaySnapshot(
+            boards: [
+              DisplayBoard(stationId: 'ST2', stationName: 'PhilHealth', inService: [BoardNumber('B-001')]),
+              DisplayBoard(stationId: 'ST3', stationName: 'Consultation', calling: [BoardNumber('A-012')]),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('B-001'), findsOneWidget);
+        expect(find.text('A-012'), findsOneWidget);
+        expect(find.text('In service'), findsOneWidget);
+        expect(find.text('—'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('one station', () {
