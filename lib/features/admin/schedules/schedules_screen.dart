@@ -80,6 +80,68 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
     return '${_scheduleName(s['schedule_id'])} · slot ${_clock(s['starts_at'])} to ${_clock(s['ends_at'])}';
   }
 
+  /// A schedule or slot must end after it starts.
+  (String, String)? _endsAfterStarts(DbRow v) {
+    final from = minutesOf(v['starts_at']), to = minutesOf(v['ends_at']);
+    return from != null && to != null && to <= from ? ('ends_at', 'Ends at must be after Starts at') : null;
+  }
+
+  /// A slot ends after it starts, fits inside its weekly schedule, and is the only one at that time.
+  (String, String)? _checkSlot(DbRow v, List<DbRow> others) {
+    final order = _endsAfterStarts(v);
+    if (order != null) return order;
+    final schedule = lookups!['service_schedules']!.where((s) => '${s['id']}' == '${v['schedule_id']}').firstOrNull;
+    if (schedule != null) {
+      final hours = '${_clock(schedule['starts_at'])} to ${_clock(schedule['ends_at'])}';
+      if (minutesOf(v['starts_at'])! < minutesOf(schedule['starts_at'])!) {
+        return ('starts_at', 'The slot must be within its schedule, $hours');
+      }
+      if (minutesOf(v['ends_at'])! > minutesOf(schedule['ends_at'])!) {
+        return ('ends_at', 'The slot must be within its schedule, $hours');
+      }
+    }
+    final same = others.any(
+      (o) => '${o['schedule_id']}' == '${v['schedule_id']}' && minutesOf(o['starts_at']) == minutesOf(v['starts_at']),
+    );
+    return same ? ('starts_at', 'This schedule already has a slot at ${_clock(v['starts_at'])}') : null;
+  }
+
+  /// An open day has both hours, in order; lunch has both ends, in order, inside the opening hours.
+  (String, String)? _checkHours(DbRow v, List<DbRow> others) {
+    final opens = minutesOf(v['opens_at']), closes = minutesOf(v['closes_at']);
+    if (v['is_open'] == true) {
+      if (opens == null) return ('opens_at', 'An open day needs Opens');
+      if (closes == null) return ('closes_at', 'An open day needs Closes');
+      if (closes <= opens) return ('closes_at', 'Closes must be after Opens');
+    }
+    final lunchFrom = minutesOf(v['lunch_start']), lunchTo = minutesOf(v['lunch_end']);
+    if ((lunchFrom == null) != (lunchTo == null)) {
+      return (lunchFrom == null ? 'lunch_start' : 'lunch_end', 'Give both Lunch starts and Lunch ends, or neither');
+    }
+    if (lunchFrom != null && lunchTo! <= lunchFrom) return ('lunch_end', 'Lunch ends must be after Lunch starts');
+    if (lunchFrom != null && opens != null && closes != null && (lunchFrom < opens || lunchTo! > closes)) {
+      return ('lunch_start', 'Lunch must be within the opening hours');
+    }
+    return null;
+  }
+
+  /// Service suspended names the service; special hours have both times, in order; one entry per date.
+  (String, String)? _checkClosure(DbRow v, List<DbRow> others) {
+    if (v['exception_type'] == 'service_suspended' && v['service_id'] == null) {
+      return ('service_id', 'Choose the service that is suspended');
+    }
+    if (v['exception_type'] == 'special_hours') {
+      final opens = minutesOf(v['opens_at']), closes = minutesOf(v['closes_at']);
+      if (opens == null) return ('opens_at', 'Special hours need Opens');
+      if (closes == null) return ('closes_at', 'Special hours need Closes');
+      if (closes <= opens) return ('closes_at', 'Closes must be after Opens');
+    }
+    final same = others.any(
+      (o) => '${o['exception_date']}' == '${v['exception_date']}' && '${o['service_id']}' == '${v['service_id']}',
+    );
+    return same ? ('exception_date', 'There is already an entry for this date. Edit that one instead.') : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final src = widget.source;
@@ -105,6 +167,11 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             initialForAdd: () => {'is_active': true, 'effective_from': rhuDateText()},
             onChanged: _reloadAll,
             itemName: (r) => _scheduleName(r['id']),
+            check: (v, _) =>
+                _endsAfterStarts(v) ??
+                (v['effective_to'] != null && '${v['effective_to']}'.compareTo('${v['effective_from']}') < 0
+                    ? ('effective_to', 'Effective until cannot be before Effective from')
+                    : null),
             columns: [
               RecordColumn('Service', (r) => nameIn(lookups!['services']!, 'service_id', r['service_id'])),
               RecordColumn('Day', (r) => _day(r['weekday'])),
@@ -113,7 +180,8 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
               RecordColumn('Walk-ins a day', (r) => '${r['walk_in_capacity']}'),
               RecordColumn(
                 'Effective',
-                (r) => '${_date(r['effective_from'])}${r['effective_to'] == null ? '' : ' to ${_date(r['effective_to'])}'}',
+                (r) =>
+                    '${_date(r['effective_from'])}${r['effective_to'] == null ? '' : ' to ${_date(r['effective_to'])}'}',
               ),
               RecordColumn('Active', (r) => r['is_active'] == true ? 'Yes' : 'No'),
             ],
@@ -160,6 +228,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             onChanged: _reloadAll,
             emptyText: 'No slots yet. Add a weekly schedule first, then its slots.',
             itemName: (r) => 'the ${_clock(r['starts_at'])} to ${_clock(r['ends_at'])} slot',
+            check: _checkSlot,
             columns: [
               RecordColumn('Schedule', (r) => _scheduleName(r['schedule_id'])),
               RecordColumn('From', (r) => _clock(r['starts_at'])),
@@ -202,6 +271,10 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             emptyText: 'No changes. Every slot runs as scheduled.',
             onChanged: _changed,
             itemName: (r) => 'the change on ${_date(r['slot_date'])} (${_slotName(r['slot_id'])})',
+            check: (v, others) =>
+                others.any((o) => '${o['slot_id']}' == '${v['slot_id']}' && '${o['slot_date']}' == '${v['slot_date']}')
+                ? ('slot_date', 'This slot already has a change on that date. Edit that one instead.')
+                : null,
             columns: [
               RecordColumn('Slot', (r) => _slotName(r['slot_id'])),
               RecordColumn('Date', (r) => _date(r['slot_date'])),
@@ -252,6 +325,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
               ),
             ],
             initialForAdd: () => {'is_open': true},
+            check: _checkHours,
             fields: () => [
               const FieldSpec(
                 'weekday',
@@ -283,6 +357,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             itemName: (r) =>
                 '${(_types.where((t) => t.$1 == r['exception_type']).firstOrNull?.$2 ?? 'closure').toLowerCase()} '
                 'on ${_date(r['exception_date'])}',
+            check: _checkClosure,
             columns: [
               RecordColumn('Date', (r) => _date(r['exception_date'])),
               RecordColumn(
@@ -393,7 +468,8 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
     if (_failed) return PageError('The bookings to reschedule could not be loaded.', onRetry: _load);
     final list = _bookings;
     if (list == null || list.isEmpty) return const SizedBox.shrink();
-    final muted = Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    final muted = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
     return SectionCard(
       title: 'Bookings to reschedule (${list.length})',
       children: [

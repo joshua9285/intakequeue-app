@@ -27,12 +27,70 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
   Map<String, List<String>> get lookupTables => const {
     'services': ['sort_order'],
     'stations': ['step_order'],
+    'service_stations': ['service_id', 'step_order'],
   };
 
   @override
   void initState() {
     super.initState();
     loadLookups();
+  }
+
+  String _stationName(DbRow r) => nameIn(lookups!['stations']!, 'station_id', r['station_id']);
+
+  /// The steps of one service, in order.
+  List<DbRow> _route(Object? serviceId) => [
+    for (final r in lookups!['service_stations']!)
+      if (r['service_id'] == serviceId) r,
+  ]..sort((a, b) => (a['step_order'] as num).compareTo(b['step_order'] as num));
+
+  /// One more than the last step, so a new station is added at the end.
+  int _nextStep(Object? serviceId) {
+    final route = _route(serviceId);
+    return route.isEmpty ? 1 : (route.last['step_order'] as num).toInt() + 1;
+  }
+
+  bool _isEnd(DbRow step, {required bool first}) {
+    final route = _route(step['service_id']);
+    if (route.isEmpty) return true;
+    return (first ? route.first : route.last)['station_id'] == step['station_id'];
+  }
+
+  /// A station appears once in a route, and each step number once.
+  (String, String)? _checkStep(DbRow v, List<DbRow> others) {
+    if (others.any((o) => o['station_id'] == v['station_id'])) {
+      return ('station_id', 'This station is already a step of this route');
+    }
+    final taken = others.where((o) => '${o['step_order']}' == '${v['step_order']}').firstOrNull;
+    return taken == null
+        ? null
+        : (
+            'step_order',
+            'Step ${v['step_order']} is already ${_stationName(taken)}. Use Move up or Move down instead.',
+          );
+  }
+
+  /// Swaps a step with the one above ([by] -1) or below (+1).
+  Future<void> _move(DbRow step, int by, Future<void> Function() reload) async {
+    final route = _route(step['service_id']);
+    final i = route.indexWhere((r) => r['station_id'] == step['station_id']);
+    if (i < 0 || i + by < 0 || i + by >= route.length) return;
+    final a = route[i], b = route[i + by];
+    DbRow key(DbRow r) => {'service_id': r['service_id'], 'station_id': r['station_id']};
+    try {
+      // A service cannot have two steps with one number, so one step waits on a free number (900+)
+      // while the other takes its place.
+      await widget.source.update('service_stations', key(a), {'step_order': 900 + (a['step_order'] as num).toInt()});
+      await widget.source.update('service_stations', key(b), {'step_order': a['step_order']});
+      await widget.source.update('service_stations', key(a), {'step_order': b['step_order']});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Moved ${_stationName(a)}.')));
+      }
+    } on AdminException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+    await reload();
+    await loadLookups();
   }
 
   @override
@@ -57,6 +115,7 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
             note: 'A service with records cannot be deleted. Untick Active to hide it instead.',
             itemName: (r) => '${r['name']}',
             tracksRhuConfirmation: true,
+            check: ageRangeCheck,
             columns: [
               RecordColumn('Queue letter', (r) => '${r['queue_prefix']}'),
               RecordColumn('Service', (r) => '${r['name']}'),
@@ -117,55 +176,70 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
               const FieldSpec('is_active', 'Active', kind: FieldKind.flag),
             ],
           ),
-          RecordSection(
-            source: widget.source,
-            title: 'Route of each service',
-            table: 'service_stations',
-            keyColumns: const ['service_id', 'station_id'],
-            orderBy: const ['service_id', 'step_order'],
-            addLabel: 'Add a step',
-            canDelete: true,
-            note: 'Patients pass the stations in step order and keep one queue number. An optional step can be closed as Not needed.',
-            emptyText: 'No steps yet. Add the stations a service passes through.',
-            itemName: (r) =>
-                'step ${r['step_order']} (${nameIn(lookups!['stations']!, 'station_id', r['station_id'])}) '
-                'of ${nameIn(lookups!['services']!, 'service_id', r['service_id'])}',
-            columns: [
-              RecordColumn('Service', (r) => nameIn(lookups!['services']!, 'service_id', r['service_id'])),
-              RecordColumn('Step', (r) => '${r['step_order']}'),
-              RecordColumn('Station', (r) => nameIn(lookups!['stations']!, 'station_id', r['station_id'])),
-              RecordColumn('Optional', (r) => yesNo(r['is_optional'])),
-              RecordColumn('Usual minutes', (r) => r['expected_minutes'] == null ? 'Not set' : '${r['expected_minutes']}'),
-            ],
-            fields: () => [
-              FieldSpec(
-                'service_id',
-                'Service',
-                kind: FieldKind.choice,
-                required: true,
-                lockedWhenEditing: true,
-                choices: choicesFrom('services', 'service_id'),
-              ),
-              FieldSpec(
-                'station_id',
-                'Station',
-                kind: FieldKind.choice,
-                required: true,
-                lockedWhenEditing: true,
-                choices: choicesFrom('stations', 'station_id'),
-              ),
-              const FieldSpec('step_order', 'Step number', kind: FieldKind.integer, required: true, min: 1, max: 99),
-              const FieldSpec(
-                'expected_minutes',
-                'Usual minutes at this station',
-                kind: FieldKind.decimal,
-                min: 0.1,
-                max: 999,
-                helper: 'Optional. Real averages replace it later.',
-              ),
-              const FieldSpec('is_optional', 'Optional step', kind: FieldKind.flag),
-            ],
-          ),
+          // One route per service, in step order, so each reads as the path a patient walks.
+          for (final (i, service) in lookups!['services']!.indexed)
+            RecordSection(
+              key: ValueKey('route-${service['service_id']}'),
+              source: widget.source,
+              title: 'Route of ${service['name']}',
+              table: 'service_stations',
+              keyColumns: const ['service_id', 'station_id'],
+              orderBy: const ['step_order'],
+              rowFilter: (r) => r['service_id'] == service['service_id'],
+              fixedForAdd: {'service_id': service['service_id']},
+              initialForAdd: () => {'step_order': _nextStep(service['service_id'])},
+              addLabel: 'Add a step',
+              canDelete: true,
+              note: i == 0
+                  ? 'Patients pass the stations in step order and keep one queue number. '
+                        'An optional step can be closed as Not needed. Move up and Move down change the order.'
+                  : null,
+              emptyText: 'No steps yet. Add the stations this service passes through.',
+              itemName: (r) => 'step ${r['step_order']} (${_stationName(r)}) of ${service['name']}',
+              check: _checkStep,
+              onChanged: loadLookups,
+              extraActions: (r, reload) => [
+                IconButton(
+                  tooltip: 'Move ${_stationName(r)} up',
+                  icon: const Icon(Icons.arrow_upward),
+                  onPressed: _isEnd(r, first: true) ? null : () => _move(r, -1, reload),
+                ),
+                IconButton(
+                  tooltip: 'Move ${_stationName(r)} down',
+                  icon: const Icon(Icons.arrow_downward),
+                  onPressed: _isEnd(r, first: false) ? null : () => _move(r, 1, reload),
+                ),
+              ],
+              columns: [
+                RecordColumn('Step', (r) => '${r['step_order']}'),
+                RecordColumn('Station', _stationName),
+                RecordColumn('Optional', (r) => yesNo(r['is_optional'])),
+                RecordColumn(
+                  'Usual minutes',
+                  (r) => r['expected_minutes'] == null ? 'Not set' : '${r['expected_minutes']}',
+                ),
+              ],
+              fields: () => [
+                FieldSpec(
+                  'station_id',
+                  'Station',
+                  kind: FieldKind.choice,
+                  required: true,
+                  lockedWhenEditing: true,
+                  choices: choicesFrom('stations', 'station_id'),
+                ),
+                const FieldSpec('step_order', 'Step number', kind: FieldKind.integer, required: true, min: 1, max: 99),
+                const FieldSpec(
+                  'expected_minutes',
+                  'Usual minutes at this station',
+                  kind: FieldKind.decimal,
+                  min: 0.1,
+                  max: 999,
+                  helper: 'Optional. Real averages replace it later.',
+                ),
+                const FieldSpec('is_optional', 'Optional step', kind: FieldKind.flag),
+              ],
+            ),
         ],
       ],
     );

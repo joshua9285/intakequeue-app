@@ -51,6 +51,7 @@ class _ListsScreenState extends State<ListsScreen> with LookupLoader {
           initialForAdd: () => {'is_active': true, 'status': 'to_confirm'},
           itemName: (r) => '${r['label']}',
           tracksRhuConfirmation: true,
+          check: ageRangeCheck,
           columns: [
             RecordColumn('Group', (r) => '${r['label']}'),
             RecordColumn('Age hint', (r) => _ageHint(r['min_age_years'], r['max_age_years'])),

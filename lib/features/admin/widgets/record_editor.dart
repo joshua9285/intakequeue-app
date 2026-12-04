@@ -53,6 +53,25 @@ class FieldSpec {
 /// "08:00:00" -> "08:00", so a database time fits a time input.
 String shortTime(Object? value) => value == null ? '' : value.toString().split(':').take(2).join(':');
 
+/// "08:30" or "08:30:00" -> 510 minutes after midnight, to compare times. Null when empty.
+int? minutesOf(Object? time) {
+  final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch('${time ?? ''}');
+  return m == null ? null : int.parse(m[1]!) * 60 + int.parse(m[2]!);
+}
+
+/// A check across fields, run on Save once every field passed its own check, e.g. "Ends at must be after
+/// Starts at". It gets the whole row (the form's values plus locked fields) and the section's other rows,
+/// and returns the field to mark and why, or null when the values fit together.
+typedef CrossCheck = (String field, String message)? Function(DbRow values, List<DbRow> others);
+
+/// The maximum age, when given, is not below the minimum age (services and priority groups).
+(String, String)? ageRangeCheck(DbRow v, List<DbRow> others) {
+  final min = v['min_age_years'] as num?, max = v['max_age_years'] as num?;
+  return min != null && max != null && max < min
+      ? ('max_age_years', 'Maximum age cannot be below the minimum age')
+      : null;
+}
+
 /// Opens the form for one record. Returns the values to save, or null when cancelled.
 /// [initial] is null when adding.
 Future<DbRow?> showRecordForm(
@@ -63,6 +82,8 @@ Future<DbRow?> showRecordForm(
   bool editing = false,
   String saveLabel = 'Save',
   Future<void> Function(DbRow values)? onSave,
+  CrossCheck? check,
+  List<DbRow> others = const [],
 }) => showDialog<DbRow>(
   context: context,
   // A click beside the form must not throw away what was typed: only Cancel or Esc closes it.
@@ -74,6 +95,8 @@ Future<DbRow?> showRecordForm(
     editing: editing,
     saveLabel: saveLabel,
     onSave: onSave,
+    check: check,
+    others: others,
   ),
 );
 
@@ -85,6 +108,8 @@ class _RecordDialog extends StatefulWidget {
     required this.editing,
     required this.saveLabel,
     required this.onSave,
+    required this.check,
+    required this.others,
   });
   final String title, saveLabel;
   final List<FieldSpec> fields;
@@ -93,6 +118,8 @@ class _RecordDialog extends StatefulWidget {
   /// True when changing an existing record: its codes are then locked.
   final bool editing;
   final Future<void> Function(DbRow values)? onSave;
+  final CrossCheck? check;
+  final List<DbRow> others;
 
   @override
   State<_RecordDialog> createState() => _RecordDialogState();
@@ -107,6 +134,9 @@ class _RecordDialogState extends State<_RecordDialog> {
 
   /// True once anything was typed or picked, so Esc asks before throwing it away.
   bool _changed = false;
+
+  /// The message of a failed [CrossCheck], shown under the field it names.
+  Map<String, String> _crossErrors = const {};
 
   bool get _editing => widget.editing;
 
@@ -187,8 +217,23 @@ class _RecordDialogState extends State<_RecordDialog> {
   }
 
   Future<void> _save() async {
+    _crossErrors = const {};
     if (!_form.currentState!.validate()) return;
     final values = _values();
+    final clash = widget.check?.call({...?widget.initial, ...values}, widget.others);
+    if (clash != null) {
+      final (field, message) = clash;
+      final shown = widget.fields.any((f) => f.key == field && f.kind != FieldKind.flag);
+      setState(() {
+        if (shown) {
+          _crossErrors = {field: message};
+        } else {
+          _error = message;
+        }
+      });
+      _form.currentState!.validate();
+      return;
+    }
     if (widget.onSave == null) {
       Navigator.pop(context, values);
       return;
@@ -269,7 +314,7 @@ class _RecordDialogState extends State<_RecordDialog> {
             _picked[f.key] = v;
             _changed = true;
           },
-          validator: (v) => f.required && v == null ? '${f.label}: choose one' : null,
+          validator: (v) => f.required && v == null ? '${f.label}: choose one' : _crossErrors[f.key],
         );
         // The dropdown has no helper line of its own.
         if (f.helper == null) return dropdown;
@@ -324,7 +369,7 @@ class _RecordDialogState extends State<_RecordDialog> {
                     _ => null,
                   },
           ),
-          validator: (v) => _check(f, v),
+          validator: (v) => _check(f, v) ?? _crossErrors[f.key],
           // Enter in a one-line field saves; in a multi-line field it starts a new line.
           onFieldSubmitted: f.kind == FieldKind.multiline ? null : (_) => _saving ? null : _save(),
         );
@@ -419,6 +464,8 @@ class RecordSection extends StatefulWidget {
     this.extraActions,
     this.itemName,
     this.tracksRhuConfirmation = false,
+    this.check,
+    this.fixedForAdd = const {},
   });
 
   final AdminSource source;
@@ -455,6 +502,13 @@ class RecordSection extends StatefulWidget {
 
   /// Extra buttons per row.
   final List<Widget> Function(DbRow row, Future<void> Function() reload)? extraActions;
+
+  /// Checks across fields on Save; it also sees this section's other rows, e.g. to catch a step number
+  /// that is already used.
+  final CrossCheck? check;
+
+  /// Values every new row gets that the form does not ask for, like the service of a one-service route.
+  final DbRow fixedForAdd;
 
   @override
   State<RecordSection> createState() => RecordSectionState();
@@ -503,10 +557,12 @@ class RecordSectionState extends State<RecordSection> {
       context,
       title: row == null ? widget.addLabel : 'Edit ${_name(row)}',
       fields: widget.fields(),
-      initial: row ?? widget.initialForAdd?.call(),
+      initial: row ?? {...?widget.initialForAdd?.call(), ...widget.fixedForAdd},
       editing: row != null,
+      check: widget.check,
+      others: [...?_rows?.where((r) => !identical(r, row))],
       onSave: (values) => row == null
-          ? widget.source.insert(widget.table, values)
+          ? widget.source.insert(widget.table, {...widget.fixedForAdd, ...values})
           : widget.source.update(widget.table, _key(row), values),
     );
     if (saved == null || !mounted) return;

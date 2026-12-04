@@ -5,6 +5,7 @@ import 'package:intakequeue_app/app/app.dart';
 import 'package:intakequeue_app/app/routes.dart';
 import 'package:intakequeue_app/data/models/staff_role.dart';
 import 'package:intakequeue_app/data/repositories/sample_admin_source.dart';
+import 'package:intakequeue_app/features/admin/widgets/record_editor.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_session.dart';
@@ -50,7 +51,7 @@ void main() {
     await open(t, Routes.adminServices);
     expect(find.text('Services and routes'), findsWidgets);
     expect(find.text('General Consultation'), findsWidgets);
-    expect(find.text('Route of each service'), findsOneWidget);
+    expect(find.text('Route of General Consultation'), findsOneWidget);
     expect(find.text('Sample data · nothing is saved'), findsOneWidget);
   });
 
@@ -84,6 +85,79 @@ void main() {
     await tap(t, find.widgetWithText(FilledButton, 'Delete'));
     expect((await source.rows('service_stations')).length, 11);
     expect(find.text('Deleted step 1 (Vital Signs) of General Consultation.'), findsOneWidget);
+  });
+
+  testWidgets('each service has its own route; repeats are caught and Move down swaps two steps', (t) async {
+    final source = await open(t, Routes.adminServices);
+    for (final s in ['General Consultation', 'Prenatal Care', 'Immunization']) {
+      expect(find.text('Route of $s'), findsOneWidget);
+    }
+    final route = find.ancestor(of: find.text('Route of General Consultation'), matching: find.byType(RecordSection));
+    Finder inRoute(Finder f) => find.descendant(of: route, matching: f);
+
+    // A station that is already in the route.
+    await tap(t, inRoute(find.widgetWithText(OutlinedButton, 'Add a step')));
+    expect(find.widgetWithText(TextFormField, '5'), findsOneWidget, reason: 'the next free step number');
+    await tap(t, find.widgetWithText(DropdownMenuFormField<String>, 'Station *'));
+    await tap(t, find.text('Vital Signs').last);
+    await tapButton(t, 'Save');
+    expect(find.text('This station is already a step of this route'), findsOneWidget);
+    await tap(t, find.widgetWithText(TextButton, 'Cancel'));
+
+    // A step number that is already used.
+    await tap(t, inRoute(find.widgetWithText(TextButton, 'Edit')).at(1));
+    await t.enterText(find.widgetWithText(TextFormField, 'Step number *'), '1');
+    await tapButton(t, 'Save');
+    expect(find.text('Step 1 is already Vital Signs. Use Move up or Move down instead.'), findsOneWidget);
+    await tap(t, find.widgetWithText(TextButton, 'Cancel'));
+
+    await tap(t, find.byTooltip('Move Vital Signs down').first);
+    final rows = (await source.rows('service_stations')).where((r) => r['service_id'] == 'SV01');
+    expect({for (final r in rows) r['station_id']: r['step_order']}, {'ST1': 2, 'ST2': 1, 'ST3': 3, 'ST4': 4});
+    expect(find.text('Moved Vital Signs.'), findsOneWidget);
+    expect(
+      t
+          .widget<IconButton>(
+            find.ancestor(of: find.byTooltip('Move Assessment up'), matching: find.byType(IconButton)).first,
+          )
+          .onPressed,
+      isNull,
+      reason: 'now first',
+    );
+  });
+
+  testWidgets('a schedule must end after it starts, and a slot must fit inside its schedule', (t) async {
+    final source = await open(t, Routes.adminSchedules);
+    await tapButton(t, 'Add a schedule');
+    await tap(t, find.widgetWithText(DropdownMenuFormField<String>, 'Service *'));
+    await tap(t, find.text('Prenatal Care').last);
+    await tap(t, find.widgetWithText(DropdownMenuFormField<String>, 'Day *'));
+    await tap(t, find.text('Tuesday').last);
+    await t.enterText(find.widgetWithText(TextFormField, 'Starts at *'), '16:00');
+    await t.enterText(find.widgetWithText(TextFormField, 'Ends at *'), '08:00');
+    await t.enterText(find.widgetWithText(TextFormField, 'Walk-ins a day *'), '10');
+    await tapButton(t, 'Save');
+    expect(find.text('Ends at must be after Starts at'), findsOneWidget);
+    expect((await source.rows('service_schedules')).length, 1, reason: 'nothing saved');
+    await tap(t, find.widgetWithText(TextButton, 'Cancel'));
+
+    await tapButton(t, 'Add a slot');
+    await tap(t, find.byType(DropdownMenuFormField<String>).first);
+    await tap(t, find.textContaining('General Consultation, Monday').last);
+    await t.enterText(find.widgetWithText(TextFormField, 'Starts at *'), '15:30');
+    await t.enterText(find.widgetWithText(TextFormField, 'Ends at *'), '17:00');
+    await t.enterText(find.widgetWithText(TextFormField, 'Online places *'), '4');
+    await tapButton(t, 'Save');
+    expect(find.text('The slot must be within its schedule, 8:00 AM to 4:00 PM'), findsOneWidget);
+  });
+
+  testWidgets('a service cannot have a maximum age below its minimum age', (t) async {
+    await open(t, Routes.adminServices);
+    await tap(t, find.widgetWithText(TextButton, 'Edit').first);
+    await t.enterText(find.widgetWithText(TextFormField, 'Minimum age'), '18');
+    await t.enterText(find.widgetWithText(TextFormField, 'Maximum age'), '5');
+    await tapButton(t, 'Save');
+    expect(find.text('Maximum age cannot be below the minimum age'), findsOneWidget);
   });
 
   testWidgets('Stations page shows the four RHU stations in order', (t) async {
