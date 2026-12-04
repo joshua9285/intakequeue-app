@@ -254,7 +254,8 @@ class SupabaseDeskSource extends DeskSource {
           'service_id, name, queue_prefix, service_schedules(weekday, effective_from, effective_to, is_active, walk_in_capacity)',
         )
         .eq('is_active', true)
-        .order('sort_order', ascending: true);
+        // By name, so the desk finds a service quickly in the list.
+        .order('name', ascending: true);
     final closures = await _client
         .from('calendar_exceptions')
         .select('service_id')
@@ -306,7 +307,7 @@ class SupabaseDeskSource extends DeskSource {
         .from('services')
         .select('service_id, name, queue_prefix')
         .eq('is_active', true)
-        .order('sort_order', ascending: true);
+        .order('name', ascending: true);
     return [
       for (final s in rows)
         DeskService(

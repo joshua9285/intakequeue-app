@@ -32,6 +32,20 @@ class CardCheck extends StatefulWidget {
         : 'PhilHealth number has 12 digits, like 12-345678901-2';
   }
 
+  /// PWD ID numbers differ by town, but all are mostly digits, like 04-3412-000-0001234. At least 6 digits;
+  /// letters, dashes and spaces allowed. A single letter or a made-up word is refused.
+  static String? pwdIdNumber(String? value) {
+    final v = (value ?? '').trim();
+    if (v.isEmpty) return 'Type the number from the card';
+    final digits = RegExp(r'[0-9]').allMatches(v).length;
+    return RegExp(r'^[A-Za-z0-9 -]+$').hasMatch(v) && digits >= 6
+        ? null
+        : 'PWD ID number has at least 6 digits, like 04-3412-000-0001234';
+  }
+
+  /// The PWD card was seen and its number looks real: only then is the PWD priority offered.
+  static bool pwdSeen(CardDetails cards) => cards.isPwd && pwdIdNumber(cards.pwdIdNo) == null;
+
   @override
   State<CardCheck> createState() => _CardCheckState();
 }
@@ -108,8 +122,7 @@ class _CardCheckState extends State<CardCheck> {
           TextFormField(
             controller: _pwdId,
             decoration: const InputDecoration(labelText: 'PWD ID number'),
-            validator: (v) =>
-                widget.requireNumbers && (v ?? '').trim().isEmpty ? 'Type the number from the card' : null,
+            validator: (v) => !widget.requireNumbers && (v ?? '').trim().isEmpty ? null : CardCheck.pwdIdNumber(v),
             onChanged: (v) => _set(_cards.copyWith(pwdIdNo: v.trim())),
           ),
           const SizedBox(height: 12),

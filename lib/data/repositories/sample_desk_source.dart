@@ -345,10 +345,13 @@ class SampleDeskSource extends DeskSource {
   }
 
   @override
-  Future<List<DeskService>> servicesToday() async => [
+  Future<List<DeskService>> servicesToday() async => _byName([
     for (final s in _services)
       if (s.today) DeskService(serviceId: s.id, name: s.name, letter: s.letter),
-  ];
+  ]);
+
+  /// The desk lists services by name, like the database query does.
+  static List<DeskService> _byName(List<DeskService> list) => list..sort((a, b) => a.name.compareTo(b.name));
 
   @override
   Future<IssuedNumber> walkIn(
@@ -379,9 +382,8 @@ class SampleDeskSource extends DeskSource {
   }
 
   @override
-  Future<List<DeskService>> services() async => [
-    for (final s in _services) DeskService(serviceId: s.id, name: s.name, letter: s.letter),
-  ];
+  Future<List<DeskService>> services() async =>
+      _byName([for (final s in _services) DeskService(serviceId: s.id, name: s.name, letter: s.letter)]);
 
   /// Puts the visit with this number in service (tests: closing the day must wait).
   void serveNow(String label) => _visits.firstWhere((v) => v.label == label).inService = true;

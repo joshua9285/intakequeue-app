@@ -290,7 +290,7 @@ class _WalkInScreenState extends State<WalkInScreen> {
                   key: ValueKey('priority-${patient.id}'),
                   groups: _groups,
                   age: patient.age,
-                  pwdChecked: cards.isPwd && (cards.pwdIdNo ?? '').trim().isNotEmpty,
+                  pwdChecked: CardCheck.pwdSeen(cards),
                   onChanged: (code) => setState(() => _priority = code),
                 ),
               ],

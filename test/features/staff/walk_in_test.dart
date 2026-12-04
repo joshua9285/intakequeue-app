@@ -4,6 +4,7 @@ import 'package:intakequeue_app/app/theme.dart';
 import 'package:intakequeue_app/data/models/staff_role.dart';
 import 'package:intakequeue_app/data/repositories/sample_desk_source.dart';
 import 'package:intakequeue_app/features/staff/walk_in/walk_in_screen.dart';
+import 'package:intakequeue_app/features/staff/widgets/card_check.dart';
 import 'package:intakequeue_app/features/staff/widgets/door_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -96,14 +97,44 @@ void main() {
     await _pump(tester, source);
     await _pick(tester, 'patient 3');
     expect(find.text('Ask to see the card, then type its number.'), findsOneWidget);
-    await tester.enterText(_field('PWD ID number'), 'PWD-0001');
+    await tester.enterText(_field('PWD ID number'), '04-3412-000-0001234');
     await tester.pumpAndSettle();
     final pwdChip = find.ancestor(of: find.text('PWD').last, matching: find.byType(ChoiceChip));
     expect(find.descendant(of: pwdChip, matching: find.text('Suggested')), findsOneWidget);
     await _service(tester, 'Dental');
     await _tap(tester, _give());
-    expect(source.patientById(3).pwdIdNo, 'PWD-0001');
+    expect(source.patientById(3).pwdIdNo, '04-3412-000-0001234');
     expect(find.descendant(of: find.byType(DoorPanel), matching: find.text('Priority lane')), findsOneWidget);
+  });
+
+  testWidgets('a PWD ID number that is only a letter is refused and gives no PWD priority', (tester) async {
+    final source = SampleDeskSource();
+    await _pump(tester, source);
+    await _pick(tester, 'patient 3');
+    await tester.enterText(_field('PWD ID number'), 'x');
+    await tester.pumpAndSettle();
+    final pwdChip = find.ancestor(of: find.text('PWD').last, matching: find.byType(ChoiceChip));
+    expect(find.descendant(of: pwdChip, matching: find.text('Suggested')), findsNothing);
+    await _service(tester, 'Dental');
+    await _tap(tester, _give());
+    expect(find.text('PWD ID number has at least 6 digits, like 04-3412-000-0001234'), findsOneWidget);
+    expect(find.byType(DoorPanel), findsNothing);
+    expect(source.patientById(3).pwdIdNo, isNot('x'));
+  });
+
+  test('the PWD ID rule', () {
+    expect(CardCheck.pwdIdNumber('04-3412-000-0001234'), isNull);
+    expect(CardCheck.pwdIdNumber('LUI 123456'), isNull);
+    for (final bad in ['', 'x', 'PWD-0001', 'abcdefg', '1234#5678']) {
+      expect(CardCheck.pwdIdNumber(bad), isNotNull, reason: bad);
+    }
+  });
+
+  test('desk services come in name order', () async {
+    final names = [for (final s in await SampleDeskSource().servicesToday()) s.name];
+    expect(names, [...names]..sort());
+    final all = [for (final s in await SampleDeskSource().services()) s.name];
+    expect(all, [...all]..sort());
   });
 
   testWidgets('a patient sent from Check in skips the search', (tester) async {
