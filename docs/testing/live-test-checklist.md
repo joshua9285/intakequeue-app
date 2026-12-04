@@ -17,14 +17,14 @@ migrations. Nobody has yet used the app logged in against the hosted project. Th
 
 ## 1. Before the run (Daniel, then everyone)
 
-- [ ] **Pre-flight:** in `supabase/tests` run `npm run preflight`. Every line must say PASS. (On 3 Dec it passed: logged-out visitors
+- [x] **Pre-flight:** in `supabase/tests` run `npm run preflight`. Every line must say PASS. (On 3 Dec it passed: logged-out visitors **4 Dec:** all PASS after the `login` function was redeployed (it had never been given the ALLOWED_ORIGIN code); the only WARN left is the secret itself. Still to do: run it again with `https://intakequeue-luisiana.netlify.app` once the site is public, for the headers.
   see only the stations and the numbers, the `login` function is deployed, and `20261203220000_link_duplicates_once` is applied.
   It warns that `login` still allows every origin until `ALLOWED_ORIGIN` is set.) Run it again with the app's address once hosted:
   `node preflight.mjs https://...` also checks the security headers.
-- [ ] `supabase db push` says nothing is left. (On 3 Dec the first 22 migrations were live, identical to git, and in the migration history. After them come `20261203230000` and the five dated 20261204.)
-- [ ] The scheduled check runs: in the SQL Editor `select status, start_time from cron.job_run_details order by start_time desc limit 5;` shows `succeeded`, 5 minutes apart.
-- [ ] `supabase/seed.sql` and `samples/1_setup.sql` were run (services, stations, schedules, barangays exist).
-- [ ] The first admin was made by SQL and can log in at `/staff/login`.
+- [x] `supabase db push` says nothing is left. (On 3 Dec the first 22 migrations were live, identical to git, and in the migration history. After them come `20261203230000` and the five dated 20261204.) **4 Dec:** all 28 migrations are on the hosted project, the same as git.
+- [x] The scheduled check runs: in the SQL Editor `select status, start_time from cron.job_run_details order by start_time desc limit 5;` shows `succeeded`, 5 minutes apart. **4 Dec:** last run `succeeded`.
+- [x] `supabase/seed.sql` and `samples/1_setup.sql` were run (services, stations, schedules, barangays exist). **4 Dec:** checked by counting rows (24 barangays, 4 stations, 24 services, 68 routes, 42 diagnosis categories, 18 purposes).
+- [x] The first admin was made by SQL and can log in at `/staff/login`. **4 Dec:** an approved admin exists.
 - [ ] `login` function deployed: `supabase functions deploy login --no-verify-jwt`. Secret `ALLOWED_ORIGIN` set to the app's address.
 - [ ] Authentication > URL Configuration: site URL and redirect URLs are the address the app runs at (`docs/database/auth-email-setup.md`).
 - [ ] Authentication > Providers > Email: minimum length 8, **Letters and digits**, OTP expiry 3600 or less, Confirm email on, custom SMTP on, "Secure password change" **off**. "Require current password when updating" **off** (the app does not send it with the change).

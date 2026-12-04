@@ -44,10 +44,18 @@ You need Node.js (for `npx`) and the team's Flutter version (3.50.1).
 4. Publish:
 
    ```
-   npx netlify-cli deploy --prod --dir build/web
+   npx netlify-cli deploy --prod --no-build --dir build/web
    ```
 
-   It prints the live address when it is done. Open it and check that the page loads.
+   `--no-build` matters: without it the tool runs the build command of `netlify.toml`, which is meant for
+   Netlify's own servers and fails on Windows. It prints the live address when it is done. Open it and check
+   that the page loads.
+
+**First deploy only: make the site public.** Netlify may protect a new site so that only people logged in to
+the Netlify team can open it (the page answers 401 and asks for a Netlify login). Patients and the waiting
+room TV must reach it without a Netlify account, so in the Netlify dashboard open the site, go to
+**Project configuration > Access & security > Visitor access**, and turn the protection off. Then
+`curl -I https://intakequeue-luisiana.netlify.app` answers `200`.
 
 To try a build without replacing the live site, leave out `--prod`. Netlify then gives a separate test address.
 
