@@ -72,9 +72,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           FieldSpec(
             'value',
             'Value',
-            kind: isNumber ? FieldKind.decimal : FieldKind.text,
+            kind: isNumber ? FieldKind.integer : FieldKind.text,
             required: true,
             min: isNumber ? 0 : null,
+            max: isNumber ? 99999 : null,
             helper: '${row['description']}',
           ),
         const FieldSpec(

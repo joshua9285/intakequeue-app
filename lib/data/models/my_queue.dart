@@ -168,7 +168,7 @@ class MyQueueSnapshot {
         cards.add(
           MyQueueCard(
             personName: name,
-            queueLabel: '${row['queue_label']}',
+            queueLabel: '${row['queue_label'] ?? '—'}',
             serviceName: '${visit?['initial_service']?['name'] ?? ''}',
             stage: stage,
             isPriority: visit?['is_priority'] == true,

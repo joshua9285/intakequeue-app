@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/display/display_board.dart';
+import '../models/patient_portal.dart' show BookingCatalog, rhuToday;
 
 /// The real public display data, from Supabase (Fig. 15). Nobody is logged in on the waiting-room TV, so
 /// everything here is readable by the `anon` role and carries no names:
@@ -104,7 +105,11 @@ class SupabaseDisplaySource implements DisplaySource {
           .eq('is_active', true)
           .order('step_order', ascending: true),
       client.from('queue_board').select('queue_label, is_priority, station_name, status, called_at, sort_key'),
-      client.from('service_disruptions').select('station_id, public_message, ended_at').isFilter('ended_at', null),
+      client
+          .from('service_disruptions')
+          .select('station_id, public_message, ended_at')
+          .isFilter('ended_at', null)
+          .gte('starts_at', '${BookingCatalog.dateKey(rhuToday())}T00:00:00+08:00'),
     ]);
     List<Map<String, dynamic>> rows(int i) => List<Map<String, dynamic>>.from(results[i]);
     return DisplaySnapshot.fromRows(

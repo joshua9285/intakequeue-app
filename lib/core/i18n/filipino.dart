@@ -704,4 +704,35 @@ const filipino = <String, String>{
   'Correct my data': 'Itama ang aking datos',
   'Get a copy of my data': 'Kumuha ng kopya ng aking datos',
   'Pending': 'Nakabinbin',
+  // Answers of the database (its own sentences).
+  'That time has already passed': 'Lumipas na ang oras na iyon',
+  'That date is outside the booking window': 'Hindi pa puwedeng i-book ang petsang iyon',
+  'That time slot is closed on that date': 'Sarado ang oras na iyon sa petsang iyon',
+  'That time slot was just filled. Please choose another one.': 'Kakapuno lang ng oras na iyon. Pumili ng iba.',
+  'The RHU or the service is closed on that date': 'Sarado ang RHU o ang serbisyo sa petsang iyon',
+  'This service is not available': 'Hindi available ang serbisyong ito',
+  'This service is not available in that slot': 'Hindi available ang serbisyong ito sa oras na iyon',
+  'This service has no station route yet': 'Wala pang ruta ng istasyon ang serbisyong ito',
+  'This person already has a booking for that service on that day.':
+      'May booking na ang taong ito para sa serbisyong iyon sa araw na iyon.',
+  'This person already has a visit that day.': 'May pagbisita na ang taong ito sa araw na iyon.',
+  'That username is already taken.': 'May gumagamit na ng username na iyan.',
+  'That mobile number is already used by another login.': 'Ginagamit na ng ibang login ang mobile number na iyan.',
+  'Choose the purpose of the visit': 'Piliin ang layunin ng pagbisita',
+  'Give the data privacy consent before booking': 'Ibigay muna ang pahintulot sa data privacy bago mag-book',
+  'Book only for yourself or your family members': 'Mag-book lamang para sa sarili o sa iyong mga kapamilya',
+  'Patients may only reschedule or cancel an upcoming appointment':
+      'Ang darating na appointment lamang ang maaaring ilipat o kanselahin',
+  'Only a booked appointment can be rescheduled': 'Ang naka-book na appointment lamang ang maaaring ilipat',
+  'A parent or guardian name and contact number is required for patients below 18':
+      'Kailangan ang pangalan at contact number ng magulang o guardian para sa pasyenteng wala pang 18',
+  'Name, birthdate, sex and record fields are corrected at the front desk':
+      'Sa front desk itinatama ang pangalan, petsa ng kapanganakan, kasarian at talaan',
+  'This record was linked to another patient record. Please ask the front desk.':
+      'Na-link ang talaang ito sa ibang talaan ng pasyente. Magtanong sa front desk.',
+  'This patient record is closed. Please ask the front desk.':
+      'Sarado na ang talaang ito ng pasyente. Magtanong sa front desk.',
+  'This request was already sent. The RHU will answer it.': 'Naipadala na ang kahilingang ito. Sasagutin ito ng RHU.',
+  'Something went wrong. Refresh the page and try again.': 'May nangyaring mali. I-refresh ang pahina at subukan muli.',
+  'Referred to another facility': 'Ni-refer sa ibang pasilidad',
 };

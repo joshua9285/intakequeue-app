@@ -16,7 +16,7 @@ the code and tested; **Partial** means some of it; **Open** means nobody has don
 | Collect only what is needed (proportionality) | Done | Patients enter basic information only; clinical data is entered by authorised health staff only. |
 | Rights to access, correct, erase or block data | Partial | Patient "Privacy requests" page and admin "Data privacy requests" page. No export file for "copy of my data" yet. |
 | Access limited by role | Done | Row-level security on every table; staff roles checked again in the database functions. |
-| Audit trail of who changed what | Done | Audit log with redacted values for erased records; admin can read it. |
+| Audit trail of who changed what | Done | Audit log with redacted values for erased records; admin can read it. It only grows: no row can be changed or deleted, except that an erasure empties the patient link and the typed reason. |
 | Sensitive data (health) kept confidential | Partial | Public display shows queue numbers only. Medical history and medications are readable by health staff only (migration `20261203140000`, tested, and live on the hosted project). Real patient data has not been used yet; secrets are not in the app or git. |
 | Breach notification (NPC and patients within 72 hours) | Partial | Draft procedure in `docs/privacy/rhu-privacy-package.md`; the RHU must approve it and name a contact. |
 | Data protection officer and registration with the NPC | Open | The RHU must name its DPO and confirm whether registration applies (checklist in the privacy package). |
@@ -34,7 +34,7 @@ the code and tested; **Partial** means some of it; **Open** means nobody has don
 | Content Security Policy and headers | Partial | CSP and referrer policy are set; the host must send the rest (`hosting-headers.md`). |
 | Brute force and bot protection | Open | Needs CAPTCHA and Supabase's rate limits (`docs/database/auth-email-setup.md`). |
 | Dependency management | Partial | Few packages; actions are pinned to commits and the build check runs on every pull request. No automated vulnerability alerts; turn on Dependabot in GitHub. |
-| Database policy tests | Done | `supabase/tests` (46 access checks and 16 queue checks, run on every pull request): not-logged-in access, patient and family limits, each staff role, pending and deactivated accounts, audit log, clinical records, public display. They run on stand-ins for Supabase's login against the migrations in git, so a change made by hand in the dashboard is not seen, and Realtime is not covered. |
+| Database policy tests | Done | `supabase/tests` (111 checks of access, the queue, records and reports, run on every pull request): not-logged-in access, patient and family limits, each staff role, pending and deactivated accounts, audit log, clinical records, public display. They run on stand-ins for Supabase's login against the migrations in git, so a change made by hand in the dashboard is not seen, and Realtime is not covered. |
 | Logging and monitoring | Partial | Database audit log and pgaudit; nobody watches them yet. |
 
 ## 3. Accessibility (WCAG 2.1 AA)

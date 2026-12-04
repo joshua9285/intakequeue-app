@@ -256,7 +256,10 @@ class AppointmentItem {
   /// The patient may only move or cancel an upcoming booking that is not checked in.
   bool get canChange => status == 'booked';
 
-  bool get isUpcoming => status == 'booked' || status == 'checked_in';
+  /// Still to come, or the patient still has to choose a new time. A booking of an earlier day belongs to the past.
+  bool get isUpcoming =>
+      (status == 'booked' || status == 'checked_in') &&
+      ((needsReschedule && status == 'booked') || !DateTime(date.year, date.month, date.day).isBefore(rhuToday()));
 
   /// Words on screen. A closed slot shows "Please reschedule" until the patient picks a new one.
   String get statusLabel => needsReschedule && status == 'booked'
@@ -343,6 +346,7 @@ class PastVisit {
     'completed' => 'Completed',
     'cancelled' => 'Cancelled',
     'left' => 'Left before being served',
+    'referred' => 'Referred to another facility',
     'incomplete' => 'Not finished',
     _ => status,
   };
