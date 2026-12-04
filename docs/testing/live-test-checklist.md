@@ -17,14 +17,14 @@ migrations. Nobody has yet used the app logged in against the hosted project. Th
 
 ## 1. Before the run (Daniel, then everyone)
 
-- [ ] **Pre-flight:** in `supabase/tests` run `npm run preflight`. Every line must say PASS. (On 3 Dec it passed: logged-out visitors
+- [x] **Pre-flight:** in `supabase/tests` run `npm run preflight`. Every line must say PASS. (On 3 Dec it passed: logged-out visitors **4 Dec:** all PASS after the `login` function was redeployed (it had never been given the ALLOWED_ORIGIN code); the only WARN left is the secret itself. Run again with `https://intakequeue-luisiana.netlify.app` on 4 Dec: HTTPS and every header PASS.
   see only the stations and the numbers, the `login` function is deployed, and `20261203220000_link_duplicates_once` is applied.
   It warns that `login` still allows every origin until `ALLOWED_ORIGIN` is set.) Run it again with the app's address once hosted:
   `node preflight.mjs https://...` also checks the security headers.
-- [ ] `supabase db push` says nothing is left. (On 3 Dec the first 22 migrations were live, identical to git, and in the migration history. After them come `20261203230000` and the five dated 20261204.)
-- [ ] The scheduled check runs: in the SQL Editor `select status, start_time from cron.job_run_details order by start_time desc limit 5;` shows `succeeded`, 5 minutes apart.
-- [ ] `supabase/seed.sql` and `samples/1_setup.sql` were run (services, stations, schedules, barangays exist).
-- [ ] The first admin was made by SQL and can log in at `/staff/login`.
+- [x] `supabase db push` says nothing is left. (On 3 Dec the first 22 migrations were live, identical to git, and in the migration history. After them come `20261203230000` and the five dated 20261204.) **4 Dec:** all 28 migrations are on the hosted project, the same as git.
+- [x] The scheduled check runs: in the SQL Editor `select status, start_time from cron.job_run_details order by start_time desc limit 5;` shows `succeeded`, 5 minutes apart. **4 Dec:** last run `succeeded`.
+- [x] `supabase/seed.sql` and `samples/1_setup.sql` were run (services, stations, schedules, barangays exist). **4 Dec:** checked by counting rows (24 barangays, 4 stations, 24 services, 68 routes, 42 diagnosis categories, 18 purposes).
+- [x] The first admin was made by SQL and can log in at `/staff/login`. **4 Dec:** an approved admin exists.
 - [ ] `login` function deployed: `supabase functions deploy login --no-verify-jwt`. Secret `ALLOWED_ORIGIN` set to the app's address.
 - [ ] Authentication > URL Configuration: site URL and redirect URLs are the address the app runs at (`docs/database/auth-email-setup.md`).
 - [ ] Authentication > Providers > Email: minimum length 8, **Letters and digits**, OTP expiry 3600 or less, Confirm email on, custom SMTP on, "Secure password change" **off**. "Require current password when updating" **off** (the app does not send it with the change).
@@ -125,7 +125,7 @@ migrations. Nobody has yet used the app logged in against the hosted project. Th
 ## 9. Protection spot checks
 
 - [ ] Idle logout: staff after 15 minutes, patients after 30, with a warning first. (Leave a window alone, or ask for the time to be shortened for the test.)
-- [ ] F12 > Console shows no Content Security Policy errors on any page visited.
+- [ ] F12 > Console shows no Content Security Policy errors on any page visited. Two "Executing inline script" errors from Netlify's own badge script are expected on the hosted site (see `docs/deploy/netlify.md`); any other is a bug.
 - [ ] `curl -I <app address>` shows the security headers listed in `docs/security/hosting-headers.md` (HTTPS only, no framing). Skip until hosted.
 - [ ] `grep -r service_role build/web` finds nothing. Only the URL and the publishable key are in the app.
 - [ ] Rapid wrong passwords on the staff login end in a "too many attempts" message and not an endless retry.
@@ -160,8 +160,9 @@ Write what you did, what you expected and what happened. Add a screenshot name i
 
 | # | Section | Role | What I did | Expected | What happened | Severity | Owner | Fixed? |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 4 | Front desk | Walk-in, ticked PWD, typed only a letter in PWD ID no. | Refused: a PWD ID needs digits | Accepted, and the PWD priority can be given (`card_check.dart` only checks that it is not empty; PhilHealth no. likely the same) | Major | Mark | |
-| 2 | 4 | Front desk | Walk-in, opened the Service dropdown | Services in an easy-to-find order (alphabetical) | Not alphabetical (looks sorted by queue letter) | Minor | Mark | |
-| 3 | | | | | | | | |
+| 1 | 4 | Front desk | Walk-in, ticked PWD, typed only a letter in PWD ID no. | Refused: a PWD ID needs digits | Accepted, and the PWD priority can be given (`card_check.dart` only checks that it is not empty; PhilHealth no. likely the same) | Major | Mark | Fixed 4 Dec: at least 6 digits, PWD priority only then. PhilHealth already had a 12-digit rule. |
+| 2 | 4 | Front desk | Walk-in, opened the Service dropdown | Services in an easy-to-find order (alphabetical) | Not alphabetical (looks sorted by queue letter) | Minor | Mark | Fixed 4 Dec: desk service lists sorted by name. |
+| 3 | 2 | Not logged in | Opened `/display` (all stations) while B-001 was in service at PhilHealth/Assessment (4 Dec) | The number being served is visible, as on the first page's live box ("In service B-001") | The station shows "Now serving —": the board only shows numbers being called, not in service. Decide: show in-service numbers there, or call the line "Now calling" | Minor | Jane | |
+| 4 | | | | | | | | |
 
 Send the filled log to Jane; fixes are made in small pull requests, then the failing lines are run again until every box is ticked.

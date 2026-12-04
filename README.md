@@ -27,6 +27,8 @@ Always serve the app at `http://localhost:8080`. Supabase only sends password re
 that address (see `docs/database/auth-email-setup.md`); another port opens a page that cannot finish the reset.
 In VS Code, the "IntakeQueue (Chrome, localhost:8080)" launch setting already uses this port.
 
+To publish the app online (Netlify), follow `docs/deploy/netlify.md`.
+
 The app connects to the team's Supabase project using the URL and publishable key in
 `lib/config/supabase_config.dart`. Never put the secret key anywhere in the app or in git.
 Before a pull request: `flutter analyze` and `flutter test` must pass.

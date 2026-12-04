@@ -1,0 +1,6 @@
+# Netlify settings (docs/deploy/netlify.md). The security headers are in web/_headers.
+[build]
+  publish = "build/web"
+  # Only used when Netlify builds from GitHub (optional auto-deploy). It installs the same Flutter as the
+  # team and CI, then builds the app. A deploy from a computer uses the build/web folder made there.
+  command = "git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git $HOME/flutter && $HOME/flutter/bin/flutter config --no-analytics && $HOME/flutter/bin/flutter build web --release"

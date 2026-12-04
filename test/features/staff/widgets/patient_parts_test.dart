@@ -161,9 +161,9 @@ void main() {
       expect(_field('PWD ID number'), findsNothing);
       await tester.tap(find.text('PWD'));
       await tester.pumpAndSettle();
-      await tester.enterText(_field('PWD ID number'), 'PWD-0001');
+      await tester.enterText(_field('PWD ID number'), '04-3412-000-0001234');
       expect(last?.isPwd, isTrue);
-      expect(last?.pwdIdNo, 'PWD-0001');
+      expect(last?.pwdIdNo, '04-3412-000-0001234');
     });
   });
 
