@@ -206,6 +206,9 @@ void main() {
     final source = await open(t, Routes.adminSettings);
     expect(find.text('Booking window'), findsOneWidget);
     expect(find.text('30 days'), findsOneWidget);
+    // The RHU status is one line above the rules, not words beside each value.
+    expect(find.textContaining('4 of 4 still to confirm with RHU Luisiana'), findsOneWidget);
+    expect(find.text('To confirm'), findsNothing);
     await t.tap(find.widgetWithText(OutlinedButton, 'Edit').first);
     await t.pumpAndSettle();
     await t.enterText(find.widgetWithText(TextFormField, 'Days ahead *'), '500');
