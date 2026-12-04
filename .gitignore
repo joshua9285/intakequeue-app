@@ -22,3 +22,6 @@ supabase/.temp/
 
 # Local keys (optional override of lib/config/supabase_config.dart)
 env.json
+
+# Local Netlify folder
+.netlify
