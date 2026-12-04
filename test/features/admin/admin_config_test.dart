@@ -144,6 +144,52 @@ void main() {
     expect(find.text('45 days'), findsOneWidget);
   });
 
+  testWidgets('Esc closes an untouched form at once, and asks before throwing away what was typed', (t) async {
+    final source = await open(t, Routes.adminServices);
+    await tapButton(t, 'Add a service');
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    await tapButton(t, 'Add a service');
+    await t.enterText(find.widgetWithText(TextFormField, 'Name *'), 'Dental');
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.text('Discard your changes?'), findsOneWidget);
+    await tap(t, find.widgetWithText(TextButton, 'Cancel'));
+    expect(find.widgetWithText(TextFormField, 'Dental'), findsOneWidget, reason: 'Cancel keeps the form and its text');
+
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    await tap(t, find.widgetWithText(FilledButton, 'Discard'));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect((await source.rows('services')).where((r) => r['name'] == 'Dental'), isEmpty);
+  });
+
+  testWidgets('Esc in an open dropdown closes only the menu, not the form', (t) async {
+    await open(t, Routes.adminStations);
+    await tapButton(t, 'Add a station');
+    await t.tap(find.widgetWithText(DropdownMenuFormField<String>, 'Type *'));
+    await t.pumpAndSettle();
+    expect(find.text('Pharmacy'), findsWidgets);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Discard your changes?'), findsNothing);
+  });
+
+  testWidgets('Enter in a one-line field saves the form', (t) async {
+    final source = await open(t, Routes.adminSettings);
+    await t.tap(find.widgetWithText(OutlinedButton, 'Edit').first);
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextFormField, 'Days ahead *'), '60');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    final row = (await source.rows('system_settings')).firstWhere((r) => r['setting_key'] == 'booking_window_days');
+    expect(row['setting_value'], 60);
+  });
+
   testWidgets('a form keeps what was typed when the admin clicks beside it, and offers a time picker', (t) async {
     await open(t, Routes.adminSchedules);
     await tapButton(t, 'Add a schedule');

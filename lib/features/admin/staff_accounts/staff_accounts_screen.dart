@@ -6,6 +6,7 @@ import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/staff_role.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../../../data/repositories/staff_repository.dart';
+import '../widgets/escape_closes.dart';
 import '../widgets/record_editor.dart';
 
 /// Staff accounts (Fig. 16). Owner: Jane Arianne A. Gaela.
@@ -90,42 +91,44 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (c) => StatefulBuilder(
-        builder: (c, set) => AlertDialog(
-          icon: const Icon(Icons.how_to_reg_outlined),
-          title: Text('Approve ${a.name}'),
-          content: SizedBox(
-            width: 400,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Asked for: ${a.position}'),
-                const SizedBox(height: 16),
-                AppDropdown<StaffRole>(
-                  label: 'Role',
-                  value: role,
-                  items: [for (final r in StaffRole.values) (r, r.label)],
-                  onChanged: (v) => set(() => role = v!),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                  child: Text(_roleMeaning(role), style: Theme.of(c).textTheme.bodySmall),
-                ),
-                if (role == StaffRole.healthWorker)
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: diagnosis,
-                    onChanged: (v) => set(() => diagnosis = v ?? false),
-                    title: const Text('May enter diagnosis categories'),
+      builder: (c) => EscapeCloses(
+        child: StatefulBuilder(
+          builder: (c, set) => AlertDialog(
+            icon: const Icon(Icons.how_to_reg_outlined),
+            title: Text('Approve ${a.name}'),
+            content: SizedBox(
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Asked for: ${a.position}'),
+                  const SizedBox(height: 16),
+                  AppDropdown<StaffRole>(
+                    label: 'Role',
+                    value: role,
+                    items: [for (final r in StaffRole.values) (r, r.label)],
+                    onChanged: (v) => set(() => role = v!),
                   ),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    child: Text(_roleMeaning(role), style: Theme.of(c).textTheme.bodySmall),
+                  ),
+                  if (role == StaffRole.healthWorker)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: diagnosis,
+                      onChanged: (v) => set(() => diagnosis = v ?? false),
+                      title: const Text('May enter diagnosis categories'),
+                    ),
+                ],
+              ),
             ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Approve account')),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Approve account')),
-          ],
         ),
       ),
     );
@@ -204,31 +207,34 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (c) => StatefulBuilder(
-        builder: (c, set) => AlertDialog(
-          title: Text('Stations of ${a.name}'),
-          content: SizedBox(
-            width: 400,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('The queues this staff member may see.'),
-                for (final st in _stations)
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: picked.contains('${st['station_id']}'),
-                    title: Text('${st['name']}'),
-                    onChanged: (v) =>
-                        set(() => v == true ? picked.add('${st['station_id']}') : picked.remove('${st['station_id']}')),
-                  ),
-              ],
+      builder: (c) => EscapeCloses(
+        child: StatefulBuilder(
+          builder: (c, set) => AlertDialog(
+            title: Text('Stations of ${a.name}'),
+            content: SizedBox(
+              width: 400,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('The queues this staff member may see.'),
+                  for (final st in _stations)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: picked.contains('${st['station_id']}'),
+                      title: Text('${st['name']}'),
+                      onChanged: (v) => set(
+                        () => v == true ? picked.add('${st['station_id']}') : picked.remove('${st['station_id']}'),
+                      ),
+                    ),
+                ],
+              ),
             ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save stations')),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save stations')),
-          ],
         ),
       ),
     );

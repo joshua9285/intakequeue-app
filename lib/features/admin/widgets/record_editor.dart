@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
+import 'escape_closes.dart';
 
 /// The kinds of input an admin form can ask for.
 enum FieldKind { text, multiline, integer, decimal, flag, choice, time, date }
@@ -64,7 +65,7 @@ Future<DbRow?> showRecordForm(
   Future<void> Function(DbRow values)? onSave,
 }) => showDialog<DbRow>(
   context: context,
-  // A click beside the form must not throw away what was typed: only Cancel closes it.
+  // A click beside the form must not throw away what was typed: only Cancel or Esc closes it.
   barrierDismissible: false,
   builder: (_) => _RecordDialog(
     title: title,
@@ -104,6 +105,9 @@ class _RecordDialogState extends State<_RecordDialog> {
   String? _error;
   bool _saving = false;
 
+  /// True once anything was typed or picked, so Esc asks before throwing it away.
+  bool _changed = false;
+
   bool get _editing => widget.editing;
 
   @override
@@ -121,6 +125,9 @@ class _RecordDialogState extends State<_RecordDialog> {
         default:
           _text[f.key] = TextEditingController(text: start?.toString() ?? '');
       }
+    }
+    for (final c in _text.values) {
+      c.addListener(() => _changed = true);
     }
   }
 
@@ -206,32 +213,35 @@ class _RecordDialogState extends State<_RecordDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
-      title: Text(widget.title),
-      content: SizedBox(
-        width: 460,
-        child: SingleChildScrollView(
-          child: Form(
-            key: _form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final f in widget.fields) ...[_field(f), const SizedBox(height: 14)],
-                if (_error != null)
-                  Text(
-                    _error!,
-                    style: TextStyle(color: scheme.error, fontWeight: FontWeight.w600),
-                  ),
-              ],
+    return EscapeCloses(
+      hasChanges: () => _changed,
+      child: AlertDialog(
+        title: Text(widget.title),
+        content: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            child: Form(
+              key: _form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final f in widget.fields) ...[_field(f), const SizedBox(height: 14)],
+                  if (_error != null)
+                    Text(
+                      _error!,
+                      style: TextStyle(color: scheme.error, fontWeight: FontWeight.w600),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
+        actions: [
+          TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving…' : widget.saveLabel)),
+        ],
       ),
-      actions: [
-        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving…' : widget.saveLabel)),
-      ],
     );
   }
 
@@ -243,7 +253,10 @@ class _RecordDialogState extends State<_RecordDialog> {
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
           value: _picked[f.key] == true,
-          onChanged: (v) => setState(() => _picked[f.key] = v ?? false),
+          onChanged: (v) => setState(() {
+            _picked[f.key] = v ?? false;
+            _changed = true;
+          }),
           title: Text(f.label),
           subtitle: f.helper == null ? null : Text(f.helper!),
         );
@@ -252,7 +265,10 @@ class _RecordDialogState extends State<_RecordDialog> {
           label: f.required ? '${f.label} *' : f.label,
           value: _picked[f.key] as String?,
           items: f.choices,
-          onChanged: (v) => _picked[f.key] = v,
+          onChanged: (v) {
+            _picked[f.key] = v;
+            _changed = true;
+          },
           validator: (v) => f.required && v == null ? '${f.label}: choose one' : null,
         );
         // The dropdown has no helper line of its own.
@@ -309,6 +325,8 @@ class _RecordDialogState extends State<_RecordDialog> {
                   },
           ),
           validator: (v) => _check(f, v),
+          // Enter in a one-line field saves; in a multi-line field it starts a new line.
+          onFieldSubmitted: f.kind == FieldKind.multiline ? null : (_) => _saving ? null : _save(),
         );
     }
   }

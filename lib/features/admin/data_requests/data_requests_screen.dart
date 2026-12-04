@@ -5,6 +5,7 @@ import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
+import '../widgets/escape_closes.dart';
 import '../widgets/record_editor.dart';
 import 'copy_of_record.dart';
 import 'copy_of_record_form.dart';
@@ -391,57 +392,61 @@ class _EraseDialogState extends State<_EraseDialog> {
         ],
       ),
     );
-    return AlertDialog(
-      icon: Icon(Icons.delete_forever_outlined, color: scheme.error),
-      title: Text('Erase the personal details of ${widget.name} (${widget.number})?'),
-      content: SizedBox(
-        width: 480,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('This cannot be undone.', style: text.titleMedium?.copyWith(color: scheme.error)),
-              const SizedBox(height: 12),
-              list('Removed, for every linked record of this person', const [
-                'Name, birthdate, address, contact numbers and email',
-                'Guardian and other contact persons',
-                'Reasons typed for bookings and visits',
-                'The patient login, when no family member still uses it',
-                'Old and new values in the audit log',
-              ]),
-              list('Kept', const [
-                'Anonymous counts by barangay and service',
-                'Clinical notes, until the RHU data protection officer sets the rule',
-              ]),
-              TextField(
-                controller: _typed,
-                autofocus: true,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: 'Type the patient number to confirm',
-                  helperText: 'Type ${widget.number}',
+    // Esc closes it, asking first once something is typed; Enter never erases: only the red button does.
+    return EscapeCloses(
+      hasChanges: () => _typed.text.isNotEmpty || _note.text.trim().isNotEmpty,
+      child: AlertDialog(
+        icon: Icon(Icons.delete_forever_outlined, color: scheme.error),
+        title: Text('Erase the personal details of ${widget.name} (${widget.number})?'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('This cannot be undone.', style: text.titleMedium?.copyWith(color: scheme.error)),
+                const SizedBox(height: 12),
+                list('Removed, for every linked record of this person', const [
+                  'Name, birthdate, address, contact numbers and email',
+                  'Guardian and other contact persons',
+                  'Reasons typed for bookings and visits',
+                  'The patient login, when no family member still uses it',
+                  'Old and new values in the audit log',
+                ]),
+                list('Kept', const [
+                  'Anonymous counts by barangay and service',
+                  'Clinical notes, until the RHU data protection officer sets the rule',
+                ]),
+                TextField(
+                  controller: _typed,
+                  autofocus: true,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'Type the patient number to confirm',
+                    helperText: 'Type ${widget.number}',
+                  ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _note,
-                minLines: 2,
-                maxLines: 4,
-                decoration: const InputDecoration(labelText: 'Note (optional)'),
-              ),
-            ],
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _note,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(labelText: 'Note (optional)'),
+                ),
+              ],
+            ),
           ),
         ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
+            onPressed: _matches ? () => Navigator.pop(context, _note.text.trim()) : null,
+            child: const Text('Erase personal details'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
-          onPressed: _matches ? () => Navigator.pop(context, _note.text.trim()) : null,
-          child: const Text('Erase personal details'),
-        ),
-      ],
     );
   }
 }

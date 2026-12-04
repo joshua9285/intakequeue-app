@@ -4,6 +4,7 @@ import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
+import '../widgets/escape_closes.dart';
 import '../widgets/record_editor.dart';
 
 /// Possible duplicates (Fig. 16, step "Review flagged duplicates"). Owner: Jane Arianne A. Gaela.
@@ -111,27 +112,29 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     final keep = await showDialog<DbRow>(
       context: context,
       barrierDismissible: false,
-      builder: (c) => AlertDialog(
-        title: const Text('Link under one patient ID'),
-        content: SizedBox(
-          width: 480,
-          child: Text(
-            'Choose the record to keep. ${suggested['patient_no']} has ${visits(suggested)} and '
-            '${other['patient_no']} has ${visits(other)}, so keeping ${suggested['patient_no']} is suggested.\n\n'
-            'The other record is linked to it, its history moves with it, and the change is written to the audit log. '
-            'Nothing is deleted, but there is no undo on this page.\n\n'
-            'Check an ID first: a patient login on either record will open both.',
-            style: Theme.of(context).textTheme.bodyLarge,
+      builder: (c) => EscapeCloses(
+        child: AlertDialog(
+          title: const Text('Link under one patient ID'),
+          content: SizedBox(
+            width: 480,
+            child: Text(
+              'Choose the record to keep. ${suggested['patient_no']} has ${visits(suggested)} and '
+              '${other['patient_no']} has ${visits(other)}, so keeping ${suggested['patient_no']} is suggested.\n\n'
+              'The other record is linked to it, its history moves with it, and the change is written to the audit log. '
+              'Nothing is deleted, but there is no undo on this page.\n\n'
+              'Check an ID first: a patient login on either record will open both.',
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+            OutlinedButton(onPressed: () => Navigator.pop(c, other), child: Text('Keep ${other['patient_no']}')),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, suggested),
+              child: Text('Keep ${suggested['patient_no']} (suggested)'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          OutlinedButton(onPressed: () => Navigator.pop(c, other), child: Text('Keep ${other['patient_no']}')),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, suggested),
-            child: Text('Keep ${suggested['patient_no']} (suggested)'),
-          ),
-        ],
       ),
     );
     if (keep == null) return;

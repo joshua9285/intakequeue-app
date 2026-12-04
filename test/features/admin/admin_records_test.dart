@@ -143,6 +143,8 @@ void main() {
     await tap(t, find.text('Erase personal details…'));
     expect(find.text('Erase the personal details of Juan Cruz (P-0002)?'), findsOneWidget);
     expect(find.text('This cannot be undone.'), findsOneWidget);
+    final focused = FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<TextField>();
+    expect(focused?.decoration?.labelText, 'Type the patient number to confirm', reason: 'the confirm field has focus');
     final erase = find.widgetWithText(FilledButton, 'Erase personal details');
     expect(t.widget<FilledButton>(erase).onPressed, isNull);
     await t.enterText(find.widgetWithText(TextField, 'Type the patient number to confirm'), 'P-0001');
@@ -150,6 +152,14 @@ void main() {
     expect(t.widget<FilledButton>(erase).onPressed, isNull, reason: 'another patient number');
     await t.enterText(find.widgetWithText(TextField, 'Type the patient number to confirm'), 'p-0002');
     await t.pump();
+    // Enter never erases, and Esc asks first because something was typed.
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(source.calls, isEmpty);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.text('Discard your changes?'), findsOneWidget);
+    await tap(t, find.widgetWithText(TextButton, 'Cancel'));
     await tap(t, erase);
     expect(source.calls.single.$1, 'complete_privacy_request');
     expect(source.calls.single.$2, {'p_request_id': 2, 'p_notes': 'Identity checked: PhilHealth ID.'});
