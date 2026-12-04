@@ -587,6 +587,8 @@ const filipino = <String, String>{
   'Dark': 'Madilim',
   'Light or dark mode': 'Maliwanag o madilim na mode',
   'Back to the first page': 'Bumalik sa unang pahina',
+  'Back to top': 'Bumalik sa itaas',
+  'Show the whole map': 'Ipakita ang buong mapa',
   'Opening hours and services': 'Oras ng bukas at mga serbisyo',
   'Opening hours': 'Oras ng bukas',
   'Services': 'Mga serbisyo',
