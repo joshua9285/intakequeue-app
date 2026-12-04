@@ -21,10 +21,11 @@ Future<void> open(WidgetTester tester, FakeSession session, String location) asy
 void main() {
   testWidgets('landing page shows the two ways in', (tester) async {
     await open(tester, FakeSession(), Routes.landing);
-    expect(find.text('Enter as patient'), findsOneWidget);
-    await tester.ensureVisible(find.text('Enter as admin or staff'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Enter as admin or staff'));
+    expect(find.text('For patients'), findsOneWidget);
+    expect(find.text('For RHU staff'), findsOneWidget);
+    // The footer has the same links further down; the first ones are in the hero.
+    expect(find.text('Patient log in'), findsWidgets);
+    await tester.tap(find.text('Admin and staff log in').first);
     await tester.pumpAndSettle();
     expect(find.text('Admin / Staff log in'), findsOneWidget);
   });
@@ -69,9 +70,52 @@ void main() {
   testWidgets('a health worker does not see the desk or admin menus', (tester) async {
     await open(tester, FakeSession(staffSession(StaffRole.healthWorker)), Routes.staff);
     expect(find.text('My station'), findsOneWidget);
-    expect(find.text('Possible trends'), findsOneWidget);
     expect(find.text('Front desk'), findsNothing);
-    expect(find.text('Staff accounts'), findsNothing);
+    // Only the work areas the role can open, and only the pages of the open area.
+    expect(find.text('Records'), findsNothing);
+    expect(find.text('Admin'), findsNothing);
+    expect(find.text('Possible trends'), findsNothing);
+    await tester.tap(find.text('Reports'));
+    await tester.pumpAndSettle();
+    expect(find.text('Possible trends'), findsOneWidget);
+    expect(find.text('My station'), findsNothing);
+  });
+
+  testWidgets('landing shows the live queue numbers, never a name', (tester) async {
+    await open(tester, FakeSession(), Routes.landing);
+    expect(find.text('Now serving'), findsOneWidget);
+    expect(find.text('B-030'), findsOneWidget);
+    expect(find.textContaining('Sample numbers'), findsOneWidget);
+    expect(find.textContaining('Patient 1'), findsNothing);
+  });
+
+  testWidgets('every staff page is in a work area, and no area is longer than a screen', (tester) async {
+    await open(tester, FakeSession(staffSession(StaffRole.admin)), Routes.desk);
+    for (final (area, page) in const [
+      ('Reports', 'Barangay map'),
+      ('Records', 'Data requests'),
+      ('Admin', 'Simulated data'),
+      ('Queue', 'Close the day'),
+    ]) {
+      await tester.tap(find.text(area).first);
+      await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(find.text(page).first).dy, lessThan(900), reason: area);
+    }
+  });
+
+  testWidgets('on a phone the staff menu shows the same areas, and log out', (tester) async {
+    await open(tester, FakeSession(staffSession(StaffRole.admin)), Routes.desk);
+    tester.view.physicalSize = const Size(360, 740);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Records'));
+    await tester.pumpAndSettle();
+    expect(find.text('Front desk').hitTestable(), findsNothing);
+    await tester.tap(find.text('Patient records'));
+    await tester.pumpAndSettle();
+    expect(find.text('Patient records'), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('front desk staff are stopped at admin pages', (tester) async {
@@ -83,12 +127,12 @@ void main() {
     final session = FakeSession(staffSession(StaffRole.admin));
     await open(tester, session, Routes.admin);
     expect(find.text('Admin'), findsWidgets);
-    await tester.tap(find.byTooltip('Log out'));
+    await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Stay logged in'));
     await tester.pumpAndSettle();
     expect(session.snapshot.staff, isNotNull);
-    await tester.tap(find.byTooltip('Log out'));
+    await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('confirm-log-out')));
     await tester.pumpAndSettle();
