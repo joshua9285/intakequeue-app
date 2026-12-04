@@ -162,6 +162,7 @@ Write what you did, what you expected and what happened. Add a screenshot name i
 |---|---|---|---|---|---|---|---|---|
 | 1 | 4 | Front desk | Walk-in, ticked PWD, typed only a letter in PWD ID no. | Refused: a PWD ID needs digits | Accepted, and the PWD priority can be given (`card_check.dart` only checks that it is not empty; PhilHealth no. likely the same) | Major | Mark | Fixed 4 Dec: at least 6 digits, PWD priority only then. PhilHealth already had a 12-digit rule. |
 | 2 | 4 | Front desk | Walk-in, opened the Service dropdown | Services in an easy-to-find order (alphabetical) | Not alphabetical (looks sorted by queue letter) | Minor | Mark | Fixed 4 Dec: desk service lists sorted by name. |
-| 3 | | | | | | | | |
+| 3 | 2 | Not logged in | Opened `/display` (all stations) while B-001 was in service at PhilHealth/Assessment (4 Dec) | The number being served is visible, as on the first page's live box ("In service B-001") | The station shows "Now serving —": the board only shows numbers being called, not in service. Decide: show in-service numbers there, or call the line "Now calling" | Minor | Jane | |
+| 4 | | | | | | | | |
 
 Send the filled log to Jane; fixes are made in small pull requests, then the failing lines are run again until every box is ticked.
