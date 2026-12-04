@@ -196,6 +196,7 @@ class _SimulatedDataScreenState extends State<SimulatedDataScreen> with LookupLo
           canDelete: true,
           note: 'Every dataset here is simulated. Turn one off to stop the prediction panel from using it.',
           emptyText: 'No simulated dataset yet. Paste one below.',
+          itemName: (r) => 'dataset "${r['name']}"',
           columns: [
             RecordColumn('Name', (r) => '${r['name']} (simulated)'),
             RecordColumn('Kind', (r) => r['kind'] == 'visits' ? 'Visits' : 'Weekly counts'),

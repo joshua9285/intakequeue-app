@@ -55,6 +55,7 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
             orderBy: const ['sort_order', 'name'],
             addLabel: 'Add a service',
             note: 'A service with records cannot be deleted. Untick Active to hide it instead.',
+            itemName: (r) => '${r['name']}',
             columns: [
               RecordColumn('Code', (r) => '${r['service_id']}'),
               RecordColumn('Queue letter', (r) => '${r['queue_prefix']}'),
@@ -127,6 +128,9 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
             canDelete: true,
             note: 'Patients pass the stations in step order and keep one queue number. An optional step can be closed as Not needed.',
             emptyText: 'No steps yet. Add the stations a service passes through.',
+            itemName: (r) =>
+                'step ${r['step_order']} (${nameIn(lookups!['stations']!, 'station_id', r['station_id'])}) '
+                'of ${nameIn(lookups!['services']!, 'service_id', r['service_id'])}',
             columns: [
               RecordColumn('Service', (r) => nameIn(lookups!['services']!, 'service_id', r['service_id'])),
               RecordColumn('Step', (r) => '${r['step_order']}'),

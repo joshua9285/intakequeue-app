@@ -29,6 +29,7 @@ class DataRequestsScreen extends StatefulWidget {
 class _DataRequestsScreenState extends State<DataRequestsScreen> {
   List<DbRow>? _requests;
   Map<Object?, String> _names = {};
+  Map<Object?, String> _numbers = {};
   String? _error;
   bool _showClosed = false;
 
@@ -65,6 +66,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
                 ? 'Erased record ${p['patient_no']}'
                 : [p['first_name'], p['last_name']].where((x) => x != null).join(' '),
         };
+        _numbers = {for (final p in patients) p['id']: '${p['patient_no']}'};
         _error = null;
       });
     } on AdminException catch (e) {
@@ -76,14 +78,34 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
 
   void _say(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
+  /// The kinds of ID an admin may check. Only the kind is kept, never the ID number.
+  static const _idKinds = [
+    ('PhilHealth ID', 'PhilHealth ID'),
+    ('National ID (PhilSys)', 'National ID (PhilSys)'),
+    ('Senior citizen ID', 'Senior citizen ID'),
+    ('PWD ID', 'PWD ID'),
+    ('Other government ID', 'Other government ID'),
+    ('Barangay certificate', 'Barangay certificate'),
+    ('Birth certificate of the child', 'Birth certificate of the child (parent or guardian)'),
+  ];
+
   Future<void> _verify(DbRow r) async {
-    final ok = await confirmAction(
+    final v = await showRecordForm(
       context,
-      'Verify identity',
-      'Check an ID of ${r['requested_by_name']} (the patient, or the parent or guardian) before going on. Nothing is changed until identity is verified.',
-      yes: 'Identity verified',
+      title: 'Verify identity of ${r['requested_by_name']}',
+      saveLabel: 'Identity verified',
+      fields: [
+        FieldSpec(
+          'id_kind',
+          'ID that was checked',
+          kind: FieldKind.choice,
+          required: true,
+          choices: _idKinds,
+          helper: 'Check the ID of the patient, or of the parent or guardian, in person. Only the kind of ID is saved, not its number. Nothing else changes until identity is verified.',
+        ),
+      ],
     );
-    if (!ok) return;
+    if (v == null) return;
     await _save(
       () => widget.source.update(
         'data_privacy_requests',
@@ -92,10 +114,17 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
           'status': 'identity_verified',
           'identity_verified_by': widget.source.userId,
           'identity_verified_at': DateTime.now().toUtc().toIso8601String(),
+          'notes': 'Identity checked: ${v['id_kind']}.',
         },
       ),
       'Identity verified.',
     );
+  }
+
+  /// Completing a request replaces its note, so the identity check is kept in front of the new note.
+  String? _withEarlierNote(DbRow r, Object? note) {
+    final parts = [r['notes'], note].where((x) => x != null && '$x'.trim().isNotEmpty).map((x) => '$x'.trim());
+    return parts.isEmpty ? null : parts.join(' ');
   }
 
   String _effect(Object? type) => switch (type) {
@@ -107,16 +136,40 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
   };
 
   Future<void> _complete(DbRow r) async {
+    if (r['request_type'] == 'erase_data') return _erase(r);
     final note = await showRecordForm(
       context,
-      title: '${_types[r['request_type']]}: complete',
+      title: 'Complete: ${_types[r['request_type']]}',
       saveLabel: 'Complete request',
       fields: [FieldSpec('note', 'Note (optional)', kind: FieldKind.multiline, helper: _effect(r['request_type']))],
-      onSave: (v) => widget.source.rpc('complete_privacy_request', {'p_request_id': r['id'], 'p_notes': v['note']}),
+      onSave: (v) => widget.source.rpc('complete_privacy_request', {
+        'p_request_id': r['id'],
+        'p_notes': _withEarlierNote(r, v['note']),
+      }),
     );
     if (note == null || !mounted) return;
     _say('Request completed.');
     await _load();
+  }
+
+  /// Erasing cannot be undone, so it has its own dialog: it names the patient, says what goes and what stays,
+  /// and stays locked until the admin types the patient number.
+  Future<void> _erase(DbRow r) async {
+    final name = _names[r['patient_id']] ?? 'this patient';
+    final number = _numbers[r['patient_id']] ?? '';
+    final note = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _EraseDialog(name: name, number: number),
+    );
+    if (note == null) return;
+    await _save(
+      () => widget.source.rpc('complete_privacy_request', {
+        'p_request_id': r['id'],
+        'p_notes': _withEarlierNote(r, note),
+      }),
+      'Personal details of $number erased.',
+    );
   }
 
   /// Gathers what an admin may read about the patient and shows it as a form that can be copied as text (RA 10173 access).
@@ -250,12 +303,17 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
   }
 
   Widget _card(DbRow r, TextTheme text, ColorScheme scheme) {
+    final open = r['status'] == 'received' || r['status'] == 'identity_verified';
     final status = '${r['status']}';
     final at = DateTime.tryParse('${r['requested_at']}')?.toLocal();
     return SectionCard(
       title: '${_types[r['request_type']] ?? r['request_type']}',
       children: [
-        InfoRow('Patient', _names[r['patient_id']] ?? 'Record ${r['patient_id']}'),
+        InfoRow(
+          'Patient',
+          '${_names[r['patient_id']] ?? 'Record ${r['patient_id']}'}'
+              '${_numbers[r['patient_id']] == null ? '' : ' (${_numbers[r['patient_id']]})'}',
+        ),
         InfoRow(
           'Asked by',
           '${r['requested_by_name']}${r['requested_by_relationship'] == null ? '' : ' (${r['requested_by_relationship']})'}',
@@ -263,7 +321,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
         InfoRow('Received', at == null ? '' : '${Fmt.date(at)}, ${Fmt.time(at)}'),
         InfoRow('Status', _statuses[status] ?? status),
         if (r['notes'] != null) InfoRow('Note', '${r['notes']}'),
-        if (status == 'received' || status == 'identity_verified') ...[
+        if (open) ...[
           const SizedBox(height: 8),
           Text(_effect(r['request_type']), style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(height: 12),
@@ -276,12 +334,113 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
               else ...[
                 if (r['request_type'] == 'copy_of_data')
                   OutlinedButton(onPressed: () => _viewCopy(r), child: const Text('View copy')),
-                FilledButton(onPressed: () => _complete(r), child: const Text('Complete request')),
+                if (r['request_type'] == 'erase_data')
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
+                    onPressed: () => _complete(r),
+                    icon: const Icon(Icons.delete_forever_outlined),
+                    label: const Text('Erase personal details…'),
+                  )
+                else
+                  FilledButton(onPressed: () => _complete(r), child: const Text('Complete request')),
               ],
               OutlinedButton(onPressed: () => _decline(r), child: const Text('Decline with a note')),
             ],
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// The last step of a "Delete my data" request. Returns the admin's note ('' when none),
+/// or null when cancelled. Erase stays locked until the patient number is typed.
+class _EraseDialog extends StatefulWidget {
+  const _EraseDialog({required this.name, required this.number});
+
+  final String name, number;
+
+  @override
+  State<_EraseDialog> createState() => _EraseDialogState();
+}
+
+class _EraseDialogState extends State<_EraseDialog> {
+  final _typed = TextEditingController();
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  bool get _matches => _typed.text.trim().toUpperCase() == widget.number.toUpperCase();
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    Widget list(String heading, List<String> items) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(heading, style: text.titleSmall),
+          for (final i in items) Text('•  $i', style: text.bodyMedium),
+        ],
+      ),
+    );
+    return AlertDialog(
+      icon: Icon(Icons.delete_forever_outlined, color: scheme.error),
+      title: Text('Erase the personal details of ${widget.name} (${widget.number})?'),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('This cannot be undone.', style: text.titleMedium?.copyWith(color: scheme.error)),
+              const SizedBox(height: 12),
+              list('Removed, for every linked record of this person', const [
+                'Name, birthdate, address, contact numbers and email',
+                'Guardian and other contact persons',
+                'Reasons typed for bookings and visits',
+                'The patient login, when no family member still uses it',
+                'Old and new values in the audit log',
+              ]),
+              list('Kept', const [
+                'Anonymous counts by barangay and service',
+                'Clinical notes, until the RHU data protection officer sets the rule',
+              ]),
+              TextField(
+                controller: _typed,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'Type the patient number to confirm',
+                  helperText: 'Type ${widget.number}',
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _note,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: 'Note (optional)'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
+          onPressed: _matches ? () => Navigator.pop(context, _note.text.trim()) : null,
+          child: const Text('Erase personal details'),
+        ),
       ],
     );
   }

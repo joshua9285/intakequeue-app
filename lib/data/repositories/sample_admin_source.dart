@@ -228,6 +228,16 @@ Map<String, List<DbRow>> _sample() => {
       'requested_by_relationship': 'Self',
       'requested_at': '2026-11-30T03:00:00Z',
     },
+    {
+      'id': 2,
+      'patient_id': 2,
+      'request_type': 'erase_data',
+      'status': 'identity_verified',
+      'requested_by_name': 'Sample Cruz',
+      'requested_by_relationship': 'Parent',
+      'requested_at': '2026-12-01T05:00:00Z',
+      'notes': 'Identity checked: PhilHealth ID.',
+    },
   ],
   'audit_logs': [
     {

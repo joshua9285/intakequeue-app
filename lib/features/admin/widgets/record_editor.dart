@@ -245,12 +245,28 @@ class _RecordDialogState extends State<_RecordDialog> {
           subtitle: f.helper == null ? null : Text(f.helper!),
         );
       case FieldKind.choice:
-        return AppDropdown<String>(
+        final dropdown = AppDropdown<String>(
           label: f.required ? '${f.label} *' : f.label,
           value: _picked[f.key] as String?,
           items: f.choices,
           onChanged: (v) => _picked[f.key] = v,
           validator: (v) => f.required && v == null ? 'Required' : null,
+        );
+        // The dropdown has no helper line of its own.
+        if (f.helper == null) return dropdown;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            dropdown,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Text(
+                f.helper!,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+            ),
+          ],
         );
       default:
         return TextFormField(
@@ -338,12 +354,17 @@ class RecordSection extends StatefulWidget {
     this.initialForAdd,
     this.onChanged,
     this.extraActions,
+    this.itemName,
   });
 
   final AdminSource source;
   final String title;
   final String table;
   final List<RecordColumn> columns;
+
+  /// The words that name one row in "Edit …" and "Delete …?", like "Vital Signs" or
+  /// "step 2 (Assessment) of General Consultation". Without it the first column is used.
+  final String Function(DbRow row)? itemName;
 
   /// Evaluated each time the form opens, so lists loaded elsewhere are current.
   final List<FieldSpec> Function() fields;
@@ -407,10 +428,12 @@ class RecordSectionState extends State<RecordSection> {
 
   DbRow _key(DbRow r) => {for (final k in widget.keyColumns) k: r[k]};
 
+  String _name(DbRow r) => widget.itemName?.call(r) ?? widget.columns.first.cell(r);
+
   Future<void> _edit(DbRow? row) async {
     final saved = await showRecordForm(
       context,
-      title: row == null ? widget.addLabel : 'Edit ${widget.title.toLowerCase()}',
+      title: row == null ? widget.addLabel : 'Edit ${_name(row)}',
       fields: widget.fields(),
       initial: row ?? widget.initialForAdd?.call(),
       editing: row != null,
@@ -425,10 +448,11 @@ class RecordSectionState extends State<RecordSection> {
   }
 
   Future<void> _delete(DbRow row) async {
+    final name = _name(row);
     final sure = await confirmAction(
       context,
-      'Delete this record?',
-      'It cannot be undone.',
+      'Delete $name?',
+      'It is removed from ${widget.title}. This cannot be undone.',
       yes: 'Delete',
       danger: true,
     );
@@ -436,6 +460,7 @@ class RecordSectionState extends State<RecordSection> {
     try {
       await widget.source.delete(widget.table, _key(row));
       if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Deleted $name.')));
       await reload();
       widget.onChanged?.call();
     } on AdminException catch (e) {

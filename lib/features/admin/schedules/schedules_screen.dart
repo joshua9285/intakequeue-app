@@ -19,6 +19,12 @@ const _weekdays = [
 String _day(Object? n) => _weekdays.where((d) => d.$1 == '$n').firstOrNull?.$2 ?? '$n';
 String _clock(Object? t) => t == null ? '' : Fmt.clock('$t');
 
+/// "2026-12-25" -> "25 Dec 2026"
+String _date(Object? d) {
+  final parsed = DateTime.tryParse('$d');
+  return parsed == null ? '$d' : Fmt.date(parsed);
+}
+
 /// Schedules and slots (Fig. 16). Owner: Jane Arianne A. Gaela.
 ///
 /// Weekly schedule of each service, its bookable time slots, changes on one date, RHU hours and holidays.
@@ -86,6 +92,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             note: 'The days and hours a service runs, and how many walk-ins it takes each day.',
             initialForAdd: () => {'is_active': true, 'effective_from': rhuDateText()},
             onChanged: loadLookups,
+            itemName: (r) => _scheduleName(r['id']),
             columns: [
               RecordColumn('Service', (r) => nameIn(lookups!['services']!, 'service_id', r['service_id'])),
               RecordColumn('Day', (r) => _day(r['weekday'])),
@@ -140,6 +147,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             initialForAdd: () => {'is_active': true},
             onChanged: loadLookups,
             emptyText: 'No slots yet. Add a weekly schedule first, then its slots.',
+            itemName: (r) => 'the ${_clock(r['starts_at'])} to ${_clock(r['ends_at'])} slot',
             columns: [
               RecordColumn('Schedule', (r) => _scheduleName(r['schedule_id'])),
               RecordColumn('From', (r) => _clock(r['starts_at'])),
@@ -180,6 +188,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             canDelete: true,
             note: 'Close one slot, or change its places, on one date only, for example when there is no doctor that morning. Whole-day closures go under Hours and holidays.',
             emptyText: 'No changes. Every slot runs as scheduled.',
+            itemName: (r) => 'the change on ${_date(r['slot_date'])} (${_slotName(r['slot_id'])})',
             columns: [
               RecordColumn('Slot', (r) => _slotName(r['slot_id'])),
               RecordColumn('Date', (r) => '${r['slot_date']}'),
@@ -257,6 +266,9 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             canDelete: true,
             note: 'A holiday or closure applies to the whole RHU, unless one service is chosen.',
             emptyText: 'No holidays or closures recorded.',
+            itemName: (r) =>
+                '${(_types.where((t) => t.$1 == r['exception_type']).firstOrNull?.$2 ?? 'closure').toLowerCase()} '
+                'on ${_date(r['exception_date'])}',
             columns: [
               RecordColumn('Date', (r) => '${r['exception_date']}'),
               RecordColumn(

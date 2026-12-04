@@ -63,24 +63,56 @@ void main() {
 
   testWidgets('duplicates: linking keeps one record and links the other, nothing is deleted', (t) async {
     final source = await open(t, Routes.adminDuplicates);
+    // Contact numbers match; the barangays do not, so they are marked.
+    expect(find.text('Zone 1 (differs)'), findsOneWidget);
     await tap(t, button('Same person: link under one patient ID'));
-    await tap(t, button('Keep P-0001'));
+    // Both records have one visit, so the older one is suggested.
+    expect(find.textContaining('there is no undo on this page'), findsOneWidget);
+    await tap(t, button('Keep P-0001 (suggested)'));
     final patients = await source.rows('patients');
     expect(patients.length, 3);
     expect(patients.firstWhere((p) => p['id'] == 2)['merged_into_patient_id'], 1);
     expect((await source.rows('patient_duplicate_flags')).single['status'], 'linked');
   });
 
-  testWidgets('privacy request: identity is verified before it can be completed', (t) async {
+  testWidgets('privacy request: identity is verified, with the kind of ID, before it can be completed', (t) async {
     final source = await open(t, Routes.adminDataRequests);
     expect(find.text('Complete request'), findsNothing);
     await tap(t, button('Verify identity'));
     await tap(t, button('Identity verified'));
-    expect((await source.rows('data_privacy_requests')).single['status'], 'identity_verified');
+    expect(find.text('Required'), findsOneWidget, reason: 'the kind of ID must be chosen');
+    await tap(t, find.byType(DropdownMenuFormField<String>));
+    await tap(t, find.text('PhilHealth ID').last);
+    await tap(t, button('Identity verified'));
+    final request = (await source.rows('data_privacy_requests')).firstWhere((r) => r['id'] == 1);
+    expect(request['status'], 'identity_verified');
+    expect(request['notes'], 'Identity checked: PhilHealth ID.');
     await tap(t, button('Complete request'));
+    await t.enterText(find.widgetWithText(TextFormField, 'Note (optional)'), 'Done at the desk.');
     await tap(t, button('Complete request').last);
     expect(source.calls.single.$1, 'complete_privacy_request');
     expect(source.calls.single.$2['p_request_id'], 1);
+    // The identity check stays in the note.
+    expect(source.calls.single.$2['p_notes'], 'Identity checked: PhilHealth ID. Done at the desk.');
+  });
+
+  testWidgets('privacy request: erasing names the patient and stays locked until the patient number is typed', (
+    t,
+  ) async {
+    final source = await open(t, Routes.adminDataRequests);
+    await tap(t, find.text('Erase personal details…'));
+    expect(find.text('Erase the personal details of Juan Cruz (P-0002)?'), findsOneWidget);
+    expect(find.text('This cannot be undone.'), findsOneWidget);
+    final erase = find.widgetWithText(FilledButton, 'Erase personal details');
+    expect(t.widget<FilledButton>(erase).onPressed, isNull);
+    await t.enterText(find.widgetWithText(TextField, 'Type the patient number to confirm'), 'P-0001');
+    await t.pump();
+    expect(t.widget<FilledButton>(erase).onPressed, isNull, reason: 'another patient number');
+    await t.enterText(find.widgetWithText(TextField, 'Type the patient number to confirm'), 'p-0002');
+    await t.pump();
+    await tap(t, erase);
+    expect(source.calls.single.$1, 'complete_privacy_request');
+    expect(source.calls.single.$2, {'p_request_id': 2, 'p_notes': 'Identity checked: PhilHealth ID.'});
   });
 
   testWidgets('audit log shows entries and hides clinical values', (t) async {

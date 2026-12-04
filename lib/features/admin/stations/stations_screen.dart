@@ -34,6 +34,7 @@ class StationsScreen extends StatelessWidget {
         addLabel: 'Add a station',
         note: 'Deactivate a station instead of deleting it, so past visits keep their history. Which services pass through a station is set on Services and routes.',
         initialForAdd: () => {'servers': 1, 'is_active': true, 'status': 'to_confirm'},
+        itemName: (r) => '${r['name']}',
         columns: [
           RecordColumn('Order', (r) => '${r['step_order']}'),
           RecordColumn('Code', (r) => '${r['station_id']}'),

@@ -49,6 +49,7 @@ class _ListsScreenState extends State<ListsScreen> with LookupLoader {
           addLabel: 'Add a group',
           note: 'Senior citizen, person with disability and pregnant. Children are not a priority group. Staff confirm priority at the desk; the ages here are only hints.',
           initialForAdd: () => {'is_active': true, 'status': 'to_confirm'},
+          itemName: (r) => '${r['label']}',
           columns: [
             RecordColumn('Code', (r) => '${r['priority_group_code']}'),
             RecordColumn('Group', (r) => '${r['label']}'),
@@ -87,6 +88,7 @@ class _ListsScreenState extends State<ListsScreen> with LookupLoader {
           addLabel: 'Add a category',
           note: 'Health staff choose one at Consultation. The prediction panel counts cases by these categories.',
           initialForAdd: () => {'is_active': true},
+          itemName: (r) => '${r['disease_condition']}',
           columns: [
             RecordColumn('Code', (r) => '${r['morbidity_id']}'),
             RecordColumn('No.', (r) => '${r['fhsis_no']}'),
@@ -126,6 +128,7 @@ class _ListsScreenState extends State<ListsScreen> with LookupLoader {
           addLabel: 'Add a barangay',
           note: '23 barangays of Luisiana plus Outside Luisiana. Used on registration and on the barangay map.',
           initialForAdd: () => {'is_active': true},
+          itemName: (r) => '${r['barangay_name']}',
           columns: [
             RecordColumn('PSGC code', (r) => '${r['psgc10']}'),
             RecordColumn('Barangay', (r) => '${r['barangay_name']}'),

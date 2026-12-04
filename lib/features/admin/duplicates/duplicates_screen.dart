@@ -103,37 +103,54 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
   Future<void> _link(DbRow flag) async {
     final a = _patients[flag['patient_id']], b = _patients[flag['possible_match_id']];
     if (a == null || b == null) return;
-    // The record kept is the one with more history, unless the admin picks the other.
+    // The suggested record to keep is the one with more visits; on a tie, the older record.
+    final visitsA = _visitCounts[a['id']] ?? 0, visitsB = _visitCounts[b['id']] ?? 0;
+    final suggested = visitsB > visitsA ? b : a;
+    final other = identical(suggested, a) ? b : a;
+    String visits(DbRow p) => '${_visitCounts[p['id']] ?? 0} visit${_visitCounts[p['id']] == 1 ? '' : 's'}';
     final keep = await showDialog<DbRow>(
       context: context,
+      barrierDismissible: false,
       builder: (c) => AlertDialog(
         title: const Text('Link under one patient ID'),
-        content: Text(
-          'Choose the record to keep. The other is linked to it, its history moves with it, and the change is written to the audit log. Nothing is deleted.\n\n'
-          'Check an ID first: a patient login on either record will open both.',
-          style: Theme.of(context).textTheme.bodyLarge,
+        content: SizedBox(
+          width: 480,
+          child: Text(
+            'Choose the record to keep. ${suggested['patient_no']} has ${visits(suggested)} and '
+            '${other['patient_no']} has ${visits(other)}, so keeping ${suggested['patient_no']} is suggested.\n\n'
+            'The other record is linked to it, its history moves with it, and the change is written to the audit log. '
+            'Nothing is deleted, but there is no undo on this page.\n\n'
+            'Check an ID first: a patient login on either record will open both.',
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          OutlinedButton(onPressed: () => Navigator.pop(c, b), child: Text('Keep ${b['patient_no']}')),
-          FilledButton(onPressed: () => Navigator.pop(c, a), child: Text('Keep ${a['patient_no']}')),
+          OutlinedButton(onPressed: () => Navigator.pop(c, other), child: Text('Keep ${other['patient_no']}')),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, suggested),
+            child: Text('Keep ${suggested['patient_no']} (suggested)'),
+          ),
         ],
       ),
     );
     if (keep == null) return;
-    final other = identical(keep, a) ? b : a;
+    final linked = identical(keep, a) ? b : a;
     await _decide(
       flag,
       'linked',
       'Linked to ${keep['patient_no']}',
       alsoUpdatePatient: {'merged_into_patient_id': keep['id']},
-      patientId: other['id'],
+      patientId: linked['id'],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final flags = _flags;
+    final missing = flags
+        ?.where((f) => _patients[f['patient_id']] == null || _patients[f['possible_match_id']] == null)
+        .length;
     return AdminPage(
       source: widget.source,
       title: 'Possible duplicates',
@@ -145,20 +162,23 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
           const PageLoading()
         else if (flags.isEmpty)
           const PageBanner('No possible duplicates are waiting for review.', icon: Icons.check_circle_outline)
-        else
+        else ...[
+          if (missing! > 0)
+            PageBanner(
+              '$missing flagged ${missing == 1 ? 'pair cannot' : 'pairs cannot'} be shown because one of the records '
+              'is no longer available (for example, erased on request).',
+              icon: Icons.info_outline,
+            ),
           for (final f in flags)
             if (_patients[f['patient_id']] != null && _patients[f['possible_match_id']] != null)
               SectionCard(
-                title: 'Flagged ${_date(f['detected_at'])}',
+                title: '${_fullName(_patients[f['patient_id']]!)} · flagged ${_date(f['detected_at'])}',
                 children: [
                   LayoutBuilder(
                     builder: (context, box) {
-                      final left = _Record(_patients[f['patient_id']]!, _barangays, _visitCounts[f['patient_id']] ?? 0);
-                      final right = _Record(
-                        _patients[f['possible_match_id']]!,
-                        _barangays,
-                        _visitCounts[f['possible_match_id']] ?? 0,
-                      );
+                      final a = _patients[f['patient_id']]!, b = _patients[f['possible_match_id']]!;
+                      final left = _Record(a, b, _barangays, _visitCounts[f['patient_id']] ?? 0);
+                      final right = _Record(b, a, _barangays, _visitCounts[f['possible_match_id']] ?? 0);
                       return box.maxWidth < 640
                           ? Column(children: [left, const SizedBox(height: 12), right])
                           : Row(
@@ -188,6 +208,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
                   ),
                 ],
               ),
+        ],
       ],
     );
   }
@@ -198,23 +219,27 @@ String _date(Object? iso) {
   return d == null ? '' : Fmt.date(d);
 }
 
-/// One record of the pair, with the details that help decide.
-class _Record extends StatelessWidget {
-  const _Record(this.p, this.barangays, this.visits);
+String _fullName(DbRow p) => [
+  p['first_name'],
+  p['middle_name'],
+  p['last_name'],
+  p['suffix'],
+].where((x) => x != null && '$x'.isNotEmpty).join(' ');
 
-  final DbRow p;
+/// One record of the pair, with the details that help decide. Details that differ from [other] are marked.
+class _Record extends StatelessWidget {
+  const _Record(this.p, this.other, this.barangays, this.visits);
+
+  final DbRow p, other;
   final Map<Object?, String> barangays;
   final int visits;
 
   @override
   Widget build(BuildContext context) {
-    final name = [
-      p['first_name'],
-      p['middle_name'],
-      p['last_name'],
-      p['suffix'],
-    ].where((x) => x != null && '$x'.isNotEmpty).join(' ');
+    final name = _fullName(p);
     final born = DateTime.tryParse('${p['birthdate']}');
+    // "Zone 1 (differs)": the words carry it, so it is not color alone.
+    String mark(String key, String value) => p[key] == other[key] ? value : '$value (differs)';
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -226,9 +251,9 @@ class _Record extends StatelessWidget {
         children: [
           Text(name, style: Theme.of(context).textTheme.titleMedium),
           InfoRow('Patient no.', '${p['patient_no']}'),
-          InfoRow('Birthdate', born == null ? '' : Fmt.date(born)),
-          InfoRow('Barangay', barangays[p['barangay_psgc10']] ?? '—'),
-          InfoRow('Contact', '${p['contact_number'] ?? '—'}'),
+          InfoRow('Birthdate', mark('birthdate', born == null ? '' : Fmt.date(born))),
+          InfoRow('Barangay', mark('barangay_psgc10', barangays[p['barangay_psgc10']] ?? '—')),
+          InfoRow('Contact', mark('contact_number', '${p['contact_number'] ?? '—'}')),
           InfoRow('Visits', '$visits'),
         ],
       ),

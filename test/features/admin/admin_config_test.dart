@@ -31,6 +31,12 @@ Future<void> tapButton(WidgetTester t, String label) async {
   await t.pumpAndSettle();
 }
 
+Future<void> tap(WidgetTester t, Finder f) async {
+  await t.ensureVisible(f.first);
+  await t.tap(f.first);
+  await t.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() async {
     await (FontLoader('Familjen')..addFont(rootBundle.load('assets/fonts/FamiljenGrotesk.ttf'))).load();
@@ -66,6 +72,18 @@ void main() {
     expect(saved.single['queue_prefix'], 'D');
     expect(saved.single['is_online_bookable'], isTrue);
     expect(find.text('Dental'), findsOneWidget);
+  });
+
+  testWidgets('deleting a route step names it, then says it was deleted', (t) async {
+    final source = await open(t, Routes.adminServices);
+    await tapButton(t, 'Delete');
+    expect(find.text('Delete step 1 (Vital Signs) of General Consultation?'), findsOneWidget);
+    await tapButton(t, 'Cancel');
+    expect((await source.rows('service_stations')).length, 12);
+    await tapButton(t, 'Delete');
+    await tap(t, find.widgetWithText(FilledButton, 'Delete'));
+    expect((await source.rows('service_stations')).length, 11);
+    expect(find.text('Deleted step 1 (Vital Signs) of General Consultation.'), findsOneWidget);
   });
 
   testWidgets('Stations page shows the four RHU stations in order', (t) async {
