@@ -51,6 +51,11 @@ abstract class AdminSource {
   Future<void> update(String table, DbRow key, DbRow values);
 
   Future<void> delete(String table, DbRow key);
+
+  /// A new temporary password for the patient account of [patientId], for a patient who forgot theirs and has no
+  /// email to reset it with. Made by the `patient-password` Edge Function, which checks the caller is front desk
+  /// or admin and writes the audit log. Returned once, to be told to the patient in person.
+  Future<String> temporaryPassword(int patientId);
 }
 
 /// The real source: Supabase tables under admin-only RLS.
@@ -129,6 +134,23 @@ class SupabaseAdminSource implements AdminSource {
     }
     await query;
   });
+
+  @override
+  Future<String> temporaryPassword(int patientId) async {
+    try {
+      final response = await _client.functions.invoke('patient-password', body: {'patient_id': patientId});
+      return (response.data as Map)['temporary_password'] as String;
+    } on FunctionException catch (e) {
+      final code = e.details is Map ? (e.details as Map)['error'] : null;
+      throw AdminException(switch (code) {
+        'no_account' => 'This patient has no account of their own to log in with.',
+        'not_allowed' || 'not_logged_in' => 'Only front desk staff and admins can give a temporary password.',
+        _ => 'A temporary password could not be made right now. Please try again.',
+      });
+    } catch (_) {
+      throw const AdminException('A temporary password could not be made. Check your internet connection and try again.');
+    }
+  }
 
   Future<T> _run<T>(Future<T> Function() action) async {
     try {

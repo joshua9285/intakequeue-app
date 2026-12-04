@@ -1,0 +1,4 @@
+# Netlify (docs/deploy/netlify.md). Flutter copies this file into build/web.
+# The app's pages live after "#/" (for example /#/display), so a plain path such as /display would be "Page not found".
+# Serve the app instead; Netlify only uses this when no real file has that name, so the app's own files are unaffected.
+/*    /index.html   200

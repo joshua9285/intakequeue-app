@@ -202,6 +202,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           context.tr('Never share the link. RHU staff will never ask for your password.'),
           style: text.bodySmall,
         ),
+        const SizedBox(height: 16),
+        Text(context.tr('No email on your account?'), style: text.titleSmall),
+        const SizedBox(height: 4),
+        Text(
+          context.tr('Go to the RHU front desk with a valid ID. Staff can give you a temporary password, '
+              'which you then change on the Account page.'),
+          style: text.bodyMedium,
+        ),
         const Divider(height: 28),
         TextButton(onPressed: () => context.go(Routes.login), child: Text(context.tr('Back to log in'))),
       ],

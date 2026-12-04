@@ -6,6 +6,7 @@ import 'package:intakequeue_app/app/session.dart';
 import 'package:intakequeue_app/core/i18n/filipino.dart';
 import 'package:intakequeue_app/core/i18n/language.dart';
 import 'package:intakequeue_app/core/utils/validators.dart';
+import 'package:intakequeue_app/core/widgets/language_bar.dart';
 import 'package:intakequeue_app/core/widgets/resend_confirmation.dart';
 import 'package:intakequeue_app/data/models/staff_role.dart';
 import 'package:material_ui/material_ui.dart';
@@ -153,10 +154,8 @@ void main() {
 
     testWidgets('the language button changes the page at once, and the patient pages follow', (t) async {
       await open(t, const SessionSnapshot.guest(), Routes.landing, language: AppLanguage.english);
-      await openSettings(t, 'Menu', 'Display settings');
-      await t.tap(find.text('Filipino').last);
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(FilledButton, 'Tapos na'));
+      // In view at once in the top bar, no menu to open first.
+      await t.tap(find.text('Filipino').first);
       await t.pumpAndSettle();
       expect(find.text('Para sa mga pasyente'), findsOneWidget);
       GoRouter.of(t.element(find.byType(Scaffold).first)).go(Routes.help);
@@ -196,6 +195,23 @@ void main() {
         expect(left, isEmpty, reason: route);
         expect(t.takeException(), isNull, reason: route);
       }
+    });
+
+    testWidgets('on a phone the switch is in view under the top bar, and English is chosen first', (t) async {
+      SharedPreferences.setMockInitialValues({});
+      t.view.physicalSize = const Size(360, 740);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(IntakeQueueApp(session: FakeSession(), language: LanguageController(AppLanguage.english)));
+      await t.pumpAndSettle();
+      expect(find.byType(LanguageBar), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'English'), findsOneWidget, reason: 'the chosen one is filled');
+      expect(find.widgetWithText(OutlinedButton, 'Filipino'), findsOneWidget);
+      expect(find.text('Text size'), findsOneWidget);
+      await t.tap(find.text('Filipino'));
+      await t.pumpAndSettle();
+      expect(find.text('Para sa mga pasyente'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Filipino'), findsOneWidget);
     });
 
     testWidgets('the staff pages stay English whatever was chosen', (t) async {

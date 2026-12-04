@@ -7,6 +7,7 @@ import '../../app/session.dart';
 import '../i18n/language.dart';
 import 'app_logo.dart';
 import 'display_settings.dart';
+import 'language_bar.dart';
 import 'menu_sheet.dart';
 
 /// Top bar of every public page: the logo on the left; the pages, display settings and log in on the right.
@@ -31,8 +32,9 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     // Lines up with the page below.
     final double edge = MediaQuery.sizeOf(context).width >= 700 ? 24 : 20;
-    // Larger words need more room before the bar can show them all.
-    final wide = MediaQuery.sizeOf(context).width >= 1060 * MediaQuery.textScalerOf(context).scale(16) / 16;
+    // Larger words need more room before the bar can show them all. Narrower, the language switch is in the strip
+    // under the bar (LanguageBar).
+    final wide = publicBarIsWide(context);
     final scheme = Theme.of(context).colorScheme;
     final session = SessionScope.maybeOf(context)?.snapshot;
     final loggedIn = session != null && session.isLoggedIn;
@@ -65,7 +67,9 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: SizedBox(height: 28, child: VerticalDivider(width: 1, color: scheme.outline)),
           ),
-          const DisplaySettingsButton(),
+          const LanguageToggle(),
+          const SizedBox(width: 8),
+          const SettingsButton(),
           if (showEnter) ...[
             const SizedBox(width: 8),
             OutlinedButton(
@@ -85,7 +89,7 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
               if (showDisplay) MenuEntry('Queue Display', Icons.tv_outlined, () => context.go(Routes.display)),
               MenuEntry('Help', Icons.help_outline, () => context.go(Routes.help)),
               if (showEnter) MenuEntry(enter.$1, enter.$2, () => context.go(enter.$3)),
-              MenuEntry('Display settings', Icons.text_fields, () => showDisplaySettings(context), apart: true),
+              MenuEntry('Language and text size', Icons.translate, () => showDisplaySettings(context), apart: true),
             ],
           ),
         SizedBox(width: wide ? edge : edge - 12),

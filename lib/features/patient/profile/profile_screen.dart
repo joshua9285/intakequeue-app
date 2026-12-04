@@ -8,6 +8,7 @@ import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/auth_page.dart' show FieldPair;
 import '../../../core/widgets/confirm_log_out.dart';
 import '../../../core/widgets/page_parts.dart';
+import '../../../data/models/new_account.dart' show isPlaceholderEmail;
 import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/patient_portal_repository.dart';
 import '../../../data/repositories/patient_repository.dart';
@@ -17,7 +18,7 @@ import '../widgets/person_form.dart';
 ///
 /// The account holder's own basic information (same fields and checks as registration), the login
 /// names (username and mobile number), the password, links to Family and Privacy, and Log out.
-/// Email cannot be changed here: it is how the account is confirmed.
+/// Email cannot be changed here: it is how the account is confirmed. An account made without an email shows none.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.source});
 
@@ -146,6 +147,9 @@ class _LoginSectionState extends State<_LoginSection> {
   final _formKey = GlobalKey<FormState>();
   late final _username = TextEditingController(text: widget.account.username ?? '');
   late final _mobile = TextEditingController(text: _display(widget.account.mobileNumber));
+
+  /// Made without an email: the username or mobile number is the only way to log in, so one must stay.
+  bool get _noEmail => isPlaceholderEmail(widget.account.email);
   String? _error;
   bool _busy = false;
 
@@ -187,7 +191,10 @@ class _LoginSectionState extends State<_LoginSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            InfoRow('Email', widget.account.email),
+            if (_noEmail)
+              InfoRow('Email', context.tr('None. If you forget your password, ask the RHU front desk.'))
+            else
+              InfoRow('Email', widget.account.email),
             const SizedBox(height: 8),
             FieldPair(
               Padding(
@@ -204,12 +211,18 @@ class _LoginSectionState extends State<_LoginSection> {
                   controller: _mobile,
                   keyboardType: TextInputType.phone,
                   decoration: InputDecoration(labelText: context.tr('Login mobile number (optional)')),
-                  validator: Validators.mobileNumber,
+                  validator: (v) => _noEmail && (v ?? '').trim().isEmpty && _username.text.trim().isEmpty
+                      ? translate('Keep a mobile number or a username. Without one you cannot log in.')
+                      : Validators.mobileNumber(v),
                 ),
               ),
             ),
             Text(
-              context.tr('You can log in with your email, username or mobile number.'),
+              context.tr(
+                _noEmail
+                    ? 'You can log in with your username or mobile number.'
+                    : 'You can log in with your email, username or mobile number.',
+              ),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),

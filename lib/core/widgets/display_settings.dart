@@ -18,6 +18,19 @@ class DisplaySettingsButton extends StatelessWidget {
   );
 }
 
+/// "Text size": the same choices, for the strip under the top bar where the language switch already shows.
+class TextSizeButton extends StatelessWidget {
+  const TextSizeButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
+    onPressed: () => showDisplaySettings(context),
+    icon: const Icon(Icons.format_size),
+    label: Text(context.tr('Text size')),
+  );
+}
+
 Future<void> showDisplaySettings(BuildContext context) {
   // The language of the page it was opened from: the staff log in page is English only.
   final language = LanguageScope.of(context);

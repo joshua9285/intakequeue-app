@@ -12,6 +12,8 @@ Live address: **https://intakequeue-luisiana.netlify.app** (change it here if th
 |---|---|
 | `web/_headers` | The security headers of `docs/security/hosting-headers.md` (HTTPS only, no framing, nosniff, and so on). Flutter copies it into `build/web`, so every way of deploying sends them. A test (`test/web_headers_test.dart`) checks that its Content-Security-Policy is the one in `web/index.html` plus `frame-ancestors 'none'`. If you change one, change the other. |
 | `netlify.toml` | Tells Netlify to serve `build/web`. Its build command is used only if Netlify builds from GitHub (see the end). |
+| `web/_redirects` | A plain path such as `/register` or `/display` (typed, or on a printed poster) serves the app instead of "Page not found". `web/flutter_bootstrap.js` then moves it to the app's own address (`/#/register`). |
+| `web/flutter_bootstrap.js` | Starts the app and removes the "Loading…" screen of `web/index.html` once the first page is drawn. It is a file, not inline script, so the Content-Security-Policy stays `script-src 'self'`. |
 
 ## Publish from your computer (the normal way)
 
