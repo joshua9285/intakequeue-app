@@ -24,7 +24,13 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
   List<DbRow>? _results;
   List<DbRow> _barangays = [];
   DbRow? _selected;
-  List<DbRow> _visits = [];
+
+  /// Null while loading. A failed load is kept apart, so it never reads as "No visits yet".
+  List<DbRow>? _visits;
+  bool _visitsFailed = false;
+
+  /// The patient number of the record this one is linked to, after a duplicate was merged.
+  String? _linkedNo;
   List<DbRow> _services = [];
   String? _error;
   bool _busy = false;
@@ -83,7 +89,12 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
   }
 
   Future<void> _select(DbRow p) async {
-    setState(() => _selected = p);
+    setState(() {
+      _selected = p;
+      _visits = null;
+      _visitsFailed = false;
+      _linkedNo = null;
+    });
     try {
       final v = await widget.source.rows(
         'visits',
@@ -93,14 +104,17 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
         limit: 30,
       );
       final s = _services.isEmpty ? await widget.source.rows('services') : _services;
-      if (mounted) {
-        setState(() {
-          _visits = v;
-          _services = s;
-        });
-      }
+      final linkedId = p['merged_into_patient_id'];
+      final linked = linkedId == null ? <DbRow>[] : await widget.source.rows('patients', equals: {'id': linkedId});
+      // Another patient may have been picked while this one loaded.
+      if (!mounted || _selected?['id'] != p['id']) return;
+      setState(() {
+        _visits = v;
+        _services = s;
+        _linkedNo = linked.isEmpty ? null : '${linked.first['patient_no']}';
+      });
     } catch (_) {
-      if (mounted) setState(() => _visits = []);
+      if (mounted && _selected?['id'] == p['id']) setState(() => _visitsFailed = true);
     }
   }
 
@@ -227,14 +241,18 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
         InfoRow('Barangay', barangay == null ? '—' : '${barangay['barangay_name']}'),
         InfoRow('Contact', '${p['contact_number'] ?? '—'}'),
         if (p['guardian_name'] != null) InfoRow('Guardian', '${p['guardian_name']}'),
-        if (p['merged_into_patient_id'] != null) InfoRow('Linked to', 'Patient ID ${p['merged_into_patient_id']}'),
+        if (p['merged_into_patient_id'] != null) InfoRow('Linked to', _linkedNo ?? 'Another patient record'),
         const Divider(height: 28),
         Text('Visit history', style: text.titleMedium),
         const SizedBox(height: 8),
-        if (_visits.isEmpty)
+        if (_visitsFailed)
+          PageError('The visit history could not be loaded.', onRetry: () => _select(p))
+        else if (_visits == null)
+          const PageLoading()
+        else if (_visits!.isEmpty)
           Text('No visits yet.', style: text.bodyLarge)
         else
-          for (final v in _visits)
+          for (final v in _visits!)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Text(

@@ -4,17 +4,18 @@ import 'package:go_router/go_router.dart';
 import 'package:intakequeue_app/app/app.dart';
 import 'package:intakequeue_app/app/routes.dart';
 import 'package:intakequeue_app/data/models/staff_role.dart';
+import 'package:intakequeue_app/data/repositories/admin_repository.dart';
 import 'package:intakequeue_app/data/repositories/sample_admin_source.dart';
 import 'package:intakequeue_app/features/admin/simulated_data/simulated_data_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_session.dart';
 
-Future<SampleAdminSource> open(WidgetTester t, String route) async {
+Future<SampleAdminSource> open(WidgetTester t, String route, {SampleAdminSource? using}) async {
   t.view.physicalSize = const Size(1400, 1600);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  final source = SampleAdminSource();
+  final source = using ?? SampleAdminSource();
   await t.pumpWidget(
     IntakeQueueApp(key: UniqueKey(), session: FakeSession(staffSession(StaffRole.admin)), admin: source),
   );
@@ -31,6 +32,35 @@ Future<void> tap(WidgetTester t, Finder f) async {
 }
 
 Finder button(String label) => find.widgetWithText(FilledButton, label);
+
+/// Sample data where reading one table fails, as when the connection drops.
+class _Failing extends SampleAdminSource {
+  _Failing(this.table);
+  final String table;
+  bool fail = true;
+
+  @override
+  Future<List<DbRow>> rows(
+    String table, {
+    List<String> orderBy = const [],
+    bool descending = false,
+    int? limit,
+    DbRow equals = const {},
+    (String, List<Object>)? oneOf,
+    (List<String>, String)? search,
+  }) {
+    if (fail && table == this.table) throw const AdminException('This could not be loaded.');
+    return super.rows(
+      table,
+      orderBy: orderBy,
+      descending: descending,
+      limit: limit,
+      equals: equals,
+      oneOf: oneOf,
+      search: search,
+    );
+  }
+}
 
 void main() {
   setUpAll(() async {
@@ -223,6 +253,19 @@ void main() {
     await tap(t, find.widgetWithText(TextButton, 'Clear filters'));
     expect(find.text('2 entries'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'P-0003'), findsNothing);
+  });
+
+  testWidgets('patient records: a failed visit history says so, never "No visits yet"', (t) async {
+    final source = _Failing('visits');
+    await open(t, Routes.adminPatients, using: source);
+    await t.enterText(find.widgetWithText(TextField, 'Name or patient number'), 'reyes');
+    await tap(t, find.widgetWithText(FilledButton, 'Search'));
+    await tap(t, find.text('Ana Reyes'));
+    expect(find.text('The visit history could not be loaded.'), findsOneWidget);
+    expect(find.text('No visits yet.'), findsNothing);
+    source.fail = false;
+    await tap(t, find.text('Try again'));
+    expect(find.text('The visit history could not be loaded.'), findsNothing);
   });
 
   testWidgets('patient records: search, see visits, correct basic information', (t) async {
