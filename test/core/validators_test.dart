@@ -22,6 +22,17 @@ void main() {
       expect(Validators.mobileNumber('', isRequired: true), isNotNull);
     });
 
+    test('a birthdate from month, day and year must be a real day', () {
+      expect(Validators.dateFromParts(year: '1958', month: 5, day: '5'), DateTime(1958, 5, 5));
+      expect(Validators.dateFromParts(year: ' 2024 ', month: 2, day: '29'), DateTime(2024, 2, 29), reason: 'leap year');
+      expect(Validators.dateFromParts(year: '2023', month: 2, day: '29'), isNull);
+      expect(Validators.dateFromParts(year: '1990', month: 2, day: '31'), isNull);
+      expect(Validators.dateFromParts(year: '58', month: 5, day: '5'), isNull, reason: 'the year needs 4 digits');
+      expect(Validators.dateFromParts(year: '1958', month: null, day: '5'), isNull);
+      expect(Validators.dateFromParts(year: '1958', month: 5, day: ''), isNull);
+      expect(Validators.dateFromParts(year: '1958', month: 13, day: '1'), isNull);
+    });
+
     test('email', () {
       expect(Validators.email('patient@example.com'), isNull);
       expect(Validators.email('not-an-email'), isNotNull);

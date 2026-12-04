@@ -269,3 +269,10 @@ Visits and queue records change only through the functions (check in, walk-in, c
 2. Make the first admin by SQL. No screen can create it, because approval needs an existing admin.
 3. Run `supabase/seed.sql` (barangays and the draft privacy notice; registration needs both), then enter the other reference rows and import the datasets.
 4. Deploy `supabase/functions/login` with JWT verification off (`supabase functions deploy login --no-verify-jwt`). It checks the password itself.
+5. Deploy the two functions for patients without an email, also with JWT verification off, and the same `ALLOWED_ORIGIN` secret as `login`:
+   - `supabase functions deploy patient-signup --no-verify-jwt`: makes a patient account from a mobile number or username and a
+     password. The account gets a hidden address on `no-email.intakequeue.invalid` (never mailed, never shown) and is
+     confirmed at once, because there is no email to confirm. Until it is deployed, the sign-up page asks for an email.
+   - `supabase functions deploy patient-password --no-verify-jwt`: a temporary password for such a patient who forgot theirs,
+     given at the desk after an ID check (Admin > Patient records > Give a temporary password). Only approved front desk
+     staff and admins may call it; it checks the caller's login itself and writes `audit_logs`.

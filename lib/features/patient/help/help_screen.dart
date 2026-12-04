@@ -72,7 +72,7 @@ class HelpScreen extends StatefulWidget {
         (
           'What do I do when I arrive?',
           'Go to the front desk with your reference number. Staff check your reference number and identity, then check you in. '
-              'Arrive before your turn: you can be marked no-show if you are late.',
+              'Please come before your time slot. Running late? Tell the front desk when you arrive.',
         ),
         (
           'The desk says I am not eligible for check-in.',
@@ -120,12 +120,13 @@ class HelpScreen extends StatefulWidget {
       [
         (
           'How do I create an account?',
-          'Choose Create patient account, read and agree to the privacy notice, enter your email and a password, '
-              'then open the link we send you to confirm your email. After that you enter your basic information once.',
+          'Choose Create patient account and agree to the privacy notice. Enter your mobile number or a username, '
+              'and a password. An email is optional. After that you enter your basic information once.',
         ),
         (
           'The confirmation email did not come.',
-          'Check your spam folder. Open the link in the same browser you used to sign up. On another device, log in after opening it.',
+          'This only applies if you gave an email. Check your spam folder. Open the link in the same browser you used to sign up. '
+              'On another device, log in after opening it.',
         ),
         (
           'How can I log in?',
@@ -133,8 +134,8 @@ class HelpScreen extends StatefulWidget {
         ),
         (
           'I forgot my password.',
-          'On the log in page choose Forgot password and enter your email. '
-              'The answer is the same whether or not an account exists. Use the link in the email to set a new password. '
+          'If your account has an email, choose Forgot password on the log in page and use the link we send you. '
+              'If it has no email, go to the RHU front desk with a valid ID for a temporary password, then change it on the Account page. '
               'RHU staff will never ask for your password.',
         ),
         (

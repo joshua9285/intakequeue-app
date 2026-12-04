@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/i18n/language.dart';
 import '../core/widgets/confirm_log_out.dart';
+import '../core/widgets/language_bar.dart';
 import '../core/widgets/message_page.dart';
 import '../core/widgets/public_bar.dart';
 import '../data/repositories/admin_repository.dart';
@@ -108,7 +109,7 @@ GoRouter buildRouter(
     ),
     routes: [
       // ---------------------------------------------------------- public
-      page(Routes.landing, (_) => LandingScreen(display: display)),
+      page(Routes.landing, (_) => LandingScreen(display: display, hours: help)),
       page(Routes.help, (_) => _Plain(bar: true, child: HelpScreen(source: help))),
       page(Routes.login, (_) => const LoginScreen()),
       page(Routes.register, (_) => const RegisterScreen()),
@@ -248,6 +249,13 @@ class _Plain extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: bar ? PublicBar(logIn: logIn) : null,
-    body: SafeArea(child: child),
+    body: SafeArea(
+      child: bar
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [const LanguageBar(), Expanded(child: child)],
+            )
+          : child,
+    ),
   );
 }

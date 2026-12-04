@@ -148,6 +148,51 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
     }
   }
 
+  /// Asks first, then shows the new password once. The Edge Function writes the audit log.
+  Future<void> _temporaryPassword(DbRow p) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Give a temporary password?'),
+        content: Text(
+          'Only with ${_name(p)} in front of you, after checking a valid ID. '
+          'Their old password stops working. This is written to the audit log.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('I checked the ID')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      final password = await widget.source.temporaryPassword(p['id'] as int);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (c) => AlertDialog(
+          title: const Text('Temporary password'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(password, style: Theme.of(c).textTheme.headlineSmall?.copyWith(letterSpacing: 2)),
+              const SizedBox(height: 12),
+              const Text(
+                'Tell it to the patient or write it down for them. It is shown only once. '
+                'Ask them to log in and change it on the Account page.',
+              ),
+            ],
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Done'))],
+        ),
+      );
+    } on AdminException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -228,6 +273,25 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
         InfoRow('Contact', '${p['contact_number'] ?? '—'}'),
         if (p['guardian_name'] != null) InfoRow('Guardian', '${p['guardian_name']}'),
         if (p['merged_into_patient_id'] != null) InfoRow('Linked to', 'Patient ID ${p['merged_into_patient_id']}'),
+        // Only the account holder's own record leads to a login.
+        if (p['relationship_to_holder'] == 'self' && p['account_user_id'] != null) ...[
+          const Divider(height: 28),
+          Text('Login help', style: text.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+            'For a patient who forgot their password and has no email to reset it. Check a valid ID first.',
+            style: text.bodyMedium,
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => _temporaryPassword(p),
+              icon: const Icon(Icons.key_outlined),
+              label: const Text('Give a temporary password'),
+            ),
+          ),
+        ],
         const Divider(height: 28),
         Text('Visit history', style: text.titleMedium),
         const SizedBox(height: 8),

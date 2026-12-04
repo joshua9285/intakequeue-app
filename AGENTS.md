@@ -106,6 +106,19 @@ Prediction is required by the locked scope. Rules:
   cannot leak even by mistake.
 - Do not use real names from site photos or RHU documents (staff or patients) in seed data or screens.
 
+## Design context (patient site)
+
+Full version in `.impeccable.md`. In short:
+
+- **Users**: RHU Luisiana patients. Mixed ages, many older or with low vision, low tech confidence, budget Android
+  phones on patchy mobile data, reading Filipino or English. Many have no email.
+- **Tone**: calm, reassuring, plain, like a trusted public health center. Steady, kind, plain-spoken. Never alarming.
+- **Principles**: readable first (large type, high contrast, one task per screen); say what happens next and confirm
+  what was saved; forgive mistakes with plain-word errors in both languages; respect slow phones (light screens,
+  visible loading, nothing that needs hover); state privacy plainly.
+- **Avoid**: generic SaaS dashboards, AI-template looks (hero metrics, identical card grids, glass effects, gradient
+  text, coloured side-stripes on cards), anything that feels like a bank app or an alarm.
+
 ## Commands
 
 ```

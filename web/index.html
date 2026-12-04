@@ -54,12 +54,54 @@
   <style>
     body { margin: 0; background: #F5F7F8; }
     @media (prefers-color-scheme: dark) { body { background: #0F2229; } }
+
+    /* Shown at once, before the app has downloaded (it can take a while on mobile data).
+       flutter_bootstrap.js removes it after the app draws its first screen. */
+    #loading {
+      position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      padding: 24px; box-sizing: border-box; color: #1B3A44;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center;
+      transition: opacity 200ms ease-out;
+    }
+    #loading.done { opacity: 0; }
+    #loading .box { max-width: 26rem; }
+    #loading img { width: 72px; height: 72px; border-radius: 16px; }
+    #loading .name { margin: 16px 0 4px; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
+    #loading .say { margin: 0; font-size: 1.15rem; line-height: 1.5; }
+    #loading .note { margin: 16px 0 0; font-size: 1rem; line-height: 1.5; color: #3F5B65; }
+    #loading .bar { margin: 20px auto 0; width: 12rem; height: 6px; border-radius: 3px; background: #D7E0E4; overflow: hidden; }
+    #loading .bar span { display: block; width: 40%; height: 100%; border-radius: 3px; background: #2E7E95;
+      animation: slide 1.4s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+    @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    @media (prefers-reduced-motion: reduce) { #loading .bar span { animation: none; width: 100%; } }
+    @media (prefers-color-scheme: dark) {
+      #loading { color: #F5F7F8; }
+      #loading .note { color: #B9CBD2; }
+      #loading .bar { background: #24505E; }
+      #loading .bar span { background: #7FBAC6; }
+    }
   </style>
 
   <title>IntakeQueue</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <!-- Both languages: the saved choice is not known until the app has loaded. -->
+  <div id="loading" role="status" aria-live="polite">
+    <div class="box">
+      <img src="icons/Icon-192.png" alt="">
+      <p class="name">IntakeQueue</p>
+      <p class="say">Loading… <span lang="fil">· Naglo-load…</span></p>
+      <div class="bar" aria-hidden="true"><span></span></div>
+      <p class="note">On slow mobile data this can take a minute. Please keep this page open.</p>
+      <p class="note" lang="fil">Sa mabagal na data, maaaring umabot ito ng isang minuto. Huwag munang isara ang page.</p>
+    </div>
+  </div>
+  <noscript>
+    <p style="padding: 24px; font: 1.1rem/1.5 system-ui, sans-serif;">
+      IntakeQueue needs JavaScript. Please turn it on in your browser, or register at the RHU front desk.
+    </p>
+  </noscript>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

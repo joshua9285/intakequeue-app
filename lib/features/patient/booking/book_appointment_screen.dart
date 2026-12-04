@@ -14,7 +14,7 @@ import '../widgets/slot_picker.dart';
 
 /// Book an appointment (Fig. 3, roadmap J5). Owner: Jane Arianne A. Gaela.
 ///
-/// Five steps, as in the design preview: who, purpose and service, day and time slot, review, booked.
+/// Four steps, as in the design preview: who, purpose and service, day and time slot, review; then the booked page.
 /// Slots and seats come from the database; it also refuses a booking that is full, closed or already made,
 /// and this page shows its reason.
 class BookAppointmentScreen extends StatefulWidget {
@@ -129,7 +129,8 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     final catalog = _catalog;
     return PatientPage(
       title: context.tr('Book an appointment'),
-      subtitle: catalog == null ? null : 'Step ${_step + 1} of 5: ${_steps[_step]}',
+      // Four choices to make; the page after them only confirms the booking.
+      subtitle: catalog == null || _step >= 4 ? null : 'Step ${_step + 1} of 4: ${_steps[_step]}',
       sample: widget.source.isSample,
       children: [
         if (_loadError != null)
@@ -146,9 +147,9 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Semantics(
-                label: context.tr('Step {v} of 5', {'v': _step + 1}),
+                label: context.tr('Step {v} of 4', {'v': _step + 1}),
                 child: LinearProgressIndicator(
-                  value: (_step + 1) / 5,
+                  value: (_step + 1) / 4,
                   minHeight: 6,
                   borderRadius: BorderRadius.circular(3),
                   backgroundColor: scheme.surfaceContainerHigh,
@@ -215,7 +216,10 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
           ..._summary(),
           const SizedBox(height: 12),
           Text(
-            context.tr('Bring your reference number and arrive before your turn. You can be marked no-show if you are late.'),
+            context.tr(
+              'Please come before your time slot and bring your reference number. Running late? Tell the front desk '
+              'when you arrive. If nobody comes, the booking is marked as missed.',
+            ),
             style: Theme.of(context).textTheme.bodyLarge,
           ),
         ],
@@ -290,6 +294,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
         children: [
           AppDropdown<String>(
             label: context.tr('Purpose of the visit'),
+            helper: 'Why you are coming. The service for it is chosen for you.',
             value: _purpose?.code,
             items: [for (final p in catalog.purposes) (p.code, p.label)],
             onChanged: (code) => setState(() {
@@ -306,6 +311,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
             AppDropdown<String>(
               key: ValueKey('service-${_purpose!.code}'),
               label: context.tr('Service'),
+              helper: 'The RHU program that handles it. Change it only if the RHU told you another one.',
               value: _serviceId,
               items: [for (final s in catalog.services) (s.id, s.name)],
               onChanged: (id) => setState(() {
@@ -341,7 +347,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
               minLines: 2,
               maxLines: 4,
               decoration: InputDecoration(
-                labelText: _purpose!.asksDetails ? 'Details' : 'Details (optional)',
+                labelText: context.tr(_purpose!.asksDetails ? 'Details' : 'Details (optional)'),
                 helperText: context.tr('Say it in your own words. No medical history is needed here.'),
               ),
             ),

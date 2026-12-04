@@ -30,8 +30,10 @@ void main() {
   ]) {
     testWidgets('the text size can be chosen on a $name, at once, and is remembered', (t) async {
       await open(t, who, route);
-      final before = t.getSize(find.text('Display settings')).height;
-      await t.tap(find.text('Display settings'));
+      // "Text size" next to the language switch; "Display settings" on the English-only staff pages.
+      final button = find.text('Display settings').evaluate().isEmpty ? 'Text size' : 'Display settings';
+      final before = t.getSize(find.text(button)).height;
+      await t.tap(find.text(button));
       await t.pumpAndSettle();
       await t.tap(find.text('Extra large'));
       await t.pumpAndSettle();
@@ -39,8 +41,8 @@ void main() {
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       expect((await TextSizeController.load()).value, TextSize.extraLarge);
-      final again = find.text('Display settings').evaluate();
-      if (again.isNotEmpty) expect(t.getSize(find.text('Display settings')).height, greaterThan(before));
+      final again = find.text(button).evaluate();
+      if (again.isNotEmpty) expect(t.getSize(find.text(button).first).height, greaterThan(before));
     });
   }
 
