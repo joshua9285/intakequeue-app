@@ -33,6 +33,13 @@ Future<void> tap(WidgetTester t, Finder f) async {
 
 Finder button(String label) => find.widgetWithText(FilledButton, label);
 
+/// Sample data where adding many rows fails part-way, as when the connection drops.
+class _CountsFail extends SampleAdminSource {
+  @override
+  Future<void> insertAll(String table, List<DbRow> values) async =>
+      throw const AdminException('The change could not be saved.');
+}
+
 /// Sample data where reading one table fails, as when the connection drops.
 class _Failing extends SampleAdminSource {
   _Failing(this.table);
@@ -320,6 +327,34 @@ void main() {
       );
       expect(c.problems.single, contains('already in the file'));
     });
+  });
+
+  Future<void> pasteCounts(WidgetTester t) async {
+    await t.enterText(find.widgetWithText(TextField, 'Dataset name *'), 'Test weeks');
+    await t.enterText(
+      find.widgetWithText(TextField, 'Weekly counts (CSV text)'),
+      'barangay,category,year,week,cases\nZone 1,Dengue,2026,12,3\nSan Jose,Dengue,2026,12,1',
+    );
+    // Save is off until the rows are checked, and says so.
+    expect(find.text('Save turns on after Check the rows finds every row valid.'), findsOneWidget);
+    await tap(t, find.widgetWithText(OutlinedButton, 'Check the rows'));
+    await tap(t, button('Save as simulated dataset'));
+  }
+
+  testWidgets('pasted weekly counts are saved, and only then switched on', (t) async {
+    final source = await open(t, Routes.adminSimulatedData);
+    expect(find.text('Paste weekly counts'), findsOneWidget);
+    await pasteCounts(t);
+    final set = (await source.rows('simulated_datasets')).firstWhere((d) => d['name'] == 'Test weeks');
+    expect(set['is_active'], isTrue);
+    expect((await source.rows('simulated_weekly_counts', equals: {'dataset_id': set['id']})).length, 2);
+  });
+
+  testWidgets('if the counts fail to save, no empty dataset is left in use', (t) async {
+    final source = await open(t, Routes.adminSimulatedData, using: _CountsFail());
+    await pasteCounts(t);
+    expect((await source.rows('simulated_datasets')).where((d) => d['name'] == 'Test weeks'), isEmpty);
+    expect(find.textContaining('Nothing was added to the prediction panel.'), findsOneWidget);
   });
 
   testWidgets('simulated data page labels datasets as simulated', (t) async {

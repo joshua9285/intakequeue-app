@@ -143,6 +143,10 @@ class _SimulatedDataScreenState extends State<SimulatedDataScreen> with LookupLo
       _saving = true;
       _message = null;
     });
+    // The dataset starts switched off and is only switched on once all its counts are in, so the prediction
+    // panel never reads half a dataset. If the counts fail, the dataset is deleted (its counts go with it);
+    // if even that fails, it stays switched off.
+    Object? id;
     try {
       final set = await widget.source.insertReturning('simulated_datasets', {
         'name': name,
@@ -150,10 +154,14 @@ class _SimulatedDataScreenState extends State<SimulatedDataScreen> with LookupLo
         'row_count': check.good.length,
         'uploaded_by': widget.source.userId,
         'description': 'Simulated weekly counts, pasted by the admin',
+        'is_active': false,
       });
+      id = set['id'];
       await widget.source.insertAll('simulated_weekly_counts', [
-        for (final r in check.good) {...r, 'dataset_id': set['id']},
+        for (final r in check.good) {...r, 'dataset_id': id},
       ]);
+      await widget.source.update('simulated_datasets', {'id': id}, {'is_active': true});
+      id = null;
       if (!mounted) return;
       setState(() {
         _saving = false;
@@ -164,10 +172,18 @@ class _SimulatedDataScreenState extends State<SimulatedDataScreen> with LookupLo
       });
       await _datasets.currentState?.reload();
     } on AdminException catch (e) {
+      if (id != null) {
+        try {
+          await widget.source.delete('simulated_datasets', {'id': id});
+        } on AdminException {
+          // It stays switched off, so the prediction panel does not use it; the admin can delete it above.
+        }
+        await _datasets.currentState?.reload();
+      }
       if (mounted) {
         setState(() {
           _saving = false;
-          _message = e.message;
+          _message = '${e.message} Nothing was added to the prediction panel.';
         });
       }
     }
@@ -214,10 +230,11 @@ class _SimulatedDataScreenState extends State<SimulatedDataScreen> with LookupLo
           ],
         ),
         SectionCard(
-          title: 'Add weekly counts from a file',
+          title: 'Paste weekly counts',
           children: [
             Text(
-              'Paste the file as text. First line: barangay,category,year,week,cases. Barangay and category must match the Lists page. Example:',
+              'Copy the rows from a spreadsheet or CSV file and paste them below. First line: '
+              'barangay,category,year,week,cases. Barangay and category must match the Lists page. Example:',
               style: text.bodyLarge,
             ),
             const SizedBox(height: 6),
@@ -238,14 +255,14 @@ class _SimulatedDataScreenState extends State<SimulatedDataScreen> with LookupLo
                 onChanged: (_) {
                   if (_check != null) setState(() => _check = null);
                 },
-                decoration: const InputDecoration(labelText: 'File contents', alignLabelWithHint: true),
+                decoration: const InputDecoration(labelText: 'Weekly counts (CSV text)', alignLabelWithHint: true),
               ),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 12,
                 runSpacing: 12,
                 children: [
-                  OutlinedButton(onPressed: lookups == null ? null : _validate, child: const Text('Check the file')),
+                  OutlinedButton(onPressed: lookups == null ? null : _validate, child: const Text('Check the rows')),
                   FilledButton(
                     onPressed: (check != null && check.problems.isEmpty && check.good.isNotEmpty && !_saving)
                         ? _save
@@ -254,6 +271,14 @@ class _SimulatedDataScreenState extends State<SimulatedDataScreen> with LookupLo
                   ),
                 ],
               ),
+              // Why Save is off, so a greyed-out button is not a mystery.
+              if (check == null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Save turns on after Check the rows finds every row valid.',
+                  style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
             ],
             if (check != null) ...[
               const SizedBox(height: 12),
