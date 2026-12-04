@@ -168,7 +168,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         const SizedBox(height: 8),
         Text(
           context.tr('You will be logged out of every device and asked to log in with the new password.'),
-          textAlign: TextAlign.justify,
           style: text.bodySmall,
         ),
         const Divider(height: 28),

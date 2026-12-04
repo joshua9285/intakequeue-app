@@ -192,7 +192,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               child: Text(
                 context.tr('If an account exists for $sentTo, a link to reset the password is on its way. '
                 'It works once and expires soon. Check your spam folder too.'),
-                textAlign: TextAlign.justify,
                 style: text.bodyMedium,
               ),
             ),
@@ -201,7 +200,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         const SizedBox(height: 8),
         Text(
           context.tr('Never share the link. RHU staff will never ask for your password.'),
-          textAlign: TextAlign.justify,
           style: text.bodySmall,
         ),
         const Divider(height: 28),

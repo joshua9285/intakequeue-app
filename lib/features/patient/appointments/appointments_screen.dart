@@ -161,16 +161,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       title: context.tr('My appointments'),
       subtitle: context.tr('Bookings for you and your family.'),
       sample: widget.source.isSample,
+      action: FilledButton.icon(
+        onPressed: () => context.go(Routes.patientBook),
+        icon: const Icon(Icons.add),
+        label: Text(context.tr('Book an appointment')),
+      ),
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.icon(
-            onPressed: () => context.go(Routes.patientBook),
-            icon: const Icon(Icons.add),
-            label: Text(context.tr('Book an appointment')),
-          ),
-        ),
-        const SizedBox(height: 16),
         if (_actionError != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_actionError!)),
         if (_loadError != null)
           PageError(_loadError!, onRetry: _load)
@@ -256,14 +252,21 @@ class _AppointmentTile extends StatelessWidget {
           if (a.canChange) ...[
             const SizedBox(height: 8),
             Wrap(
-              spacing: 8,
+              spacing: 12,
+              runSpacing: 8,
               children: [
                 FilledButton.tonalIcon(
                   onPressed: busy ? null : onReschedule,
                   icon: const Icon(Icons.edit_calendar_outlined),
                   label: Text(context.tr('Reschedule')),
                 ),
-                TextButton(onPressed: busy ? null : onCancel, child: Text(context.tr('Cancel'))),
+                // Cancelling gives the slot away, so it looks like a warning, not like Reschedule.
+                OutlinedButton.icon(
+                  style: AppTheme.danger(context),
+                  onPressed: busy ? null : onCancel,
+                  icon: const Icon(Icons.event_busy_outlined),
+                  label: Text(context.tr('Cancel')),
+                ),
               ],
             ),
           ],

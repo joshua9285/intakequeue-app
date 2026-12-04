@@ -130,7 +130,6 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     return PatientPage(
       title: context.tr('Book an appointment'),
       subtitle: catalog == null ? null : 'Step ${_step + 1} of 5: ${_steps[_step]}',
-      maxWidth: 760,
       sample: widget.source.isSample,
       children: [
         if (_loadError != null)

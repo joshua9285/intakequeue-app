@@ -252,7 +252,7 @@ class _PatientSetupScreenState extends State<PatientSetupScreen> {
               _field('guardian_contact_number', 'Guardian contact number', validator: Validators.contactNumber),
               _field('guardian_relationship', 'Guardian relationship (optional)'),
             ],
-            Text(context.tr(AppText.consentNotice), textAlign: TextAlign.justify),
+            Text(context.tr(AppText.consentNotice)),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,

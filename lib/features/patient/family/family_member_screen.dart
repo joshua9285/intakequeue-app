@@ -71,7 +71,6 @@ class _FamilyMemberScreenState extends State<FamilyMemberScreen> {
     return PatientPage(
       title: _adding ? 'Add a family member' : 'Edit family member',
       subtitle: _adding ? 'Basic information only. No medical questions.' : member?.fullName,
-      maxWidth: 760,
       sample: widget.source.isSample,
       children: [
         Align(
