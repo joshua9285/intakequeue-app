@@ -7,6 +7,7 @@ import '../../../app/theme.dart';
 import '../../../core/constants.dart';
 import '../../../core/widgets/public_bar.dart';
 import 'landing_map.dart';
+import 'landing_reveal.dart';
 import 'landing_visit.dart';
 
 /// Public landing page (Fig. 1). Owner: Jane Arianne A. Gaela.
@@ -23,11 +24,25 @@ class _LandingScreenState extends State<LandingScreen> {
   final _side = ValueNotifier<LandingSide?>(null);
   final _scroll = ScrollController();
 
+  /// Whether the page is scrolled far enough for the back to top button.
+  var _far = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
   @override
   void dispose() {
     _side.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    final far = _scroll.offset > _scroll.position.viewportDimension * 0.8;
+    if (far != _far) setState(() => _far = far);
   }
 
   void _toTop() {
@@ -38,12 +53,31 @@ class _LandingScreenState extends State<LandingScreen> {
     }
   }
 
+  /// The button goes away at the top, so the keyboard starts again from the first link.
+  void _backToTop() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    _toTop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final hero = scheme.brightness == Brightness.dark ? Palette.night : Palette.line;
     return Scaffold(
       appBar: PublicBar(onHome: _toTop),
+      floatingActionButtonAnimator: MediaQuery.disableAnimationsOf(context)
+          ? FloatingActionButtonAnimator.noAnimation
+          : null,
+      floatingActionButton: _far
+          ? FloatingActionButton.small(
+              heroTag: null,
+              tooltip: context.tr('Back to top'),
+              backgroundColor: scheme.primary,
+              foregroundColor: scheme.onPrimary,
+              onPressed: _backToTop,
+              child: const Icon(Icons.arrow_upward),
+            )
+          : null,
       body: SingleChildScrollView(
         controller: _scroll,
         child: Column(
@@ -54,9 +88,12 @@ class _LandingScreenState extends State<LandingScreen> {
               padding: const EdgeInsets.only(top: 20, bottom: 24),
               child: _Hero(side: _side),
             ),
-            const _Band(child: LandingVisit()),
-            _Band(color: scheme.surfaceContainer, child: const _TwoSides()),
-            const _Band(child: _Help()),
+            const _Band(child: LandingReveal(child: LandingVisit())),
+            _Band(
+              color: scheme.surfaceContainer,
+              child: const LandingReveal(child: _TwoSides()),
+            ),
+            const _Band(child: LandingReveal(child: _Help())),
             const _Footer(),
           ],
         ),
@@ -510,7 +547,8 @@ class _Footer extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     return _Band(
       color: Theme.of(context).brightness == Brightness.dark ? Palette.headerDark : Palette.ink,
-      padding: const EdgeInsets.symmetric(vertical: 32),
+      // Room at the bottom so the back to top button does not cover the words.
+      padding: const EdgeInsets.only(top: 32, bottom: 80),
       child: wide
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
