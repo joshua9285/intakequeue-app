@@ -5,7 +5,8 @@ access to the project (ref `iziadwqrzpoolkzxjuzs`) must set them once. Without s
 
 Status: steps 1 to 4 were set on 3 December 2026 for `http://localhost:8080`. Password reset, log in by username and mobile
 number, email to outside addresses, sign-up and email confirmation were then tried and work.
-Still to do before the pilot: the real address in step 1.
+On 4 December the hosted address `https://intakequeue-luisiana.netlify.app` was added to step 1 (localhost kept while the
+team still works locally; remove it before any real patient data) and `ALLOWED_ORIGIN` was set to both addresses.
 
 1. **Authentication > URL Configuration**
    - Site URL: the address the app is served from (for local work `http://localhost:8080`).

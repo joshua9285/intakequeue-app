@@ -25,9 +25,9 @@ migrations. Nobody has yet used the app logged in against the hosted project. Th
 - [x] The scheduled check runs: in the SQL Editor `select status, start_time from cron.job_run_details order by start_time desc limit 5;` shows `succeeded`, 5 minutes apart. **4 Dec:** last run `succeeded`.
 - [x] `supabase/seed.sql` and `samples/1_setup.sql` were run (services, stations, schedules, barangays exist). **4 Dec:** checked by counting rows (24 barangays, 4 stations, 24 services, 68 routes, 42 diagnosis categories, 18 purposes).
 - [x] The first admin was made by SQL and can log in at `/staff/login`. **4 Dec:** an approved admin exists.
-- [ ] `login` function deployed: `supabase functions deploy login --no-verify-jwt`. Secret `ALLOWED_ORIGIN` set to the app's address.
-- [ ] Authentication > URL Configuration: site URL and redirect URLs are the address the app runs at (`docs/database/auth-email-setup.md`).
-- [ ] Authentication > Providers > Email: minimum length 8, **Letters and digits**, OTP expiry 3600 or less, Confirm email on, custom SMTP on, "Secure password change" **off**. "Require current password when updating" **off** (the app does not send it with the change).
+- [x] `login` function deployed: `supabase functions deploy login --no-verify-jwt`. Secret `ALLOWED_ORIGIN` set to the app's address. **4 Dec:** redeployed (version 2); `ALLOWED_ORIGIN` = the Netlify address and `http://localhost:8080`. Another site gets the Netlify address back, so the browser refuses it.
+- [x] Authentication > URL Configuration: site URL and redirect URLs are the address the app runs at (`docs/database/auth-email-setup.md`). **4 Dec:** set to `https://intakequeue-luisiana.netlify.app` (localhost kept while the team works).
+- [x] Authentication > Providers > Email: minimum length 8, **Letters and digits**, OTP expiry 3600 or less, Confirm email on, custom SMTP on, "Secure password change" **off**. "Require current password when updating" **off** (the app does not send it with the change). **4 Dec:** checked in the dashboard.
 - [ ] The app is served from one address and opens on the demo computer and on a phone.
 - [ ] `samples/2_sample_patients.sql` run. `samples/3_queue_today.sql` run **this morning** (the queue is for today only).
 - [ ] Accounts exist, all made up: 1 admin, 1 front desk, 2 health staff (approved, assigned to stations with `4_assign_health_staff.sql`), 2 patients (one adult, one minor with a guardian).
