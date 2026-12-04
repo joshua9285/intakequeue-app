@@ -71,27 +71,41 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
           );
   }
 
+  /// True while a step is moving: every Move button waits, so two clicks cannot mix up the numbers.
+  bool _moving = false;
+
   /// Swaps a step with the one above ([by] -1) or below (+1).
   Future<void> _move(DbRow step, int by, Future<void> Function() reload) async {
     final route = _route(step['service_id']);
     final i = route.indexWhere((r) => r['station_id'] == step['station_id']);
     if (i < 0 || i + by < 0 || i + by >= route.length) return;
     final a = route[i], b = route[i + by];
+    final aStep = a['step_order'], bStep = b['step_order'];
     DbRow key(DbRow r) => {'service_id': r['service_id'], 'station_id': r['station_id']};
+    Future<void> set(DbRow r, Object? n) => widget.source.update('service_stations', key(r), {'step_order': n});
+    String message;
+    setState(() => _moving = true);
     try {
       // A service cannot have two steps with one number, so one step waits on a free number (900+)
-      // while the other takes its place.
-      await widget.source.update('service_stations', key(a), {'step_order': 900 + (a['step_order'] as num).toInt()});
-      await widget.source.update('service_stations', key(b), {'step_order': a['step_order']});
-      await widget.source.update('service_stations', key(a), {'step_order': b['step_order']});
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Moved ${_stationName(a)}.')));
+      // while the other takes its place. These are three saves.
+      await set(a, 900 + (aStep as num).toInt());
+      await set(b, aStep);
+      await set(a, bStep);
+      message = 'Moved ${_stationName(a)}.';
+    } catch (e) {
+      // If one of the three failed, both steps go back to their old numbers, so a route never keeps a
+      // step 9xx. Each put-back is tried on its own.
+      for (final (r, n) in [(b, bStep), (a, aStep)]) {
+        try {
+          await set(r, n);
+        } catch (_) {}
       }
-    } on AdminException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      message = 'Not moved. ${e is AdminException ? e.message : notSavedOffline}';
     }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     await reload();
     await loadLookups();
+    if (mounted) setState(() => _moving = false);
   }
 
   @override
@@ -206,12 +220,12 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
                 IconButton(
                   tooltip: 'Move ${_stationName(r)} up',
                   icon: const Icon(Icons.arrow_upward),
-                  onPressed: _isEnd(r, first: true) ? null : () => _move(r, -1, reload),
+                  onPressed: _moving || _isEnd(r, first: true) ? null : () => _move(r, -1, reload),
                 ),
                 IconButton(
                   tooltip: 'Move ${_stationName(r)} down',
                   icon: const Icon(Icons.arrow_downward),
-                  onPressed: _isEnd(r, first: false) ? null : () => _move(r, 1, reload),
+                  onPressed: _moving || _isEnd(r, first: false) ? null : () => _move(r, 1, reload),
                 ),
               ],
               columns: [

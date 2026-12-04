@@ -29,6 +29,9 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
   Map<Object?, int> _visitCounts = {};
   String? _error;
 
+  /// The flag a Link is saving for; both buttons of every pair wait until it is done.
+  Object? _busy;
+
   @override
   void initState() {
     super.initState();
@@ -66,29 +69,24 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
 
   void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
-  Future<void> _decide(DbRow flag, String status, String note, {DbRow? alsoUpdatePatient, Object? patientId}) async {
-    try {
-      if (alsoUpdatePatient != null) {
-        await widget.source.update('patients', {'id': patientId}, alsoUpdatePatient);
-      }
-      await widget.source.update(
-        'patient_duplicate_flags',
-        {'id': flag['id']},
-        {
-          'status': status,
-          'reviewed_by': widget.source.userId,
-          'reviewed_at': DateTime.now().toUtc().toIso8601String(),
-          'review_note': note.isEmpty ? null : note,
-        },
-      );
-      if (!mounted) return;
-      _say(status == 'linked' ? 'Linked under one patient ID.' : 'Marked as different people. The flag is cleared.');
-      await _load();
-    } on AdminException catch (e) {
-      if (mounted) _say(e.message);
+  /// Writes the decision on a flag; a link first points the other record at the one that is kept.
+  Future<void> _write(DbRow flag, String status, String note, {DbRow? alsoUpdatePatient, Object? patientId}) async {
+    if (alsoUpdatePatient != null) {
+      await widget.source.update('patients', {'id': patientId}, alsoUpdatePatient);
     }
+    await widget.source.update(
+      'patient_duplicate_flags',
+      {'id': flag['id']},
+      {
+        'status': status,
+        'reviewed_by': widget.source.userId,
+        'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+        'review_note': note.isEmpty ? null : note,
+      },
+    );
   }
 
+  /// The note form saves itself and stays open if that fails, so the note is not lost.
   Future<void> _different(DbRow flag) async {
     final note = await showRecordForm(
       context,
@@ -97,8 +95,11 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
       fields: const [
         FieldSpec('note', 'Note (optional)', kind: FieldKind.multiline, helper: 'Both records stay as they are.'),
       ],
+      onSave: (v) => _write(flag, 'different_people', '${v['note'] ?? ''}'),
     );
-    if (note != null) await _decide(flag, 'different_people', '${note['note'] ?? ''}');
+    if (note == null || !mounted) return;
+    _say('Marked as different people. The flag is cleared.');
+    await _load();
   }
 
   Future<void> _link(DbRow flag) async {
@@ -139,13 +140,23 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     );
     if (keep == null) return;
     final linked = identical(keep, a) ? b : a;
-    await _decide(
-      flag,
-      'linked',
-      'Linked to ${keep['patient_no']}',
-      alsoUpdatePatient: {'merged_into_patient_id': keep['id']},
-      patientId: linked['id'],
-    );
+    setState(() => _busy = flag['id']);
+    try {
+      await _write(
+        flag,
+        'linked',
+        'Linked to ${keep['patient_no']}',
+        alsoUpdatePatient: {'merged_into_patient_id': keep['id']},
+        patientId: linked['id'],
+      );
+      if (mounted) _say('Linked under one patient ID.');
+    } on AdminException catch (e) {
+      if (mounted) _say(e.message);
+    } catch (_) {
+      if (mounted) _say(notSavedOffline);
+    }
+    await _load();
+    if (mounted) setState(() => _busy = null);
   }
 
   @override
@@ -200,13 +211,14 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
                     runSpacing: 12,
                     children: [
                       OutlinedButton(
-                        onPressed: () => _different(f),
+                        onPressed: _busy == null ? () => _different(f) : null,
                         child: const Text('Different people: clear the flag'),
                       ),
                       FilledButton(
-                        onPressed: () => _link(f),
+                        onPressed: _busy == null ? () => _link(f) : null,
                         child: const Text('Same person: link under one patient ID'),
                       ),
+                      if (_busy == f['id']) const SavingLine(),
                     ],
                   ),
                 ],

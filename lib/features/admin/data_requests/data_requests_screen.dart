@@ -34,6 +34,9 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
   String? _error;
   bool _showClosed = false;
 
+  /// The request an erase is saving for; every button waits until it is done.
+  Object? _busy;
+
   static const _types = {
     'withdraw_consent': 'Withdraw consent',
     'erase_data': 'Delete my data',
@@ -105,10 +108,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
           helper: 'Check the ID of the patient, or of the parent or guardian, in person. Only the kind of ID is saved, not its number. Nothing else changes until identity is verified.',
         ),
       ],
-    );
-    if (v == null) return;
-    await _save(
-      () => widget.source.update(
+      onSave: (v) => widget.source.update(
         'data_privacy_requests',
         {'id': r['id']},
         {
@@ -118,8 +118,15 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
           'notes': 'Identity checked: ${v['id_kind']}.',
         },
       ),
-      'Identity verified.',
     );
+    if (v != null) await _saved('Identity verified.');
+  }
+
+  /// After a form saved the change itself: say so and show the new state.
+  Future<void> _saved(String done) async {
+    if (!mounted) return;
+    _say(done);
+    await _load();
   }
 
   /// Completing a request replaces its note, so the identity check is kept in front of the new note.
@@ -148,9 +155,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
         'p_notes': _withEarlierNote(r, v['note']),
       }),
     );
-    if (note == null || !mounted) return;
-    _say('Request completed.');
-    await _load();
+    if (note != null) await _saved('Request completed.');
   }
 
   /// Erasing cannot be undone, so it has its own dialog: it names the patient, says what goes and what stays,
@@ -165,6 +170,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
     );
     if (note == null) return;
     await _save(
+      r,
       () => widget.source.rpc('complete_privacy_request', {
         'p_request_id': r['id'],
         'p_notes': _withEarlierNote(r, note),
@@ -252,23 +258,25 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
           helper: 'The patient or guardian is told in person.',
         ),
       ],
+      onSave: (v) =>
+          widget.source.update('data_privacy_requests', {'id': r['id']}, {'status': 'rejected', 'notes': v['note']}),
     );
-    if (v == null) return;
-    await _save(
-      () => widget.source.update('data_privacy_requests', {'id': r['id']}, {'status': 'rejected', 'notes': v['note']}),
-      'Request declined.',
-    );
+    if (v != null) await _saved('Request declined.');
   }
 
-  Future<void> _save(Future<void> Function() action, String done) async {
+  /// Runs a change that has no form of its own to stay open in, with every button off until it is done.
+  Future<void> _save(DbRow r, Future<void> Function() action, String done) async {
+    setState(() => _busy = r['id']);
     try {
       await action();
-      if (!mounted) return;
-      _say(done);
-      await _load();
+      if (mounted) _say(done);
     } on AdminException catch (e) {
       if (mounted) _say(e.message);
+    } catch (_) {
+      if (mounted) _say(notSavedOffline);
     }
+    await _load();
+    if (mounted) setState(() => _busy = null);
   }
 
   @override
@@ -306,6 +314,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
   Widget _card(DbRow r, TextTheme text, ColorScheme scheme) {
     final open = r['status'] == 'received' || r['status'] == 'identity_verified';
     final status = '${r['status']}';
+    VoidCallback? when(VoidCallback f) => _busy == null ? f : null;
     final at = DateTime.tryParse('${r['requested_at']}')?.toLocal();
     return SectionCard(
       title: '${_types[r['request_type']] ?? r['request_type']}',
@@ -331,21 +340,22 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
             runSpacing: 12,
             children: [
               if (status == 'received')
-                FilledButton(onPressed: () => _verify(r), child: const Text('Verify identity'))
+                FilledButton(onPressed: when(() => _verify(r)), child: const Text('Verify identity'))
               else ...[
                 if (r['request_type'] == 'copy_of_data')
-                  OutlinedButton(onPressed: () => _viewCopy(r), child: const Text('View copy')),
+                  OutlinedButton(onPressed: when(() => _viewCopy(r)), child: const Text('View copy')),
                 if (r['request_type'] == 'erase_data')
                   FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
-                    onPressed: () => _complete(r),
+                    onPressed: when(() => _complete(r)),
                     icon: const Icon(Icons.delete_forever_outlined),
                     label: const Text('Erase personal details…'),
                   )
                 else
-                  FilledButton(onPressed: () => _complete(r), child: const Text('Complete request')),
+                  FilledButton(onPressed: when(() => _complete(r)), child: const Text('Complete request')),
               ],
-              OutlinedButton(onPressed: () => _decline(r), child: const Text('Decline with a note')),
+              OutlinedButton(onPressed: when(() => _decline(r)), child: const Text('Decline with a note')),
+              if (_busy == r['id']) const SavingLine(),
             ],
           ),
         ],

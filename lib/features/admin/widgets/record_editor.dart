@@ -271,7 +271,7 @@ class _RecordDialogState extends State<_RecordDialog> {
     } on AdminException catch (e) {
       _failed(e.message);
     } catch (_) {
-      _failed('Not saved. Check your internet connection and try again.');
+      _failed(notSavedOffline);
     }
   }
 
@@ -447,6 +447,24 @@ class _RecordDialogState extends State<_RecordDialog> {
     setState(() => _text[f.key]!.text = '${picked.year}-${two(picked.month)}-${two(picked.day)}');
   }
 }
+
+/// "Saving…" with a small spinner, shown where buttons are switched off while a page-level action runs.
+class SavingLine extends StatelessWidget {
+  const SavingLine({super.key});
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+      const SizedBox(width: 10),
+      Text('Saving…', style: Theme.of(context).textTheme.bodyLarge),
+    ],
+  );
+}
+
+/// The words for a save that failed without a message of its own, like a lost connection.
+const notSavedOffline = 'Not saved. Check your internet connection and try again.';
 
 /// A short yes/no confirmation. True when the admin agrees.
 /// [danger] colors the yes button as a warning, for actions that cannot be undone.

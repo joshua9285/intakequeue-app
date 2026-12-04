@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -68,6 +70,43 @@ class _Failing extends SampleAdminSource {
       search: search,
       between: between,
     );
+  }
+}
+
+/// Sample data where saving fails, as when the connection drops: every update and insert, or only the
+/// [nth] update. Set [fail] to false to let saves through again.
+class _SavesFail extends SampleAdminSource {
+  _SavesFail({this.nth});
+  final int? nth;
+  bool fail = true;
+  int updates = 0;
+
+  void _check() {
+    if (fail && (nth == null || updates == nth)) throw const AdminException('Sample failure: not saved.');
+  }
+
+  @override
+  Future<void> update(String table, DbRow key, DbRow values) async {
+    updates++;
+    _check();
+    return super.update(table, key, values);
+  }
+
+  @override
+  Future<void> insert(String table, DbRow values) async {
+    if (nth == null) _check();
+    return super.insert(table, values);
+  }
+}
+
+/// Sample data where an update waits until [done] is completed, to see the page while it saves.
+class _SlowSaves extends SampleAdminSource {
+  final done = Completer<void>();
+
+  @override
+  Future<void> update(String table, DbRow key, DbRow values) async {
+    await done.future;
+    return super.update(table, key, values);
   }
 }
 
@@ -146,6 +185,79 @@ void main() {
     final posts = await source.rows('staff_station_assignments', equals: {'staff_id': 'u-new'});
     expect(posts.single['station_id'], 'ST3');
     expect(find.text('Waiting for approval (0)'), findsOneWidget);
+  });
+
+  testWidgets('a reason form that fails to save stays open with the reason, and saves on the next try', (t) async {
+    final source = _SavesFail();
+    await open(t, Routes.adminStaff, using: source);
+    await tap(t, find.widgetWithText(OutlinedButton, 'Reject'));
+    expect(find.text('Reject Sample Nurse'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextFormField, 'Reason *'), 'Not RHU staff');
+    await tap(t, button('Reject account'));
+    expect(find.text('Sample failure: not saved.'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Not RHU staff'), findsOneWidget);
+
+    source.fail = false;
+    await tap(t, button('Reject account'));
+    expect(find.text('Reject Sample Nurse'), findsNothing);
+    final rejected = (await source.rows('staff_profiles')).firstWhere((p) => p['user_id'] == 'u-new');
+    expect(rejected['approval_status'], 'rejected');
+  });
+
+  testWidgets('an approval that fails to save keeps the dialog and the role that was picked', (t) async {
+    final source = _SavesFail();
+    await open(t, Routes.adminStaff, using: source);
+    await tap(t, button('Approve'));
+    await tap(t, find.byType(DropdownMenuFormField<StaffRole>));
+    await tap(t, find.text('Front desk').last);
+    await tap(t, button('Approve account'));
+    expect(find.text('Sample failure: not saved.'), findsOneWidget);
+    expect(t.widget<FilledButton>(button('Approve account')).onPressed, isNotNull);
+
+    source.fail = false;
+    await tap(t, button('Approve account'));
+    expect(find.text('Waiting for approval (0)'), findsOneWidget);
+  });
+
+  testWidgets('a declined privacy request keeps its typed reason when the save fails', (t) async {
+    await open(t, Routes.adminDataRequests, using: _SavesFail());
+    await tap(t, find.widgetWithText(OutlinedButton, 'Decline with a note'));
+    await t.enterText(find.widgetWithText(TextFormField, 'Reason *'), 'Could not confirm identity');
+    await tap(t, button('Decline'));
+    expect(find.text('Sample failure: not saved.'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Could not confirm identity'), findsOneWidget);
+  });
+
+  testWidgets('while a link saves, both buttons of every pair are off and the page says Saving', (t) async {
+    final source = _SlowSaves();
+    await open(t, Routes.adminDuplicates, using: source);
+    await tap(t, button('Same person: link under one patient ID'));
+    await t.tap(button('Keep P-0001 (suggested)'));
+    await t.pump();
+    await t.pump();
+    expect(find.text('Saving…'), findsOneWidget);
+    expect(t.widget<FilledButton>(button('Same person: link under one patient ID')).onPressed, isNull);
+    expect(
+      t.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Different people: clear the flag')).onPressed,
+      isNull,
+    );
+    source.done.complete();
+    await t.pumpAndSettle();
+    expect((await source.rows('patient_duplicate_flags')).single['status'], 'linked');
+    expect(find.text('Saving…'), findsNothing);
+  });
+
+  testWidgets('a step move that fails part-way puts both steps back', (t) async {
+    // The second of the three saves fails: Vital Signs is then on step 901 until it is put back.
+    final source = _SavesFail(nth: 2);
+    await open(t, Routes.adminServices, using: source);
+    await tap(t, find.byTooltip('Move Vital Signs down'));
+    expect(find.textContaining('Not moved.'), findsOneWidget);
+    final route = await source.rows('service_stations', equals: {'service_id': 'SV01'}, orderBy: const ['step_order']);
+    expect(
+      [for (final r in route) (r['station_id'], r['step_order'])],
+      [('ST1', 1), ('ST2', 2), ('ST3', 3), ('ST4', 4)],
+    );
   });
 
   testWidgets('a rejected staff account can be approved after all', (t) async {

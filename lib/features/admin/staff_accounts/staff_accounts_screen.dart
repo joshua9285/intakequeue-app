@@ -37,6 +37,10 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
   List<DbRow> _stations = [];
   String? _error;
 
+  /// The account an action is saving for. Every button waits until it is done, so a second click
+  /// cannot send the same change twice.
+  String? _busy;
+
   @override
   void initState() {
     super.initState();
@@ -70,16 +74,45 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
 
   void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
-  Future<void> _run(Future<void> Function() action, String done) async {
+  /// Runs a change that has no form of its own to stay open in, with the buttons of every account off.
+  Future<void> _run(StaffAccount a, Future<void> Function() action, String done) async {
+    setState(() => _busy = a.id);
     try {
       await action();
       if (mounted) _say(done);
     } on AdminException catch (e) {
       if (mounted) _say(e.message);
     } catch (_) {
-      if (mounted) _say('Not saved. Check your internet connection and try again.');
+      if (mounted) _say(notSavedOffline);
     }
     await _load();
+    if (mounted) setState(() => _busy = null);
+  }
+
+  /// After a form saved the change itself: say so and show the new state.
+  Future<void> _saved(String done) async {
+    if (!mounted) return;
+    _say(done);
+    await _load();
+  }
+
+  /// Runs [action] from a dialog's main button. The dialog stays open with the error if it fails,
+  /// so nothing that was picked is lost; it closes with true when saved.
+  Future<void> _saveIn(
+    BuildContext dialog,
+    void Function(void Function()) set,
+    void Function(bool saving, String? error) show,
+    Future<void> Function() action,
+  ) async {
+    set(() => show(true, null));
+    try {
+      await action();
+      if (dialog.mounted) Navigator.pop(dialog, true);
+    } on AdminException catch (e) {
+      if (dialog.mounted) set(() => show(false, e.message));
+    } catch (_) {
+      if (dialog.mounted) set(() => show(false, notSavedOffline));
+    }
   }
 
   /// True for the admin's own account, which cannot lose its access by mistake.
@@ -92,6 +125,17 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
     StaffRole? role;
     var diagnosis = false;
     final stations = <String>{};
+    var saving = false;
+    String? error;
+    final src = widget.source;
+    Future<void> write(StaffRole chosen) async {
+      await _repository.approve(a.id, chosen, canEnterDiagnosis: diagnosis);
+      if (chosen != StaffRole.healthWorker || src == null) return;
+      for (final id in stations) {
+        await src.insert('staff_station_assignments', {'staff_id': a.id, 'station_id': id, 'assigned_by': src.userId});
+      }
+    }
+
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -141,31 +185,33 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
                         ),
                       ),
                   ],
+                  if (error != null) ...[const SizedBox(height: 12), _errorText(c, error!)],
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+              TextButton(onPressed: saving ? null : () => Navigator.pop(c, false), child: const Text('Cancel')),
               FilledButton(
-                onPressed: role == null ? null : () => Navigator.pop(c, true),
-                child: const Text('Approve account'),
+                onPressed: role == null || saving
+                    ? null
+                    : () => _saveIn(c, set, (s, e) {
+                        saving = s;
+                        error = e;
+                      }, () => write(role!)),
+                child: Text(saving ? 'Saving…' : 'Approve account'),
               ),
             ],
           ),
         ),
       ),
     );
-    final chosen = role;
-    if (ok != true || chosen == null) return;
-    final src = widget.source;
-    await _run(() async {
-      await _repository.approve(a.id, chosen, canEnterDiagnosis: diagnosis);
-      if (chosen != StaffRole.healthWorker || src == null) return;
-      for (final id in stations) {
-        await src.insert('staff_station_assignments', {'staff_id': a.id, 'station_id': id, 'assigned_by': src.userId});
-      }
-    }, '${a.name} can now log in as ${chosen.label}.');
+    if (ok == true) await _saved('${a.name} can now log in as ${role!.label}.');
   }
+
+  Widget _errorText(BuildContext c, String message) => Text(
+    message,
+    style: TextStyle(color: Theme.of(c).colorScheme.error, fontWeight: FontWeight.w600),
+  );
 
   Future<void> _reject(StaffAccount a) async {
     final v = await showRecordForm(
@@ -175,9 +221,9 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       fields: const [
         FieldSpec('reason', 'Reason', required: true, helper: 'They cannot log in. Tell them the reason in person.'),
       ],
+      onSave: (v) => _repository.reject(a.id, '${v['reason']}'),
     );
-    if (v == null) return;
-    await _run(() => _repository.reject(a.id, '${v['reason']}'), '${a.name} was not approved.');
+    if (v != null) await _saved('${a.name} was not approved.');
   }
 
   Future<void> _changeRole(StaffAccount a) async {
@@ -216,6 +262,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       if (!sure) return;
     }
     await _run(
+      a,
       () => widget.source!.update(
         'staff_profiles',
         {'user_id': a.id},
@@ -231,6 +278,18 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
   Future<void> _assignStations(StaffAccount a) async {
     final now = {...?_stationsOf[a.id]};
     final picked = {...now};
+    final src = widget.source!;
+    var saving = false;
+    String? error;
+    Future<void> write() async {
+      for (final id in picked.difference(now)) {
+        await src.insert('staff_station_assignments', {'staff_id': a.id, 'station_id': id, 'assigned_by': src.userId});
+      }
+      for (final id in now.difference(picked)) {
+        await _endAssignment(src, a.id, id);
+      }
+    }
+
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -254,27 +313,27 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
                         () => v == true ? picked.add('${st['station_id']}') : picked.remove('${st['station_id']}'),
                       ),
                     ),
+                  if (error != null) ...[const SizedBox(height: 12), _errorText(c, error!)],
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save stations')),
+              TextButton(onPressed: saving ? null : () => Navigator.pop(c, false), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: saving
+                    ? null
+                    : () => _saveIn(c, set, (s, e) {
+                        saving = s;
+                        error = e;
+                      }, write),
+                child: Text(saving ? 'Saving…' : 'Save stations'),
+              ),
             ],
           ),
         ),
       ),
     );
-    if (ok != true) return;
-    final src = widget.source!;
-    await _run(() async {
-      for (final id in picked.difference(now)) {
-        await src.insert('staff_station_assignments', {'staff_id': a.id, 'station_id': id, 'assigned_by': src.userId});
-      }
-      for (final id in now.difference(picked)) {
-        await _endAssignment(src, a.id, id);
-      }
-    }, 'Stations of ${a.name} saved.');
+    if (ok == true) await _saved('Stations of ${a.name} saved.');
   }
 
   /// History is kept: an assignment is ended, not deleted.
@@ -293,6 +352,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
     if (active) {
       if (!await confirmAction(context, 'Reactivate ${a.name}?', 'They can log in again.', yes: 'Reactivate')) return;
       await _run(
+        a,
         () => widget.source!.update(
           'user_profiles',
           {'user_id': a.id},
@@ -309,10 +369,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       fields: const [
         FieldSpec('reason', 'Reason', required: true, helper: 'They cannot log in. All past records are kept.'),
       ],
-    );
-    if (v == null) return;
-    await _run(
-      () => widget.source!.update(
+      onSave: (v) => widget.source!.update(
         'user_profiles',
         {'user_id': a.id},
         {
@@ -321,8 +378,8 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
           'deactivation_reason': v['reason'],
         },
       ),
-      '${a.name} is deactivated.',
     );
+    if (v != null) await _saved('${a.name} is deactivated.');
   }
 
   String _stationNames(StaffAccount a) {
@@ -386,28 +443,31 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
     final scheme = Theme.of(context).colorScheme;
     final muted = text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
     final canManage = widget.source != null && a.status == 'approved';
+    // Off while any change is saving.
+    VoidCallback? when(VoidCallback f) => _busy == null ? f : null;
     final actions = <Widget>[
       if (a.status == 'pending') ...[
-        FilledButton(onPressed: () => _approve(a), child: const Text('Approve')),
-        OutlinedButton(onPressed: () => _reject(a), child: const Text('Reject')),
+        FilledButton(onPressed: when(() => _approve(a)), child: const Text('Approve')),
+        OutlinedButton(onPressed: when(() => _reject(a)), child: const Text('Reject')),
       ],
       // A Reject by mistake can be put right here, without a new sign-up.
       if (a.status == 'rejected' && widget.source != null)
-        OutlinedButton(onPressed: () => _approve(a), child: const Text('Approve after all')),
+        OutlinedButton(onPressed: when(() => _approve(a)), child: const Text('Approve after all')),
       if (canManage) ...[
-        OutlinedButton(onPressed: () => _changeRole(a), child: const Text('Change role')),
+        OutlinedButton(onPressed: when(() => _changeRole(a)), child: const Text('Change role')),
         if (a.role == StaffRole.healthWorker && a.active)
-          OutlinedButton(onPressed: () => _assignStations(a), child: const Text('Stations')),
+          OutlinedButton(onPressed: when(() => _assignStations(a)), child: const Text('Stations')),
         // Your own account cannot lock itself out.
         if (!_isMe(a))
           a.active
               ? OutlinedButton(
                   style: AppTheme.danger(context),
-                  onPressed: () => _setActive(a, false),
+                  onPressed: when(() => _setActive(a, false)),
                   child: const Text('Deactivate'),
                 )
-              : FilledButton(onPressed: () => _setActive(a, true), child: const Text('Reactivate')),
+              : FilledButton(onPressed: when(() => _setActive(a, true)), child: const Text('Reactivate')),
       ],
+      if (_busy == a.id) const SavingLine(),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
