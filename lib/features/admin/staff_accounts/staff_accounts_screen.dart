@@ -2,11 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/app_dropdown.dart';
-import '../../../core/widgets/app_notice.dart';
+import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/staff_role.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../../../data/repositories/staff_repository.dart';
-import '../../../data/supabase_client.dart';
 import '../widgets/record_editor.dart';
 
 /// Staff accounts (Fig. 16). Owner: Jane Arianne A. Gaela.
@@ -16,7 +15,8 @@ import '../widgets/record_editor.dart';
 /// staff sign up themselves, the admin approves, and a forgotten password is reset by the staff member
 /// from the staff login page.
 class StaffAccountsScreen extends StatefulWidget {
-  const StaffAccountsScreen({super.key, this.repository, this.source});
+  const StaffAccountsScreen({super.key, this.repository, this.source})
+    : assert(repository != null || source != null, 'Give a source, or a repository in tests');
 
   /// Replaced in tests.
   final StaffRepository? repository;
@@ -29,7 +29,7 @@ class StaffAccountsScreen extends StatefulWidget {
 }
 
 class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
-  late final StaffRepository _repository = widget.repository ?? StaffRepository(supabase);
+  late final StaffRepository _repository = widget.repository ?? StaffRepository(widget.source!);
   List<StaffAccount>? _accounts;
   Map<Object?, bool> _canDiagnose = {};
   Map<Object?, Set<String>> _stationsOf = {};
@@ -60,44 +60,61 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
         _accounts = list;
         _error = null;
       });
+    } on AdminException catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'The accounts could not be loaded.');
+      if (mounted) setState(() => _error = 'The staff accounts could not be loaded. Check your internet connection.');
     }
   }
 
-  Future<void> _run(Future<void> Function() action) async {
+  void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _run(Future<void> Function() action, String done) async {
     try {
       await action();
+      if (mounted) _say(done);
+    } on AdminException catch (e) {
+      if (mounted) _say(e.message);
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Not saved. Please try again.')));
-      }
+      if (mounted) _say('Not saved. Check your internet connection and try again.');
     }
     await _load();
   }
+
+  /// True for the admin's own account, which cannot lose its access by mistake.
+  bool _isMe(StaffAccount a) => widget.source?.userId == a.id;
 
   Future<void> _approve(StaffAccount a) async {
     var role = StaffRole.desk;
     var diagnosis = false;
     final ok = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
           icon: const Icon(Icons.how_to_reg_outlined),
           title: Text('Approve ${a.name}'),
           content: SizedBox(
-            width: 360,
+            width: 400,
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Text('Asked for: ${a.position}'),
+                const SizedBox(height: 16),
                 AppDropdown<StaffRole>(
                   label: 'Role',
                   value: role,
                   items: [for (final r in StaffRole.values) (r, r.label)],
                   onChanged: (v) => set(() => role = v!),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: Text(_roleMeaning(role), style: Theme.of(c).textTheme.bodySmall),
+                ),
                 if (role == StaffRole.healthWorker)
                   CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
                     value: diagnosis,
                     onChanged: (v) => set(() => diagnosis = v ?? false),
                     title: const Text('May enter diagnosis categories'),
@@ -106,38 +123,31 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Back')),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
             FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Approve account')),
           ],
         ),
       ),
     );
-    if (ok ?? false) await _run(() => _repository.approve(a.id, role, canEnterDiagnosis: diagnosis));
+    if (ok ?? false) {
+      await _run(
+        () => _repository.approve(a.id, role, canEnterDiagnosis: diagnosis),
+        '${a.name} can now log in as ${role.label}.',
+      );
+    }
   }
 
   Future<void> _reject(StaffAccount a) async {
-    var reason = '';
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, set) => AlertDialog(
-          icon: const Icon(Icons.person_off_outlined),
-          title: Text('Reject ${a.name}'),
-          content: TextField(
-            decoration: const InputDecoration(labelText: 'Reason'),
-            onChanged: (v) => set(() => reason = v.trim()),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Back')),
-            FilledButton(
-              onPressed: reason.isEmpty ? null : () => Navigator.pop(c, true),
-              child: const Text('Reject account'),
-            ),
-          ],
-        ),
-      ),
+    final v = await showRecordForm(
+      context,
+      title: 'Reject ${a.name}',
+      saveLabel: 'Reject account',
+      fields: const [
+        FieldSpec('reason', 'Reason', required: true, helper: 'They cannot log in. Tell them the reason in person.'),
+      ],
     );
-    if (ok ?? false) await _run(() => _repository.reject(a.id, reason));
+    if (v == null) return;
+    await _run(() => _repository.reject(a.id, '${v['reason']}'), '${a.name} was not approved.');
   }
 
   Future<void> _changeRole(StaffAccount a) async {
@@ -153,6 +163,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
           kind: FieldKind.choice,
           required: true,
           choices: [for (final r in StaffRole.values) (r.dbValue, r.label)],
+          helper: StaffRole.values.map((r) => '${r.label}: ${_roleMeaning(r)}').join('\n'),
         ),
         const FieldSpec(
           'can_enter_diagnosis',
@@ -161,16 +172,30 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
           helper: 'Health staff only.',
         ),
       ],
-      onSave: (v) => widget.source!.update(
+    );
+    if (saved == null || !mounted) return;
+    final newRole = '${saved['role']}';
+    if (_isMe(a) && newRole != StaffRole.admin.dbValue) {
+      final sure = await confirmAction(
+        context,
+        'Remove your own admin access?',
+        'You are changing your own account. You will lose the Admin pages as soon as it is saved, and only another admin can give them back.',
+        yes: 'Change my role',
+        danger: true,
+      );
+      if (!sure) return;
+    }
+    await _run(
+      () => widget.source!.update(
         'staff_profiles',
         {'user_id': a.id},
         {
-          'role': v['role'],
-          'can_enter_diagnosis': v['role'] == StaffRole.healthWorker.dbValue && v['can_enter_diagnosis'] == true,
+          'role': newRole,
+          'can_enter_diagnosis': newRole == StaffRole.healthWorker.dbValue && saved['can_enter_diagnosis'] == true,
         },
       ),
+      'Role of ${a.name} saved.',
     );
-    if (saved != null) await _load();
   }
 
   Future<void> _assignStations(StaffAccount a) async {
@@ -178,13 +203,15 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
     final picked = {...now};
     final ok = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (c) => StatefulBuilder(
         builder: (c, set) => AlertDialog(
           title: Text('Stations of ${a.name}'),
           content: SizedBox(
-            width: 360,
+            width: 400,
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text('The queues this staff member may see.'),
                 for (final st in _stations)
@@ -214,7 +241,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       for (final id in now.difference(picked)) {
         await _endAssignment(src, a.id, id);
       }
-    });
+    }, 'Stations of ${a.name} saved.');
   }
 
   /// History is kept: an assignment is ended, not deleted.
@@ -238,6 +265,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
           {'user_id': a.id},
           {'is_active': true, 'deactivated_at': null, 'deactivation_reason': null},
         ),
+        '${a.name} can log in again.',
       );
       return;
     }
@@ -260,12 +288,13 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
           'deactivation_reason': v['reason'],
         },
       ),
+      '${a.name} is deactivated.',
     );
   }
 
   String _stationNames(StaffAccount a) {
     final ids = _stationsOf[a.id] ?? {};
-    if (ids.isEmpty) return 'none yet';
+    if (ids.isEmpty) return 'None yet';
     return [
       for (final st in _stations)
         if (ids.contains('${st['station_id']}')) '${st['name']}',
@@ -275,49 +304,99 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
   @override
   Widget build(BuildContext context) {
     final accounts = _accounts;
-    final text = Theme.of(context).textTheme;
-    return ListView(
-      padding: const EdgeInsets.all(20),
+    final waiting = accounts?.where((a) => a.status == 'pending').toList();
+    final active = accounts?.where((a) => a.status == 'approved' && a.active).toList();
+    final off = accounts?.where((a) => a.status == 'approved' && !a.active).toList();
+    final rejected = accounts?.where((a) => a.status == 'rejected').toList();
+    return PatientPage(
+      title: 'Staff accounts',
+      subtitle: 'Staff ask for an account on the staff sign-up page. Approve it and choose the role here.',
+      sample: widget.source?.isSample ?? false,
       children: [
-        Text('Staff accounts', style: text.headlineMedium),
-        const SizedBox(height: 16),
-        if (_error != null) AppNotice(_error!),
-        if (accounts == null && _error == null) const Center(child: CircularProgressIndicator()),
-        for (final a in accounts ?? const <StaffAccount>[])
-          Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Wrap(
-                spacing: 16,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text('${a.name} (${a.username})', style: text.titleMedium),
-                  Text(a.position),
-                  Text(a.active ? '${a.status}${a.role == null ? '' : ' · ${a.role!.label}'}' : 'deactivated'),
-                  if (a.status == 'pending') ...[
-                    FilledButton(onPressed: () => _approve(a), child: const Text('Approve')),
-                    OutlinedButton(onPressed: () => _reject(a), child: const Text('Reject')),
-                  ],
-                  if (widget.source != null && a.status == 'approved') ...[
-                    if (a.role == StaffRole.healthWorker) Text('Stations: ${_stationNames(a)}'),
-                    OutlinedButton(onPressed: () => _changeRole(a), child: const Text('Change role')),
-                    if (a.role == StaffRole.healthWorker)
-                      OutlinedButton(onPressed: () => _assignStations(a), child: const Text('Stations')),
-                    a.active
-                        ? OutlinedButton(
-                            style: AppTheme.danger(context),
-                            onPressed: () => _setActive(a, false),
-                            child: const Text('Deactivate'),
-                          )
-                        : FilledButton(onPressed: () => _setActive(a, true), child: const Text('Reactivate')),
-                  ],
-                ],
-              ),
-            ),
-          ),
+        if (_error != null)
+          PageError(_error!, onRetry: _load)
+        else if (accounts == null)
+          const PageLoading()
+        else if (accounts.isEmpty)
+          const PageBanner(
+            'No staff accounts yet. When staff sign up on the staff sign-up page, their accounts appear here for approval.',
+            icon: Icons.info_outline,
+          )
+        else ...[
+          _group('Waiting for approval', waiting!, empty: 'No accounts are waiting for approval.'),
+          _group('Active', active!),
+          if (off!.isNotEmpty) _group('Deactivated', off),
+          if (rejected!.isNotEmpty) _group('Not approved', rejected),
+        ],
       ],
     );
   }
+
+  Widget _group(String title, List<StaffAccount> list, {String? empty}) {
+    final text = Theme.of(context).textTheme;
+    return SectionCard(
+      title: '$title (${list.length})',
+      children: [
+        if (list.isEmpty && empty != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(empty, style: text.bodyLarge),
+          ),
+        for (final (i, a) in list.indexed) ...[if (i > 0) const Divider(height: 24), _account(a)],
+      ],
+    );
+  }
+
+  /// One account: who, what they may do, then the actions in one row.
+  Widget _account(StaffAccount a) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final muted = text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
+    final canManage = widget.source != null && a.status == 'approved';
+    final actions = <Widget>[
+      if (a.status == 'pending') ...[
+        FilledButton(onPressed: () => _approve(a), child: const Text('Approve')),
+        OutlinedButton(onPressed: () => _reject(a), child: const Text('Reject')),
+      ],
+      if (canManage) ...[
+        OutlinedButton(onPressed: () => _changeRole(a), child: const Text('Change role')),
+        if (a.role == StaffRole.healthWorker && a.active)
+          OutlinedButton(onPressed: () => _assignStations(a), child: const Text('Stations')),
+        // Your own account cannot lock itself out.
+        if (!_isMe(a))
+          a.active
+              ? OutlinedButton(
+                  style: AppTheme.danger(context),
+                  onPressed: () => _setActive(a, false),
+                  child: const Text('Deactivate'),
+                )
+              : FilledButton(onPressed: () => _setActive(a, true), child: const Text('Reactivate')),
+      ],
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(_isMe(a) ? '${a.name} (you)' : a.name, style: text.titleMedium),
+        Text([if (a.username.isNotEmpty) a.username, if (a.position.isNotEmpty) a.position].join(' · '), style: muted),
+        const SizedBox(height: 4),
+        Text(_statusOf(a), style: text.bodyLarge),
+        if (canManage && a.role == StaffRole.healthWorker) Text('Stations: ${_stationNames(a)}', style: text.bodyLarge),
+        if (actions.isNotEmpty) ...[const SizedBox(height: 12), Wrap(spacing: 12, runSpacing: 12, children: actions)],
+      ],
+    );
+  }
+
+  String _statusOf(StaffAccount a) => switch (a.status) {
+    'pending' => 'Waiting for approval',
+    'rejected' => 'Not approved',
+    _ when !a.active => 'Deactivated${a.role == null ? '' : ' · was ${a.role!.label}'}',
+    _ => a.role?.label ?? 'Approved, no role yet',
+  };
 }
+
+/// What each role may open, in words the admin can check before choosing.
+String _roleMeaning(StaffRole r) => switch (r) {
+  StaffRole.desk => 'Front desk, check-in and walk-ins, plus the dashboard and barangay map.',
+  StaffRole.healthWorker => 'The queues of their assigned stations, plus reports and possible trends.',
+  StaffRole.admin => 'Every page, including Admin and Records.',
+};

@@ -299,7 +299,8 @@ void main() {
     await press(t, 'Health staff');
     await press(t, 'Approve account');
     expect(staff.approvedAs, StaffRole.healthWorker);
-    expect(find.text('approved · Health staff'), findsOneWidget);
+    expect(find.text('Health staff'), findsOneWidget);
+    expect(find.text('Active (1)'), findsOneWidget);
     expect(find.text('Approve'), findsNothing);
   });
 

@@ -1,6 +1,5 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
-
 import '../models/staff_role.dart';
+import 'admin_repository.dart';
 
 /// One staff account as the admin sees it.
 typedef StaffAccount = ({
@@ -14,26 +13,27 @@ typedef StaffAccount = ({
 });
 
 /// Admin approval of staff accounts (Fig. 16). RLS allows the updates for admins only.
+/// It goes through [AdminSource] like every other admin page, so it also runs on sample data.
 class StaffRepository {
-  StaffRepository(this._client);
+  StaffRepository(this._source);
 
-  final SupabaseClient _client;
+  final AdminSource _source;
 
   Future<List<StaffAccount>> accounts() async {
-    final rows = await _client
-        .from('staff_profiles')
-        .select('user_id, full_name, requested_position, role, approval_status, user_profiles(username, is_active)')
-        .order('created_at', ascending: true);
+    final staff = await _source.rows('staff_profiles', orderBy: const ['created_at']);
+    final ids = <Object>[for (final r in staff) r['user_id'] as Object];
+    final users = ids.isEmpty ? <DbRow>[] : await _source.rows('user_profiles', oneOf: ('user_id', ids));
+    final login = {for (final u in users) u['user_id']: u};
     return [
-      for (final r in rows)
+      for (final r in staff)
         (
           id: r['user_id'] as String,
           name: r['full_name'] as String,
-          position: r['requested_position'] as String,
-          username: r['user_profiles']?['username'] as String? ?? '',
+          position: r['requested_position'] as String? ?? '',
+          username: login[r['user_id']]?['username'] as String? ?? '',
           role: r['role'] == null ? null : StaffRole.fromDb(r['role'] as String),
-          status: r['approval_status'] as String,
-          active: r['user_profiles']?['is_active'] as bool? ?? false,
+          status: r['approval_status'] as String? ?? 'pending',
+          active: login[r['user_id']]?['is_active'] as bool? ?? false,
         ),
     ];
   }
@@ -47,14 +47,9 @@ class StaffRepository {
   Future<void> reject(String userId, String reason) =>
       _review(userId, {'approval_status': 'rejected', 'review_note': reason});
 
-  Future<void> _review(String userId, Map<String, dynamic> values) => _client
-      .from('staff_profiles')
-      .update({
-        ...values,
-        'reviewed_by': _client.auth.currentUser!.id,
-        'reviewed_at': DateTime.now().toUtc().toIso8601String(),
-      })
-      .eq('user_id', userId)
-      .select('user_id')
-      .single();
+  Future<void> _review(String userId, Map<String, dynamic> values) => _source.update(
+    'staff_profiles',
+    {'user_id': userId},
+    {...values, 'reviewed_by': _source.userId, 'reviewed_at': DateTime.now().toUtc().toIso8601String()},
+  );
 }

@@ -49,6 +49,34 @@ void main() {
     expect(find.text('Audit log'), findsWidgets);
   });
 
+  testWidgets('staff accounts run on sample data, grouped, and the admin cannot lock themself out', (t) async {
+    final source = await open(t, Routes.adminStaff);
+    expect(find.text('Sample data · nothing is saved'), findsOneWidget);
+    expect(find.text('Waiting for approval (1)'), findsOneWidget);
+    expect(find.text('Active (3)'), findsOneWidget);
+    expect(find.text('Deactivated (1)'), findsOneWidget);
+    expect(find.text('Sample Admin (you)'), findsOneWidget);
+    // Four approved accounts have Change role; only three can be deactivated or reactivated: not your own.
+    expect(find.widgetWithText(OutlinedButton, 'Change role'), findsNWidgets(4));
+    expect(find.widgetWithText(OutlinedButton, 'Deactivate'), findsNWidgets(2));
+
+    // Taking away your own admin role asks first; Cancel keeps it.
+    await tap(t, find.widgetWithText(OutlinedButton, 'Change role'));
+    await tap(t, find.byType(DropdownMenuFormField<String>));
+    await tap(t, find.text('Front desk').last);
+    await tap(t, button('Save'));
+    expect(find.text('Remove your own admin access?'), findsOneWidget);
+    await tap(t, find.widgetWithText(TextButton, 'Cancel'));
+    final me = (await source.rows('staff_profiles')).firstWhere((p) => p['user_id'] == 'sample-admin');
+    expect(me['role'], 'admin');
+
+    await tap(t, button('Approve'));
+    await tap(t, button('Approve account'));
+    final nurse = (await source.rows('staff_profiles')).firstWhere((p) => p['user_id'] == 'u-new');
+    expect((nurse['approval_status'], nurse['role'], nurse['reviewed_by']), ('approved', 'front_desk', 'sample-admin'));
+    expect(find.text('Waiting for approval (0)'), findsOneWidget);
+  });
+
   testWidgets('duplicates: two records side by side; "different people" clears the flag and keeps both', (t) async {
     final source = await open(t, Routes.adminDuplicates);
     expect(find.text('Patient no.'), findsNWidgets(2));

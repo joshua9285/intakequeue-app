@@ -243,7 +243,7 @@ Map<String, List<DbRow>> _sample() => {
     {
       'id': 1,
       'occurred_at': '2026-12-01T01:30:00Z',
-      'actor_user_id': 'u-admin',
+      'actor_user_id': 'sample-admin',
       'actor_role': 'admin',
       'action': 'update',
       'table_name': 'system_settings',
@@ -275,8 +275,21 @@ Map<String, List<DbRow>> _sample() => {
     },
   ],
   'staff_profiles': [
-    {'user_id': 'u-admin', 'full_name': 'Sample Admin', 'can_enter_diagnosis': false},
-    {'user_id': 'u-doc', 'full_name': 'Sample Doctor', 'can_enter_diagnosis': true},
+    _staff('sample-admin', 'Sample Admin', 'Administrative officer', 'admin', 'approved', '2026-11-01T00:00:00Z'),
+    _staff('u-doc', 'Sample Doctor', 'Municipal health officer', 'health_staff', 'approved', '2026-11-02T00:00:00Z'),
+    _staff('u-desk', 'Sample Clerk', 'Front desk clerk', 'front_desk', 'approved', '2026-11-03T00:00:00Z'),
+    _staff('u-old', 'Sample Midwife', 'Midwife', 'health_staff', 'approved', '2026-11-04T00:00:00Z'),
+    _staff('u-new', 'Sample Nurse', 'Public health nurse', null, 'pending', '2026-12-01T00:00:00Z'),
+  ],
+  'user_profiles': [
+    _login('sample-admin', 'sample.admin'),
+    _login('u-doc', 'sample.doctor'),
+    _login('u-desk', 'sample.clerk'),
+    _login('u-old', 'sample.midwife', active: false),
+    _login('u-new', 'sample.nurse'),
+  ],
+  'staff_station_assignments': [
+    {'id': 1, 'staff_id': 'u-doc', 'station_id': 'ST3', 'ended_at': null},
   ],
   'appointments': <DbRow>[],
   'simulated_datasets': [
@@ -347,4 +360,22 @@ DbRow _patient(int id, String no, String note, String first, String last, String
   'guardian_name': null,
   'merged_into_patient_id': null,
   'anonymized_at': null,
+};
+
+DbRow _staff(String id, String name, String position, String? role, String status, String created) => {
+  'user_id': id,
+  'full_name': name,
+  'requested_position': position,
+  'role': role,
+  'approval_status': status,
+  'can_enter_diagnosis': role == 'health_staff',
+  'created_at': created,
+};
+
+DbRow _login(String id, String username, {bool active = true}) => {
+  'user_id': id,
+  'username': username,
+  'is_active': active,
+  'deactivated_at': active ? null : '2026-11-20T00:00:00Z',
+  'deactivation_reason': active ? null : 'Moved to another RHU',
 };
