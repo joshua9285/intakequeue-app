@@ -329,7 +329,7 @@ const filipino = <String, String>{
   'You are booked': 'Naka-book ka na',
   'Reference number': 'Reference number',
   'Reference number {referenceNo}': 'Reference number {referenceNo}',
-  'Present this at the front desk.': 'Ipakita ito sa front desk.',
+  'Bring this reference number': 'Dalhin ang reference number na ito',
   'Queue number': 'Numero sa pila',
   '1. Arrive at the RHU on your day.\n2. Staff check your reference number and identity, then check you in.\n3. Follow your number on My queue. The estimated turn can move.': '1. Pumunta sa RHU sa araw ng iyong appointment.\n2. Susuriin ng staff ang iyong reference number at pagkakakilanlan, saka ka i-che-check in.\n3. Sundan ang iyong numero sa Aking pila. Maaaring magbago ang tinatayang turn.',
   'Go to my home': 'Pumunta sa aking home',
@@ -338,8 +338,7 @@ const filipino = <String, String>{
   'Hello': 'Kumusta',
   'Hello, {firstName}': 'Kumusta, {firstName}',
   'Your visits and queue number, all in one place.': 'Ang iyong mga pagbisita at numero sa pila, nasa iisang lugar.',
-  'The RHU changed a schedule: {referenceNo} ({serviceName}, {personName}). Please reschedule.':
-      'Nagbago ng iskedyul ang RHU: {referenceNo} ({serviceName}, {personName}). Pakipalitan ang iskedyul.',
+  'The RHU had to move a visit: {serviceName} for {personName}. Please choose a new day or time.': 'Kinailangang ilipat ng RHU ang isang pagbisita: {serviceName} para kay {personName}. Pakipili ng bagong araw o oras.',
   'Everyone': 'Lahat',
   'Quick links': 'Mabilis na link',
   'Past visits': 'Mga nakaraang pagbisita',
@@ -397,7 +396,7 @@ const filipino = <String, String>{
   'Patient number {patientNo}': 'Patient number {patientNo}',
   'Edit my profile': 'I-edit ang aking profile',
   'Edit': 'I-edit',
-  'If someone is registered twice, the RHU admin checks it. Records are never merged automatically.': 'Kung may taong dalawang beses nakarehistro, susuriin ito ng admin ng RHU. Hindi kailanman awtomatikong pinagsasama ang mga talaan.',
+  'Added someone twice by mistake? Tell the RHU front desk and they will fix it.': 'Nadagdag mo ba ang isang tao nang dalawang beses? Sabihin sa front desk ng RHU at aayusin nila ito.',
   'Open the queue display': 'Buksan ang display ng pila',
   'Map of the 23 barangays of Luisiana. Use the barangay list below to choose one.':
       'Mapa ng 23 barangay ng Luisiana. Gamitin ang listahan ng barangay sa ibaba para pumili.',
@@ -467,10 +466,9 @@ const filipino = <String, String>{
   'Your rights under the Data Privacy Act of 2012 (RA 10173).':
       'Ang iyong mga karapatan sa ilalim ng Data Privacy Act of 2012 (RA 10173).',
   'Make a request': 'Gumawa ng kahilingan',
-  'For *': 'Para kay *',
   '{fullName} (you)': '{fullName} (ikaw)',
   'Choose who the request is for': 'Piliin kung para kanino ang kahilingan',
-  'What do you want to ask? *': 'Ano ang nais mong hilingin? *',
+  'What do you want to ask?': 'Ano ang nais mong hilingin?',
   'Choose a request': 'Pumili ng kahilingan',
   'Note (optional)': 'Tala (opsyonal)',
   'For example, what is wrong in your record.': 'Halimbawa, kung ano ang mali sa iyong talaan.',
@@ -519,7 +517,7 @@ const filipino = <String, String>{
   'Not available': 'Hindi available',
   'Priority (P)': 'Priyoridad (P)',
   'People ahead': 'Mga nauuna',
-  'Booked for': 'Naka-book para sa',
+  'Estimate when booked': 'Tantiya noong nag-book',
   'Your visits could not be loaded. Check your internet connection.':
       'Hindi na-load ang iyong mga pagbisita. Tingnan ang iyong internet connection.',
   'Visits of you and your family members, newest first.':
@@ -532,8 +530,7 @@ const filipino = <String, String>{
   'Relationship to you': 'Relasyon sa iyo',
   'Relationship is required': 'Kailangan ang relasyon',
   'Choose a day': 'Pumili ng araw',
-  'Weekends, holidays and days beyond {windowDays} days from today are greyed out.':
-      'Naka-grey ang mga weekend, holiday at araw na lampas sa {windowDays} araw mula ngayon.',
+  'Only days the RHU is open are shown.': 'Ang mga araw lamang na bukas ang RHU ang ipinapakita.',
   'Choose a day to see the time slots.': 'Pumili ng araw para makita ang mga time slot.',
   'No time slots on this day. Please choose another day.': 'Walang time slot sa araw na ito. Pumili ng ibang araw.',
   'All time slots are full on this day. Please choose another day.':
@@ -593,9 +590,8 @@ const filipino = <String, String>{
   'Booking': 'Pag-book',
   'How do I book an appointment?': 'Paano ako magbo-book ng appointment?',
   'Log in, open Book, and follow the steps: who it is for, why you are visiting, the day and time, then a review. A reference number appears and the booking is listed in My appointments. Book only offers the days and times the RHU has opened.': 'Mag-log in, buksan ang Mag-book, at sundin ang mga hakbang: para kanino, bakit ka bibisita, ang araw at oras, saka ang pagsusuri. Lalabas ang isang reference number at makikita ang booking sa Aking mga appointment. Ang inaalok lamang ng Mag-book ay ang mga araw at oras na binuksan ng RHU.',
-  'Why are some days greyed out?': 'Bakit naka-grey ang ilang araw?',
-  'Those days are closed, a holiday or too far ahead. Choose a day that is not greyed out.':
-      'Sarado ang mga araw na iyon, holiday, o masyadong malayo pa. Pumili ng araw na hindi naka-grey.',
+  'Why is the day I want not shown?': 'Bakit hindi lumalabas ang araw na gusto ko?',
+  'Book shows only the days the RHU is open. Tap Another day to see the calendar. Closed days, holidays and days too far ahead are greyed out there.': 'Ipinapakita lamang ng Mag-book ang mga araw na bukas ang RHU. Pindutin ang Ibang araw para makita ang kalendaryo. Doon, naka-grey ang mga saradong araw, holiday at mga araw na masyadong malayo pa.',
   'The time slot is full.': 'Puno na ang time slot.',
   'Someone else took it first. Choose another time. Nothing was booked for you.':
       'May ibang nauna rito. Pumili ng ibang oras. Walang na-book para sa iyo.',
@@ -605,8 +601,7 @@ const filipino = <String, String>{
       'Hindi. Hindi maaaring i-book ng iisang tao ang parehong serbisyo nang dalawang beses sa iisang araw.',
   'Can I change or cancel a booking?': 'Maaari ko bang baguhin o kanselahin ang booking?',
   'Yes. Open My appointments, choose the booking, then Reschedule or Cancel. A cancelled time slot is given to other patients.': 'Oo. Buksan ang Aking mga appointment, piliin ang booking, saka I-reschedule o Kanselahin. Ibinibigay sa ibang pasyente ang nakanselang time slot.',
-  'The RHU changed a schedule and my booking is marked.':
-      'Nagbago ng iskedyul ang RHU at namarkahan ang aking booking.',
+  'The RHU had to move my visit.': 'Kinailangang ilipat ng RHU ang aking pagbisita.',
   'Open My appointments and choose a new day or time. Your reference number stays the same, but a new day gives a new queue number.': 'Buksan ang Aking mga appointment at pumili ng bagong araw o oras. Hindi nagbabago ang iyong reference number, pero ang bagong araw ay may bagong numero sa pila.',
   'Can I book for my child or a family member?': 'Maaari ba akong mag-book para sa aking anak o kapamilya?',
   'Yes. Open Family, add the person, then choose them when you book. Each family member has their own patient number.': 'Oo. Buksan ang Pamilya, idagdag ang tao, saka piliin siya kapag nag-book ka. May sariling patient number ang bawat kapamilya.',
@@ -798,4 +793,12 @@ const filipino = <String, String>{
   'October': 'Oktubre',
   'November': 'Nobyembre',
   'December': 'Disyembre',
+  'Show it at the front desk. Take a screenshot or write it down.': 'Ipakita ito sa front desk. Kumuha ng screenshot o isulat ito.',
+  'This is the number called on the day. You do not need to remember it: My queue shows it.': 'Ito ang numerong tatawagin sa araw na iyon. Hindi mo kailangang tandaan ito: makikita ito sa Aking pila.',
+  'born {date}': 'ipinanganak noong {date}',
+  'Change my information': 'Baguhin ang aking impormasyon',
+  'Log in with: {names}': 'Mag-log in gamit ang: {names}',
+  'Change login settings': 'Baguhin ang mga setting ng login',
+  'Change it here, also after the front desk gives you a temporary one.': 'Palitan ito dito, pati na pagkatapos kang bigyan ng pansamantalang password ng front desk.',
+  'Another day': 'Ibang araw',
 };

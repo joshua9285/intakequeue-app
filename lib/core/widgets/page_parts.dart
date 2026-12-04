@@ -207,6 +207,28 @@ class SectionCard extends StatelessWidget {
   }
 }
 
+/// A titled group without a card around it: for a list of items that are cards themselves, since a card
+/// inside a card only adds lines.
+class PageSection extends StatelessWidget {
+  const PageSection({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(header: true, child: Text(context.tr(title), style: Theme.of(context).textTheme.titleLarge)),
+        const SizedBox(height: 12),
+        ...children,
+      ],
+    ),
+  );
+}
+
 /// A label and its value on one line, wrapping on a narrow screen.
 class InfoRow extends StatelessWidget {
   const InfoRow(this.label, this.value, {super.key});

@@ -20,6 +20,13 @@ const _items = [
   NavItem('Account', Icons.person_outline, Routes.patientProfile),
 ];
 
+/// Pages that are not in the bar light up the tab they are reached from, never Home by mistake.
+const _parentTab = {
+  Routes.patientAppointments: Routes.patientBook,
+  Routes.patientVisits: Routes.patientProfile,
+  Routes.patientPrivacy: Routes.patientProfile,
+};
+
 /// Frame of the patient site: a bottom bar on phones, a side menu on wide screens. The same five pages in both.
 /// Log out is kept apart from the pages.
 class PatientShell extends StatelessWidget {
@@ -33,7 +40,7 @@ class PatientShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final index = selectedNavIndex(_items, location);
+    final index = selectedNavIndex(_items, _parentTab[location] ?? location);
     final wide = MediaQuery.sizeOf(context).width >= 840;
     void go(int i) => context.go(_items[i].route);
 
@@ -44,8 +51,8 @@ class PatientShell extends StatelessWidget {
         title: AppLogo(suffix: wide ? 'Patient' : null),
         actions: [
           if (wide) ...[
-            // The switch needs more room with larger text; it is always in Display settings too.
-            if (MediaQuery.sizeOf(context).width >= 1100 * wordRoom(context)) ...[
+            // The switch needs more room with larger text. Narrower, it is in the strip under the bar (LanguageBar).
+            if (publicBarIsWide(context)) ...[
               const LanguageToggle(),
               const SizedBox(width: 8),
               const SettingsButton(),
@@ -71,41 +78,58 @@ class PatientShell extends StatelessWidget {
           ],
         ],
       ),
-      body: Column(
-        children: [
-          if (workingOnPaper != null) PatientNoticeBar(workingOnPaper: workingOnPaper!),
-          Expanded(
-            child: wide
-                ? Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        width: navWidth(context, 216),
-                        child: ListView(
-                          primary: false,
-                          padding: const EdgeInsets.fromLTRB(12, 20, 12, 20),
-                          children: [
-                            for (final (i, item) in _items.indexed)
-                              NavTile(item: item, selected: i == index, onTap: () => go(i)),
-                            const Divider(height: 33, indent: 12, endIndent: 12),
-                            NavTile(
-                              item: const NavItem('Queue Display', Icons.tv_outlined, Routes.display),
-                              onTap: () => context.go(Routes.display),
-                            ),
-                            NavTile(
-                              item: const NavItem('Help', Icons.help_outline, Routes.help),
-                              onTap: () => context.go(Routes.help),
-                            ),
-                          ],
+      body: LayoutBuilder(
+        builder: (context, box) => Column(
+          children: [
+            // English or Filipino always in view, also after logging in: under the bar when the bar has no room.
+            // With the notices on a small phone with large text, this top part takes at most 45% of the height and
+            // scrolls by itself, so the page below always keeps room.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight * .45),
+              child: SingleChildScrollView(
+                primary: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const LanguageBar(),
+                    if (workingOnPaper != null) PatientNoticeBar(workingOnPaper: workingOnPaper!),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          width: navWidth(context, 216),
+                          child: ListView(
+                            primary: false,
+                            padding: const EdgeInsets.fromLTRB(12, 20, 12, 20),
+                            children: [
+                              for (final (i, item) in _items.indexed)
+                                NavTile(item: item, selected: i == index, onTap: () => go(i)),
+                              const Divider(height: 33, indent: 12, endIndent: 12),
+                              NavTile(
+                                item: const NavItem('Queue Display', Icons.tv_outlined, Routes.display),
+                                onTap: () => context.go(Routes.display),
+                              ),
+                              NavTile(
+                                item: const NavItem('Help', Icons.help_outline, Routes.help),
+                                onTap: () => context.go(Routes.help),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const VerticalDivider(width: 1),
-                      Expanded(child: child),
-                    ],
-                  )
-                : child,
-          ),
-        ],
+                        const VerticalDivider(width: 1),
+                        Expanded(child: child),
+                      ],
+                    )
+                  : child,
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: wide
           ? null
@@ -117,7 +141,8 @@ class PatientShell extends StatelessWidget {
                 selectedIndex: index < 0 ? 0 : index,
                 onDestinationSelected: go,
                 destinations: [
-                  for (final item in _items) NavigationDestination(icon: Icon(item.icon), label: context.tr(item.label)),
+                  for (final item in _items)
+                    NavigationDestination(icon: Icon(item.icon), label: context.tr(item.label)),
                 ],
               ),
             ),

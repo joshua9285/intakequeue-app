@@ -97,7 +97,7 @@ void main() {
     await tapButton(t, 'Send request');
     expect(find.text('Choose a request'), findsOneWidget);
 
-    await choose(t, 'What do you want to ask? *', 'Correct my data');
+    await choose(t, 'What do you want to ask?', 'Correct my data');
     expect(find.textContaining('front desk helps you correct'), findsOneWidget);
     await tapButton(t, 'Send request');
     expect(find.text('Pending'), findsOneWidget);
@@ -107,7 +107,7 @@ void main() {
   testWidgets('Privacy: deleting data asks for confirmation first', (t) async {
     final source = SamplePatientPortalSource();
     await open(t, source, Routes.patientPrivacy);
-    await choose(t, 'What do you want to ask? *', 'Delete my data');
+    await choose(t, 'What do you want to ask?', 'Delete my data');
     await tapButton(t, 'Send request');
     expect(find.textContaining('cannot be undone'), findsWidgets);
     expect(await source.privacyRequests(), isEmpty);
@@ -124,7 +124,7 @@ void main() {
 
   testWidgets('Privacy: when the database refuses, the reason is shown', (t) async {
     await open(t, _Refuses(), Routes.patientPrivacy);
-    await choose(t, 'What do you want to ask? *', 'Get a copy of my data');
+    await choose(t, 'What do you want to ask?', 'Get a copy of my data');
     await tapButton(t, 'Send request');
     expect(find.text('Give the data privacy consent before booking'), findsOneWidget);
   });

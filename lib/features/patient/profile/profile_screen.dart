@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
+import '../../../core/utils/formatting.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/auth_page.dart' show FieldPair;
@@ -74,8 +75,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const PageLoading()
         else ...[
           if (me != null)
-            SectionCard(
-              title: context.tr('My basic information'),
+            _Fold(
+              title: 'My basic information',
+              summary: [
+                me.fullName,
+                if (me.birthdate != null) context.tr('born {date}', {'date': Fmt.date(me.birthdate!)}),
+              ].join(' · '),
+              openLabel: 'Change my information',
               children: [
                 PersonForm(
                   barangays: _barangays!,
@@ -183,18 +189,28 @@ class _LoginSectionState extends State<_LoginSection> {
   }
 
   @override
-  Widget build(BuildContext context) => SectionCard(
-    title: context.tr('Login settings'),
+  Widget build(BuildContext context) => _Fold(
+    title: 'Login settings',
+    summary: context.tr('Log in with: {names}', {
+      'names': [
+        if (!_noEmail) widget.account.email,
+        if ((widget.account.username ?? '').isNotEmpty) widget.account.username!,
+        if ((widget.account.mobileNumber ?? '').isNotEmpty) _display(widget.account.mobileNumber),
+      ].join(' · '),
+    }),
+    openLabel: 'Change login settings',
     children: [
       Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_noEmail)
-              InfoRow('Email', context.tr('None. If you forget your password, ask the RHU front desk.'))
-            else
-              InfoRow('Email', widget.account.email),
+            // Label above the address, so a long address is never broken in the middle.
+            Text(context.tr('Email'), style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              _noEmail ? context.tr('None. If you forget your password, ask the RHU front desk.') : widget.account.email,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: _noEmail ? null : FontWeight.w700),
+            ),
             const SizedBox(height: 8),
             FieldPair(
               Padding(
@@ -288,8 +304,10 @@ class _PasswordSectionState extends State<_PasswordSection> {
   }
 
   @override
-  Widget build(BuildContext context) => SectionCard(
-    title: context.tr('Change password'),
+  Widget build(BuildContext context) => _Fold(
+    title: 'Password',
+    summary: context.tr('Change it here, also after the front desk gives you a temporary one.'),
+    openLabel: 'Change password',
     children: [
       Form(
         key: _formKey,
@@ -342,5 +360,46 @@ class _PasswordSectionState extends State<_PasswordSection> {
         ),
       ),
     ],
+  );
+}
+
+/// One part of the Account page, closed until the person chooses to change it: the page then shows what is saved
+/// and the links below it without a long scroll through three forms.
+class _Fold extends StatefulWidget {
+  const _Fold({required this.title, required this.summary, required this.openLabel, required this.children});
+
+  final String title, summary, openLabel;
+  final List<Widget> children;
+
+  @override
+  State<_Fold> createState() => _FoldState();
+}
+
+class _FoldState extends State<_Fold> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) => SectionCard(
+    title: widget.title,
+    children: _open
+        ? [
+            ...widget.children,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(onPressed: () => setState(() => _open = false), child: Text(context.tr('Close'))),
+            ),
+          ]
+        : [
+            Text(widget.summary, style: Theme.of(context).textTheme.bodyLarge),
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () => setState(() => _open = true),
+                icon: const Icon(Icons.edit_outlined),
+                label: Text(context.tr(widget.openLabel)),
+              ),
+            ),
+          ],
   );
 }

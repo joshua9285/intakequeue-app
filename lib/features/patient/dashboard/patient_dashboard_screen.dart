@@ -124,11 +124,15 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
           const PageLoading()
         else ...[
           for (final a in needMove)
+            // Amber, not red: the RHU moved the visit, the patient did nothing wrong.
             PageBanner(
-              'The RHU changed a schedule: ${a.referenceNo} (${a.serviceName}, ${a.personName}). Please reschedule.',
-              icon: Icons.warning_amber,
+              context.tr('The RHU had to move a visit: {serviceName} for {personName}. Please choose a new day or time.', {
+                'serviceName': a.serviceName,
+                'personName': a.personName,
+              }),
+              icon: Icons.edit_calendar_outlined,
               strong: true,
-              color: colors.skipped,
+              color: colors.called,
               action: FilledButton.icon(
                 onPressed: () => context.go(Routes.patientAppointments),
                 icon: const Icon(Icons.edit_calendar_outlined),
@@ -427,7 +431,7 @@ class _AppointmentRow extends StatelessWidget {
                   Text(a.serviceName, style: text.titleMedium),
                   Text('${a.personName} · ${dayLabel(a.date)}, ${Fmt.clock(a.startsAt)}', style: text.bodyLarge),
                   Text(
-                    context.tr('Reference {referenceNo}', {'referenceNo': a.referenceNo}),
+                    context.tr('Reference {number}', {'number': a.referenceNo}),
                     style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 8),

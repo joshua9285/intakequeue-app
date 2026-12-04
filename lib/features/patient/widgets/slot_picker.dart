@@ -6,7 +6,8 @@ import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/patient_portal_repository.dart';
 
 /// Pick a day and an open time slot for one service. Used by Book and by Reschedule.
-/// Closed days (weekends, holidays) and days outside the booking window cannot be chosen;
+/// The next open days are shown as large buttons, so most people never need a calendar; "Another day" opens the
+/// calendar for later days. Closed days (weekends, holidays) and days outside the booking window cannot be chosen;
 /// full slots are shown but cannot be chosen.
 class SlotPicker extends StatefulWidget {
   const SlotPicker({
@@ -61,6 +62,29 @@ class _SlotPickerState extends State<SlotPicker> {
     }
   }
 
+  /// How many open days are offered as buttons before "Another day".
+  static const quickDays = 6;
+
+  /// The next open days, from today, within the booking window.
+  List<DateTime> _nextOpenDays() {
+    final today = rhuToday();
+    final last = today.add(Duration(days: widget.catalog.windowDays));
+    final days = <DateTime>[];
+    for (var d = today; !d.isAfter(last) && days.length < quickDays; d = DateTime(d.year, d.month, d.day + 1)) {
+      if (widget.catalog.isOpenDate(d, today)) days.add(d);
+    }
+    return days;
+  }
+
+  void _choose(DateTime day) {
+    setState(() {
+      _date = day;
+      _slot = null;
+    });
+    widget.onChanged(day, null);
+    _load(day);
+  }
+
   Future<void> _pickDate() async {
     final today = rhuToday();
     final last = today.add(Duration(days: widget.catalog.windowDays));
@@ -78,12 +102,7 @@ class _SlotPickerState extends State<SlotPicker> {
       helpText: context.tr('Choose a day'),
     );
     if (picked == null || !mounted) return;
-    setState(() {
-      _date = picked;
-      _slot = null;
-    });
-    widget.onChanged(picked, null);
-    _load(picked);
+    _choose(picked);
   }
 
   @override
@@ -92,21 +111,36 @@ class _SlotPickerState extends State<SlotPicker> {
     final scheme = Theme.of(context).colorScheme;
     final date = _date;
     final open = _slots?.where((s) => !s.isFull).length ?? 0;
+    final days = _nextOpenDays();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: _pickDate,
-            icon: const Icon(Icons.calendar_today),
-            label: Text(date == null ? context.tr('Choose a day') : _dayLabel(date)),
-          ),
-        ),
+        Semantics(header: true, child: Text(context.tr('Choose a day'), style: text.titleMedium)),
         const SizedBox(height: 4),
         Text(
-          context.tr('Weekends, holidays and days beyond {windowDays} days from today are greyed out.', {'windowDays': widget.catalog.windowDays}),
+          context.tr('Only days the RHU is open are shown.'),
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (i, d) in days.indexed)
+              _DayButton(key: ValueKey('open-day-$i'), day: d, selected: _sameDay(d, date), onTap: () => _choose(d)),
+            // A later day chosen in the calendar shows as a button too, so the choice stays in view.
+            if (date != null && !days.any((d) => _sameDay(d, date)))
+              _DayButton(day: date, selected: true, onTap: () {}),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _pickDate,
+            icon: const Icon(Icons.calendar_month_outlined),
+            label: Text(context.tr('Another day')),
+          ),
         ),
         const SizedBox(height: 16),
         if (date == null)
@@ -146,13 +180,57 @@ class _SlotPickerState extends State<SlotPicker> {
           ),
           const SizedBox(height: 8),
           Text(
-            _slot?.estimatedTime == null
+            // A turn to the minute is only honest for today.
+            _slot?.estimatedTime == null || date != rhuToday()
                 ? context.tr('Full slots cannot be chosen.')
                 : context.tr('Estimated turn: ${Fmt.clock(_slot!.estimatedTime!)}'),
             style: text.bodyLarge,
           ),
         ],
       ],
+    );
+  }
+}
+
+bool _sameDay(DateTime a, DateTime? b) => b != null && a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// One open day: the weekday (or Today, Tomorrow) large, the date under it.
+class _DayButton extends StatelessWidget {
+  const _DayButton({super.key, required this.day, required this.selected, required this.onTap});
+
+  final DateTime day;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final diff = day.difference(rhuToday()).inDays;
+    const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    final name = translate(switch (diff) {
+      0 => 'Today',
+      1 => 'Tomorrow',
+      _ => weekdays[day.weekday - 1],
+    });
+    final style = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(148, 64)),
+      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+      alignment: Alignment.centerLeft,
+      shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+    );
+    final label = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        Text(Fmt.date(day), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400)),
+      ],
+    );
+    return Semantics(
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: selected
+          ? FilledButton(onPressed: onTap, style: style, child: label)
+          : OutlinedButton(onPressed: onTap, style: style, child: label),
     );
   }
 }

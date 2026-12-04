@@ -349,6 +349,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
               decoration: InputDecoration(
                 labelText: context.tr(_purpose!.asksDetails ? 'Details' : 'Details (optional)'),
                 helperText: context.tr('Say it in your own words. No medical history is needed here.'),
+                helperMaxLines: 3,
               ),
             ),
           ],
@@ -370,7 +371,8 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
     InfoRow('Service', _service?.name ?? ''),
     InfoRow('Day', dayLabel(_date!)),
     InfoRow('Time slot', slotRange(_slot!)),
-    if (_slot!.estimatedTime != null) InfoRow('Estimated turn', Fmt.clock(_slot!.estimatedTime!)),
+    // A turn to the minute is only honest for today; for a later day My queue shows it on the day.
+    if (_slot!.estimatedTime != null && _date == rhuToday()) InfoRow('Estimated turn', Fmt.clock(_slot!.estimatedTime!)),
     InfoRow('Place', 'RHU Luisiana'),
   ];
 
@@ -383,15 +385,53 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
       SectionCard(
         title: context.tr('You are booked'),
         children: [
-          Text(context.tr('Reference number'), style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
-          Semantics(
-            label: context.tr('Reference number {referenceNo}', {'referenceNo': booked.referenceNo}),
-            child: Text(booked.referenceNo, style: text.displaySmall?.copyWith(fontWeight: FontWeight.w800)),
+          // The one thing to keep: the reference number, in its own box so nobody mixes it up with the queue number.
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: scheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    ExcludeSemantics(child: Icon(Icons.check_circle_outline, color: scheme.onSecondaryContainer)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        context.tr('Bring this reference number'),
+                        style: text.titleMedium?.copyWith(color: scheme.onSecondaryContainer),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Semantics(
+                  label: context.tr('Reference number {referenceNo}', {'referenceNo': booked.referenceNo}),
+                  child: SelectableText(
+                    booked.referenceNo,
+                    style: text.displaySmall?.copyWith(fontWeight: FontWeight.w800, color: scheme.onSecondaryContainer),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  context.tr('Show it at the front desk. Take a screenshot or write it down.'),
+                  style: text.bodyLarge?.copyWith(color: scheme.onSecondaryContainer),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(context.tr('Present this at the front desk.'), style: text.titleMedium),
-          const SizedBox(height: 12),
-          if (booked.queueLabel != null) InfoRow('Queue number', booked.queueLabel!),
+          const SizedBox(height: 16),
+          if (booked.queueLabel != null) ...[
+            InfoRow('Queue number', booked.queueLabel!),
+            Text(
+              context.tr('This is the number called on the day. You do not need to remember it: My queue shows it.'),
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+          ],
           ..._summary(),
           const SizedBox(height: 12),
           Text(

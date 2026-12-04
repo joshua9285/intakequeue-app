@@ -136,7 +136,7 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
                   children: [
                     if (people.length > 1) ...[
                       AppDropdown<Person>(
-                        label: context.tr('For *'),
+                        label: context.tr('Who is it for?'),
                         value: _person,
                         items: [for (final p in people) (p, p.isHolder ? '${p.fullName} (you)' : p.fullName)],
                         onChanged: (v) => setState(() => _person = v),
@@ -145,7 +145,7 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
                       const SizedBox(height: 14),
                     ],
                     AppDropdown<String>(
-                      label: context.tr('What do you want to ask? *'),
+                      label: context.tr('What do you want to ask?'),
                       value: _type,
                       items: [for (final e in privacyRequestTypes.entries) (e.key, e.value)],
                       onChanged: (v) => setState(() => _type = v),
@@ -201,7 +201,7 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
                     isThreeLine: r.notes != null,
                     trailing: StatusPill(r.statusLabel, switch (r.statusLabel) {
                       'Done' => scheme.primary,
-                      'Declined' => scheme.error,
+                      'Declined' => scheme.onSurfaceVariant,
                       _ => scheme.secondary,
                     }),
                   ),
