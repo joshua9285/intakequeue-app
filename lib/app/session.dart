@@ -235,4 +235,7 @@ class SessionScope extends InheritedNotifier<SessionController> {
 
   static SessionController of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SessionScope>()!.notifier!;
+
+  static SessionController? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SessionScope>()?.notifier;
 }

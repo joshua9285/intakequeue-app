@@ -34,6 +34,17 @@ List<String> shown(WidgetTester t) => [
   for (final w in t.widgetList(find.byType(Text))) (w as Text).data ?? w.textSpan?.toPlainText() ?? '',
 ];
 
+/// Opens the display settings, from the menu when the screen is narrow.
+Future<void> openSettings(WidgetTester t, String menu, String settings) async {
+  if (find.text(menu).evaluate().isNotEmpty) {
+    await t.tap(find.text(menu));
+    await t.pumpAndSettle();
+  }
+  await t.ensureVisible(find.text(settings));
+  await t.tap(find.text(settings));
+  await t.pumpAndSettle();
+}
+
 void main() {
   // The language is remembered in one place for text built outside widgets; every test leaves it English.
   tearDown(() => LanguageController(AppLanguage.english));
@@ -87,8 +98,8 @@ void main() {
   group('on the screen', () {
     testWidgets('the first page, log in and Help follow the choice', (t) async {
       await open(t, const SessionSnapshot.guest(), Routes.landing);
-      expect(find.text('Pumasok bilang pasyente'), findsOneWidget);
-      expect(find.text('Enter as patient'), findsNothing);
+      expect(find.text('Para sa mga pasyente'), findsOneWidget);
+      expect(find.text('For patients'), findsNothing);
       await open(t, const SessionSnapshot.guest(), Routes.help);
       expect(find.text('Paano ako magbo-book ng appointment?'), findsOneWidget);
       expect(find.text('How do I book an appointment?'), findsNothing);
@@ -97,6 +108,8 @@ void main() {
 
     testWidgets('the barangay notice on the first page follows the choice', (t) async {
       await open(t, const SessionSnapshot.guest(), Routes.landing);
+      await t.ensureVisible(find.text('Hanapin ang iyong barangay'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Hanapin ang iyong barangay'));
       await t.pumpAndSettle();
       await t.tap(find.text('Dela Paz').last);
@@ -135,16 +148,17 @@ void main() {
 
     testWidgets('English is the default', (t) async {
       await open(t, const SessionSnapshot.guest(), Routes.landing, language: AppLanguage.english);
-      expect(find.text('Enter as patient'), findsOneWidget);
+      expect(find.text('For patients'), findsOneWidget);
     });
 
     testWidgets('the language button changes the page at once, and the patient pages follow', (t) async {
       await open(t, const SessionSnapshot.guest(), Routes.landing, language: AppLanguage.english);
-      await t.tap(find.byTooltip('Language'));
-      await t.pumpAndSettle();
+      await openSettings(t, 'Menu', 'Display settings');
       await t.tap(find.text('Filipino').last);
       await t.pumpAndSettle();
-      expect(find.text('Pumasok bilang pasyente'), findsOneWidget);
+      await t.tap(find.widgetWithText(FilledButton, 'Tapos na'));
+      await t.pumpAndSettle();
+      expect(find.text('Para sa mga pasyente'), findsOneWidget);
       GoRouter.of(t.element(find.byType(Scaffold).first)).go(Routes.help);
       await t.pumpAndSettle();
       expect(find.text('Paano ako magbo-book ng appointment?'), findsOneWidget);
@@ -187,11 +201,16 @@ void main() {
     testWidgets('the staff pages stay English whatever was chosen', (t) async {
       await open(t, const SessionSnapshot.guest(), Routes.staffLogin);
       expect(find.text('Admin / Staff log in'), findsOneWidget);
-      expect(find.byTooltip('Language'), findsNothing, reason: 'nothing to choose on the staff pages');
+      await openSettings(t, 'Menu', 'Display settings');
+      expect(find.text('Text size'), findsOneWidget);
+      expect(find.text('Language'), findsNothing, reason: 'nothing to choose on the staff pages');
+      await t.tap(find.widgetWithText(FilledButton, 'Done'));
+      await t.pumpAndSettle();
       await open(t, staffSession(StaffRole.admin), Routes.desk);
       final fil = filipino.entries.where((e) => e.key != e.value).map((e) => e.value).toSet();
       expect(shown(t).where(fil.contains), isEmpty);
-      expect(find.byTooltip('Language'), findsNothing);
+      await openSettings(t, 'Menu', 'Display settings');
+      expect(find.text('Language'), findsNothing);
     });
   });
 }

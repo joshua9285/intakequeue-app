@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
 import 'app/session.dart';
+import 'app/text_size.dart';
 import 'app/theme_mode.dart';
 import 'core/i18n/language.dart';
 import 'config/supabase_config.dart';
@@ -36,6 +37,7 @@ Future<void> main() async {
     IntakeQueueApp(
       session: session,
       theme: await ThemeController.load(),
+      textSize: await TextSizeController.load(),
       language: await LanguageController.load(),
       display: SupabaseDisplaySource(client),
       myQueue: SupabaseMyQueueSource(Supabase.instance.client),

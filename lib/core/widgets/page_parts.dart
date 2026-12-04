@@ -10,10 +10,13 @@ class PatientPage extends StatelessWidget {
     required this.title,
     required this.children,
     this.subtitle,
-    this.maxWidth = 1000,
+    this.maxWidth = 1200,
     this.sample = false,
+    this.action,
   });
 
+  /// The main button of the page, at the right of the title (under it on a phone).
+  final Widget? action;
   final String title;
   final String? subtitle;
   final List<Widget> children;
@@ -28,8 +31,11 @@ class PatientPage extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final wide = MediaQuery.sizeOf(context).width >= 840;
     return SingleChildScrollView(
-      padding: EdgeInsets.all(wide ? 24 : 16),
-      child: Center(
+      padding: wide ? const EdgeInsets.fromLTRB(32, 28, 32, 48) : const EdgeInsets.fromLTRB(16, 20, 16, 32),
+      // Every page has the same width, so the left edge never jumps between pages. On a very wide screen the
+      // page sits in the middle, with even space on both sides instead of one large gap on the right.
+      child: Align(
+        alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
           child: SizedBox(
@@ -37,16 +43,43 @@ class PatientPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Semantics(header: true, child: Text(context.tr(title), style: text.headlineMedium)),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 4),
-                  Text(context.tr(subtitle!), style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
-                ],
-                if (sample) ...[
-                  const SizedBox(height: 4),
-                  Text(context.tr('Sample data · nothing is saved'), style: text.bodyMedium?.copyWith(color: scheme.secondary)),
-                ],
-                const SizedBox(height: 16),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 24,
+                  runSpacing: 16,
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 680),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(context.tr(title), style: wide ? text.headlineLarge : text.headlineMedium),
+                          ),
+                          if (subtitle != null) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              context.tr(subtitle!),
+                              style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                          ],
+                          // With the title, so on a phone it stays above the page's main button.
+                          if (sample) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              context.tr('Sample data · nothing is saved'),
+                              style: text.bodyMedium?.copyWith(color: scheme.secondary),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    ?action,
+                  ],
+                ),
+                SizedBox(height: wide ? 24 : 16),
                 ...children,
               ],
             ),
@@ -85,21 +118,30 @@ class PageBanner extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: strong ? tone : scheme.outlineVariant, width: strong ? 2 : 1),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ExcludeSemantics(child: Icon(icon, color: tone)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(context.tr(message), style: text.bodyLarge?.copyWith(fontWeight: strong ? FontWeight.w700 : null)),
-                  if (action != null) ...[const SizedBox(height: 8), action!],
-                ],
-              ),
-            ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final words = Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(child: Icon(icon, color: tone)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    context.tr(message),
+                    style: text.bodyLarge?.copyWith(fontWeight: strong ? FontWeight.w700 : null),
+                  ),
+                ),
+              ],
+            );
+            if (action == null) return words;
+            // The button beside the words when there is room, under them on a phone.
+            return box.maxWidth >= 620
+                ? Row(children: [Expanded(child: words), const SizedBox(width: 16), action!])
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [words, const SizedBox(height: 12), action!],
+                  );
+          },
         ),
       ),
     );
@@ -152,7 +194,7 @@ class SectionCard extends StatelessWidget {
               runSpacing: 8,
               spacing: 12,
               children: [
-                Text(context.tr(title), style: text.titleLarge),
+                Semantics(header: true, child: Text(context.tr(title), style: text.titleLarge)),
                 ?action,
               ],
             ),
@@ -193,14 +235,44 @@ class InfoRow extends StatelessWidget {
   }
 }
 
-/// While a page reads its data.
+/// While a page reads its data: the shape of what is coming, so the page does not jump when it arrives.
 class PageLoading extends StatelessWidget {
   const PageLoading({super.key});
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(vertical: 48),
-    child: Center(child: CircularProgressIndicator()),
+  Widget build(BuildContext context) => Semantics(
+    label: context.tr('Loading'),
+    liveRegion: true,
+    child: const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LinearProgressIndicator(minHeight: 4),
+        SizedBox(height: 20),
+        SkeletonBlock(height: 132),
+        SizedBox(height: 16),
+        SkeletonBlock(height: 88),
+        SizedBox(height: 16),
+        SkeletonBlock(height: 88),
+      ],
+    ),
+  );
+}
+
+/// A plain block where content will be.
+class SkeletonBlock extends StatelessWidget {
+  const SkeletonBlock({super.key, required this.height, this.width});
+
+  final double height;
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: height,
+    width: width,
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(14),
+    ),
   );
 }
 

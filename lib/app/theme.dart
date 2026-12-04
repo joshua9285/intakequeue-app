@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'page_transition.dart';
+
 /// The team palette. Screens should read colours from `Theme.of(context).colorScheme`.
 abstract final class Palette {
   static const mist = Color(0xFFF5F7F8);
@@ -80,6 +82,12 @@ class AppTheme {
   /// waiting area); light when the person chooses light mode with the sun or moon button.
   static ThemeData get display => displayFor(Brightness.dark);
 
+  /// For a button that removes or stops something: the error colour, never the main button colour.
+  static ButtonStyle danger(BuildContext context) {
+    final error = Theme.of(context).colorScheme.error;
+    return OutlinedButton.styleFrom(foregroundColor: error, side: BorderSide(color: error, width: 1.5));
+  }
+
   static ThemeData displayFor(Brightness brightness) {
     final base = brightness == Brightness.dark ? dark : light;
     return base.copyWith(
@@ -114,9 +122,15 @@ class AppTheme {
       padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 8)),
       shape: WidgetStatePropertyAll(popupShape),
     );
+    // Where the keyboard is: a thick dark (or light) ring, clear on every button.
+    WidgetStateProperty<BorderSide?> focusRing(BorderSide? rest) => WidgetStateProperty.resolveWith(
+      (s) => s.contains(WidgetState.focused) ? BorderSide(color: scheme.onSurface, width: 3) : rest,
+    );
     const buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(10)));
     return base.copyWith(
       scaffoldBackgroundColor: scheme.surface,
+      // A calm fade between pages instead of the default zoom (page_transition.dart).
+      pageTransitionsTheme: gentlePageTransitions,
       visualDensity: VisualDensity.standard,
       textTheme: t.copyWith(
         displayLarge: head(t.displayLarge),
@@ -125,9 +139,17 @@ class AppTheme {
         headlineLarge: head(t.headlineLarge),
         headlineMedium: head(t.headlineMedium),
         headlineSmall: head(t.headlineSmall),
+        // Section and card titles: one size each, in the heading font.
+        titleLarge: head(t.titleLarge)?.copyWith(fontSize: 22, height: 1.25),
+        titleMedium: t.titleMedium?.copyWith(fontSize: 18, height: 1.35, letterSpacing: 0, fontWeight: FontWeight.w700),
+        titleSmall: t.titleSmall?.copyWith(fontSize: 16, height: 1.4, letterSpacing: 0, fontWeight: FontWeight.w700),
         bodyLarge: t.bodyLarge?.copyWith(fontSize: 17, height: 1.5, letterSpacing: 0),
         bodyMedium: t.bodyMedium?.copyWith(fontSize: 16, height: 1.5, letterSpacing: 0),
-        bodySmall: t.bodySmall?.copyWith(fontSize: 14, height: 1.45, letterSpacing: 0),
+        // The smallest text in the app: 15, for notes under a title.
+        bodySmall: t.bodySmall?.copyWith(fontSize: 15, height: 1.45, letterSpacing: 0),
+        labelLarge: t.labelLarge?.copyWith(fontSize: 16, letterSpacing: 0),
+        labelMedium: t.labelMedium?.copyWith(fontSize: 15, letterSpacing: 0),
+        labelSmall: t.labelSmall?.copyWith(fontSize: 15, letterSpacing: 0),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: dark ? Palette.headerDark : Palette.headerLight,
@@ -148,6 +170,38 @@ class AppTheme {
           side: BorderSide(color: scheme.outlineVariant),
         ),
       ),
+      chipTheme: ChipThemeData(
+        labelStyle: TextStyle(fontFamily: 'Atkinson', fontSize: 16, color: scheme.onSurface),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        backgroundColor: scheme.surfaceContainerLow,
+        selectedColor: scheme.primaryContainer,
+        checkmarkColor: scheme.onPrimaryContainer,
+        side: BorderSide(color: scheme.outline),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 76,
+        backgroundColor: scheme.surfaceContainerLow,
+        indicatorColor: scheme.primaryContainer,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(
+            size: 26,
+            color: s.contains(WidgetState.selected) ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (s) => TextStyle(
+            fontFamily: 'Atkinson',
+            fontSize: 14,
+            height: 1.2,
+            fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w400,
+            color: s.contains(WidgetState.selected) ? scheme.onSurface : scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
       canvasColor: popup,
       hoverColor: scheme.primary.withValues(alpha: 0.14),
       highlightColor: scheme.primary.withValues(alpha: 0.18),
@@ -208,22 +262,37 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: popupEdge),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(minimumSize: const Size(64, 50), textStyle: button, shape: buttonShape),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(64, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+          textStyle: button,
+          shape: buttonShape,
+        ).copyWith(side: focusRing(null)),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 50),
+          minimumSize: const Size(64, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
           textStyle: button,
           shape: buttonShape,
           foregroundColor: scheme.secondary,
+        ).copyWith(
+          // The edge of a button needs 3:1 on the page.
+          side: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.focused)
+                ? BorderSide(color: scheme.onSurface, width: 3)
+                : BorderSide(color: s.contains(WidgetState.disabled) ? scheme.outlineVariant : scheme.outline, width: 1.5),
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           textStyle: button,
           foregroundColor: scheme.secondary,
-        ),
+          shape: buttonShape,
+        ).copyWith(side: focusRing(null)),
       ),
       extensions: [dark ? QueueStatusColors.dark : QueueStatusColors.light],
     );
