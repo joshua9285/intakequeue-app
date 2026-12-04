@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
@@ -345,13 +346,16 @@ class _RecordDialogState extends State<_RecordDialog> {
           },
           decoration: InputDecoration(
             labelText: f.required ? '${f.label} *' : f.label,
-            helperText:
-                f.helper ??
-                switch (f.kind) {
-                  FieldKind.time => 'Pick a time, or type it as HH:MM (24-hour)',
-                  FieldKind.date => 'Pick a date, or type it as YYYY-MM-DD',
-                  _ => null,
-                },
+            // A typed time or date is read back the way the tables show it ("13:30" -> "1:30 PM").
+            helperText: [
+              ?_readout(f),
+              ?(f.helper ??
+                  switch (f.kind) {
+                    FieldKind.time => 'Pick a time, or type it as HH:MM (24-hour)',
+                    FieldKind.date => 'Pick a date, or type it as YYYY-MM-DD',
+                    _ => null,
+                  }),
+            ].join('. ').nullIfEmpty,
             // Typing stays possible; the picker is for those who would rather click.
             suffixIcon: locked
                 ? null
@@ -370,10 +374,23 @@ class _RecordDialogState extends State<_RecordDialog> {
                   },
           ),
           validator: (v) => _check(f, v) ?? _crossErrors[f.key],
+          // Redraw so the readout under a time or date follows the typing.
+          onChanged: f.kind == FieldKind.time || f.kind == FieldKind.date ? (_) => setState(() {}) : null,
           // Enter in a one-line field saves; in a multi-line field it starts a new line.
           onFieldSubmitted: f.kind == FieldKind.multiline ? null : (_) => _saving ? null : _save(),
         );
     }
+  }
+
+  /// "1:30 PM" for a valid typed time, "25 Dec 2026" for a valid typed date, otherwise null.
+  String? _readout(FieldSpec f) {
+    final v = _text[f.key]?.text.trim() ?? '';
+    if (v.isEmpty || _check(f, v) != null) return null;
+    return switch (f.kind) {
+      FieldKind.time => Fmt.clock(v),
+      FieldKind.date => Fmt.date(DateTime.parse(v)),
+      _ => null,
+    };
   }
 
   Future<void> _pickTime(FieldSpec f) async {
@@ -678,7 +695,7 @@ class RecordSectionState extends State<RecordSection> {
     final message = open.isEmpty
         ? 'All ${rows.length} confirmed by RHU Luisiana.'
         : open.length == rows.length
-        ? 'None confirmed by RHU Luisiana yet. Change one with Edit, RHU confirmation.'
+        ? 'None confirmed by RHU Luisiana yet. To confirm one, open Edit and set RHU confirmation to Confirmed.'
         : '${open.length} of ${rows.length} still to confirm with RHU Luisiana: ${open.map(_name).join(', ')}.';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -698,6 +715,10 @@ class RecordSectionState extends State<RecordSection> {
       ),
     );
   }
+}
+
+extension on String {
+  String? get nullIfEmpty => isEmpty ? null : this;
 }
 
 /// "Yes" / "No" for a flag column. A blank cell would leave the admin guessing.

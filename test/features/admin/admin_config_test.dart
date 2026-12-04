@@ -279,5 +279,13 @@ void main() {
     expect(find.byType(TimePickerDialog), findsOneWidget);
     await tapButton(t, 'OK');
     expect(find.widgetWithText(TextFormField, '08:00'), findsOneWidget);
+    // A typed 24-hour time is read back the way the tables show it.
+    expect(find.text('8:00 AM. Pick a time, or type it as HH:MM (24-hour)'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextFormField, 'Ends at *'), '13:30');
+    await t.pump();
+    expect(find.text('1:30 PM. Pick a time, or type it as HH:MM (24-hour)'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextFormField, 'Effective from *'), '2026-12-25');
+    await t.pump();
+    expect(find.text('25 Dec 2026. Pick a date, or type it as YYYY-MM-DD'), findsOneWidget);
   });
 }
