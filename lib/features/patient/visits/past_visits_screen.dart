@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/i18n/language.dart';
 import '../../../app/routes.dart';
+import '../../../app/theme.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/patient_portal.dart';
@@ -86,11 +87,9 @@ class _PastVisitsScreenState extends State<PastVisitsScreen> {
   /// One visit. The status sits beside the text on a wide screen and under it on a phone or with large text,
   /// where a side-by-side tile would run out of room (WCAG 1.4.4).
   Widget _visitTile(BuildContext context, PastVisit v, TextTheme text, ColorScheme scheme) {
-    final pill = StatusPill(v.statusLabel, switch (v.status) {
-      'completed' => scheme.primary,
-      'active' => scheme.secondary,
-      _ => scheme.error,
-    });
+    // The same colours as My appointments: green while the visit is going on, grey once it is over.
+    final colors = Theme.of(context).extension<QueueStatusColors>()!;
+    final pill = StatusPill(v.statusLabel, v.status == 'active' ? colors.inService : colors.completed);
     final stacked = MediaQuery.sizeOf(context).width < 600 || MediaQuery.textScalerOf(context).scale(16) > 20;
     final detail = Text(
       '${v.personName}${v.queueLabel == null ? '' : ' · ${context.tr('Queue {number}', {'number': v.queueLabel})}'}',

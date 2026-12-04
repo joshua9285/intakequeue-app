@@ -24,11 +24,11 @@ class AppDropdown<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DropdownMenuFormField<T>(
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final field = DropdownMenuFormField<T>(
       initialSelection: value,
       label: Text(context.tr(label)),
-      helperText: helper == null ? null : context.tr(helper!),
       expandedInsets: EdgeInsets.zero,
       menuHeight: 340,
       requestFocusOnTap: false,
@@ -42,8 +42,25 @@ class AppDropdown<T> extends StatelessWidget {
           DropdownMenuEntry(
             value: item,
             label: text,
+            // Long choices wrap onto a second line instead of running off the menu.
+            labelWidget: Text(text, softWrap: true),
             trailingIcon: item == value ? Icon(Icons.check, color: scheme.secondary) : null,
           ),
+      ],
+    );
+    if (helper == null) return field;
+    // Under the field as plain text, not the field's own helper line, which shows one line only and cuts the rest.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        field,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+          child: Text(
+            context.tr(helper!),
+            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ),
       ],
     );
   }

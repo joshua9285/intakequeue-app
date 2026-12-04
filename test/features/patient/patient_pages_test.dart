@@ -123,10 +123,14 @@ Future<void> _tapButton(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-/// Chooses the first open day the calendar offers, then closes it with OK.
+/// Opens a folded part of the Account page by its button (the form is hidden until then).
+Future<void> _unfold(WidgetTester tester, String label) => _tap(tester, label);
+
+/// Chooses the first open day offered as a button.
 Future<void> _pickFirstDay(WidgetTester tester) async {
-  await _tap(tester, 'Choose a day');
-  await tester.tap(find.text('OK'));
+  final day = find.byKey(const ValueKey('open-day-0'));
+  await tester.ensureVisible(day);
+  await tester.tap(day);
   await tester.pumpAndSettle();
 }
 
@@ -215,9 +219,9 @@ void main() {
       expect(find.textContaining('No text messages are sent'), findsOneWidget);
     });
 
-    testWidgets('a closed slot shows a strong "Please reschedule" alert that opens My appointments', (tester) async {
+    testWidgets('a visit the RHU had to move asks for a new day and opens My appointments', (tester) async {
       await _open(tester, Routes.patient);
-      expect(find.textContaining('The RHU changed a schedule: IQ-000124'), findsOneWidget);
+      expect(find.textContaining('The RHU had to move a visit:'), findsOneWidget);
       await _tap(tester, 'Reschedule');
       expect(find.text('My appointments'), findsWidgets);
       expect(find.text('Upcoming'), findsOneWidget);
@@ -290,7 +294,9 @@ void main() {
 
       expect(find.text('You are booked'), findsOneWidget);
       expect(find.textContaining('IQ-'), findsWidgets);
-      expect(find.text('Present this at the front desk.'), findsOneWidget);
+      expect(find.text('Bring this reference number'), findsOneWidget);
+      expect(find.text('Show it at the front desk. Take a screenshot or write it down.'), findsOneWidget);
+      expect(find.textContaining('My queue shows it'), findsOneWidget);
       expect(find.text('My appointments'), findsOneWidget);
     });
 
@@ -463,6 +469,11 @@ void main() {
     testWidgets('shows basic information, login settings and links', (tester) async {
       await _open(tester, Routes.patientProfile);
       expect(find.text('Patient number P-000001'), findsOneWidget);
+      // Folded: a short summary first, the form only when asked for.
+      expect(find.textContaining('born '), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'First name'), findsNothing);
+      await _unfold(tester, 'Change my information');
+      await _unfold(tester, 'Change login settings');
       expect(tester.widget<TextFormField>(find.widgetWithText(TextFormField, 'First name')).controller!.text, 'Ana');
       expect(find.text('ana.sample@example.com'), findsOneWidget);
       expect(
@@ -484,6 +495,7 @@ void main() {
 
     testWidgets('saving basic information checks the same rules as registration', (tester) async {
       await _open(tester, Routes.patientProfile);
+      await _unfold(tester, 'Change my information');
       await tester.enterText(find.widgetWithText(TextFormField, 'First name'), '');
       await _tap(tester, 'Save changes');
       expect(find.text('First name is required'), findsOneWidget);
@@ -494,6 +506,7 @@ void main() {
 
     testWidgets('login settings check the username and mobile number', (tester) async {
       await _open(tester, Routes.patientProfile);
+      await _unfold(tester, 'Change login settings');
       await tester.enterText(find.widgetWithText(TextFormField, 'Username (optional)'), '1bad');
       await tester.enterText(find.widgetWithText(TextFormField, 'Login mobile number (optional)'), '123');
       await _tap(tester, 'Save login settings');
@@ -508,6 +521,7 @@ void main() {
 
     testWidgets('the password needs 8 characters and must be typed twice the same', (tester) async {
       await _open(tester, Routes.patientProfile);
+      await _unfold(tester, 'Change password');
       await tester.enterText(find.widgetWithText(TextFormField, 'New password'), 'short');
       await tester.enterText(find.widgetWithText(TextFormField, 'Type it again'), 'other');
       await _tapButton(tester, 'Change password');
@@ -526,6 +540,7 @@ void main() {
 
     testWidgets('the current password is required and must be correct', (tester) async {
       await _open(tester, Routes.patientProfile);
+      await _unfold(tester, 'Change password');
       await tester.enterText(find.widgetWithText(TextFormField, 'New password'), 'longenough1');
       await tester.enterText(find.widgetWithText(TextFormField, 'Type it again'), 'longenough1');
       await _tapButton(tester, 'Change password');

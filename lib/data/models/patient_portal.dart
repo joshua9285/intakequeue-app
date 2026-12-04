@@ -274,13 +274,14 @@ class AppointmentItem {
         };
 
   /// Status as the theme's colour table names it (`QueueStatusColors.forStatus`).
+  /// Calm on the patient pages: amber ("called") when the patient needs to act, grey when it is over.
+  /// Red is kept for the staff screens, where a skipped patient needs attention.
   String get colourKey => needsReschedule && status == 'booked'
-      ? 'skipped'
+      ? 'called'
       : switch (status) {
           'booked' => 'waiting',
           'checked_in' => 'in_service',
-          'completed' => 'completed',
-          _ => 'cancelled',
+          _ => 'completed',
         };
 
   factory AppointmentItem.fromRow(Map<String, dynamic> r, {required String personName}) => AppointmentItem(

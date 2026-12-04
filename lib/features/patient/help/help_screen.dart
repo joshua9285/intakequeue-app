@@ -29,8 +29,8 @@ class HelpScreen extends StatefulWidget {
               'Book only offers the days and times the RHU has opened.',
         ),
         (
-          'Why are some days greyed out?',
-          'Those days are closed, a holiday or too far ahead. Choose a day that is not greyed out.',
+          'Why is the day I want not shown?',
+          'Book shows only the days the RHU is open. Tap Another day to see the calendar. Closed days, holidays and days too far ahead are greyed out there.',
         ),
         (
           'The time slot is full.',
@@ -45,7 +45,7 @@ class HelpScreen extends StatefulWidget {
           'Yes. Open My appointments, choose the booking, then Reschedule or Cancel. A cancelled time slot is given to other patients.',
         ),
         (
-          'The RHU changed a schedule and my booking is marked.',
+          'The RHU had to move my visit.',
           'Open My appointments and choose a new day or time. Your reference number stays the same, but a new day gives a new queue number.',
         ),
         (
