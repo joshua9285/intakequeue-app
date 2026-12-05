@@ -72,10 +72,10 @@ void main() {
     // The back to top button does what Home would here.
     expect(inBar('Home'), findsNothing);
     final help = t.getCenter(inBar('Help')).dx;
-    // The language switch is always in view, with the text size beside it.
-    final language = t.getCenter(inBar('Filipino')).dx;
-    final settings = t.getCenter(inBar('Text size')).dx;
-    expect(help > 683 && help < language && language < settings, isTrue);
+    // One button for the language, text size and light or dark, after the pages.
+    expect(inBar('Filipino'), findsNothing);
+    final settings = t.getCenter(inBar('Display settings')).dx;
+    expect(help > 683 && help < settings, isTrue);
 
     await t.tap(inBar('Help'));
     await t.pumpAndSettle();
@@ -91,6 +91,7 @@ void main() {
     await openLanding(t, const Size(390, 760));
     Finder inBar(String label) => find.descendant(of: find.byType(PublicBar), matching: find.text(label));
     expect(inBar('Menu'), findsNothing);
+    expect(find.descendant(of: find.byType(PublicBar), matching: find.byTooltip('Display settings')), findsOneWidget);
     await t.tap(inBar('Help'));
     await t.pumpAndSettle();
     // Away from the landing page there is more than one way to go, so the menu is back.
@@ -123,7 +124,7 @@ void main() {
     await openLanding(t, const Size(1366, 900));
     Brightness now() => Theme.of(t.element(find.text('For patients'))).brightness;
     expect(now(), Brightness.dark);
-    await t.tap(find.text('Text size'));
+    await t.tap(find.text('Display settings'));
     await t.pumpAndSettle();
     await t.tap(find.text('Light'));
     await t.pumpAndSettle();

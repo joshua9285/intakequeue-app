@@ -2,7 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/i18n/language.dart';
-import '../../core/widgets/language_bar.dart';
+import '../../core/widgets/display_settings.dart';
 import '../../app/routes.dart';
 import '../../app/theme.dart';
 import 'chime.dart';
@@ -321,13 +321,13 @@ class _Footer extends StatelessWidget {
     if (!BoardDisplayScreen.fullScreen(context)) return note;
     final quiet = TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant);
     // For whoever set up the TV: small and at the edge, but still buttons that look like buttons.
-    // There is no menu bar on a TV, so the language switch is here too.
+    // There is no menu bar on a TV, so the display settings (language, text size, light or dark) are here.
     final buttons = Wrap(
       spacing: 8,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        const LanguageToggle(),
+        DisplaySettingsButton(foregroundColor: scheme.onSurfaceVariant),
         const ChimeButton(),
         PopupMenuButton<String>(
           tooltip: context.tr('Show one station on this screen'),

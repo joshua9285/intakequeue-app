@@ -6,7 +6,6 @@ import '../../../app/routes.dart';
 import '../../../app/theme.dart';
 import '../../../core/constants.dart';
 import '../../../core/widgets/app_logo.dart';
-import '../../../core/widgets/language_bar.dart';
 import '../../../core/widgets/public_bar.dart';
 import '../../../data/repositories/help_source.dart';
 import '../../display/display_board.dart';
@@ -94,7 +93,6 @@ class _LandingScreenState extends State<LandingScreen> {
           // What a patient needs first (the way in, how a visit goes, their questions, their barangay), then how
           // the system works for patients and staff.
           children: [
-            const LanguageBar(),
             _Band(
               color: hero,
               padding: const EdgeInsets.only(top: 32, bottom: 40),

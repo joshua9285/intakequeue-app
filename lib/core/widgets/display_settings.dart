@@ -4,31 +4,37 @@ import '../../app/text_size.dart';
 import '../../app/theme_mode.dart';
 import '../i18n/language.dart';
 
-/// Text size, light or dark, and language: the three choices about how the page looks, in one place.
+/// Language, text size, and light or dark: the three choices about how the page looks, behind one button.
 /// Every page has this button; the choices apply at once and are remembered in this browser.
+/// [compact] is for a phone's top bar, where only the icon fits beside Menu; it keeps its name for screen readers
+/// and as a tooltip.
 class DisplaySettingsButton extends StatelessWidget {
-  const DisplaySettingsButton({super.key});
+  const DisplaySettingsButton({super.key, this.compact = false, this.foregroundColor});
+
+  final bool compact;
+
+  /// A quieter colour, for the footer of the queue display.
+  final Color? foregroundColor;
 
   @override
-  Widget build(BuildContext context) => TextButton.icon(
-    style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
-    onPressed: () => showDisplaySettings(context),
-    icon: const Icon(Icons.text_fields),
-    label: Text(context.tr('Display settings')),
-  );
-}
-
-/// "Text size": the same choices, for the strip under the top bar where the language switch already shows.
-class TextSizeButton extends StatelessWidget {
-  const TextSizeButton({super.key});
-
-  @override
-  Widget build(BuildContext context) => TextButton.icon(
-    style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
-    onPressed: () => showDisplaySettings(context),
-    icon: const Icon(Icons.format_size),
-    label: Text(context.tr('Text size')),
-  );
+  Widget build(BuildContext context) {
+    final color = foregroundColor ?? Theme.of(context).colorScheme.onSurface;
+    const icon = Icon(Icons.display_settings_outlined);
+    if (compact) {
+      return IconButton(
+        color: color,
+        tooltip: context.tr('Display settings'),
+        onPressed: () => showDisplaySettings(context),
+        icon: icon,
+      );
+    }
+    return TextButton.icon(
+      style: TextButton.styleFrom(foregroundColor: color),
+      onPressed: () => showDisplaySettings(context),
+      icon: icon,
+      label: Text(context.tr('Display settings')),
+    );
+  }
 }
 
 Future<void> showDisplaySettings(BuildContext context) {
@@ -60,6 +66,13 @@ class _DisplaySettings extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (chooseLanguage)
+              _Choices<AppLanguage>(
+                title: 'Language',
+                value: language.value,
+                onChosen: language.choose,
+                choices: [for (final l in AppLanguage.values) (l, l.label, Icons.translate)],
+              ),
             if (size != null)
               _Choices<TextSize>(
                 title: 'Text size',
@@ -77,13 +90,6 @@ class _DisplaySettings extends StatelessWidget {
                   (ThemeMode.light, 'Light', Icons.light_mode_outlined),
                   (ThemeMode.dark, 'Dark', Icons.dark_mode_outlined),
                 ],
-              ),
-            if (chooseLanguage)
-              _Choices<AppLanguage>(
-                title: 'Language',
-                value: language.value,
-                onChosen: language.choose,
-                choices: [for (final l in AppLanguage.values) (l, l.label, Icons.translate)],
               ),
           ],
         ),

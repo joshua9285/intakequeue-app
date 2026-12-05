@@ -6,7 +6,6 @@ import 'package:intakequeue_app/app/session.dart';
 import 'package:intakequeue_app/core/i18n/filipino.dart';
 import 'package:intakequeue_app/core/i18n/language.dart';
 import 'package:intakequeue_app/core/utils/validators.dart';
-import 'package:intakequeue_app/core/widgets/language_bar.dart';
 import 'package:intakequeue_app/core/widgets/resend_confirmation.dart';
 import 'package:intakequeue_app/data/models/staff_role.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,13 +35,12 @@ List<String> shown(WidgetTester t) => [
 ];
 
 /// Opens the display settings, from the menu when the screen is narrow.
-Future<void> openSettings(WidgetTester t, String menu, String settings) async {
-  if (find.text(menu).evaluate().isNotEmpty) {
-    await t.tap(find.text(menu));
-    await t.pumpAndSettle();
-  }
-  await t.ensureVisible(find.text(settings));
-  await t.tap(find.text(settings));
+/// Opens Display settings: the labelled button on a wide screen, the icon beside Menu on a phone.
+Future<void> openSettings(WidgetTester t) async {
+  final labelled = find.text('Display settings');
+  final button = labelled.evaluate().isNotEmpty ? labelled.first : find.byTooltip('Display settings').first;
+  await t.ensureVisible(button);
+  await t.tap(button);
   await t.pumpAndSettle();
 }
 
@@ -152,10 +150,13 @@ void main() {
       expect(find.text('For patients'), findsOneWidget);
     });
 
-    testWidgets('the language button changes the page at once, and the patient pages follow', (t) async {
+    testWidgets('the language choice changes the page at once, and the patient pages follow', (t) async {
       await open(t, const SessionSnapshot.guest(), Routes.landing, language: AppLanguage.english);
-      // In view at once in the top bar, no menu to open first.
-      await t.tap(find.text('Filipino').first);
+      // In Display settings, in view in the top bar: no menu to open first.
+      await openSettings(t);
+      await t.tap(find.text('Filipino'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Tapos na'));
       await t.pumpAndSettle();
       expect(find.text('Para sa mga pasyente'), findsOneWidget);
       GoRouter.of(t.element(find.byType(Scaffold).first)).go(Routes.help);
@@ -197,27 +198,28 @@ void main() {
       }
     });
 
-    testWidgets('on a phone the switch is in view under the top bar, and English is chosen first', (t) async {
+    testWidgets('on a phone Display settings is in view beside Menu, with the language first', (t) async {
       SharedPreferences.setMockInitialValues({});
       t.view.physicalSize = const Size(360, 740);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
       await t.pumpWidget(IntakeQueueApp(session: FakeSession(), language: LanguageController(AppLanguage.english)));
       await t.pumpAndSettle();
-      expect(find.byType(LanguageBar), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'English'), findsOneWidget, reason: 'the chosen one is filled');
-      expect(find.widgetWithText(OutlinedButton, 'Filipino'), findsOneWidget);
-      expect(find.text('Text size'), findsOneWidget);
+      expect(find.descendant(of: find.byType(AppBar), matching: find.byTooltip('Display settings')), findsOneWidget);
+      await openSettings(t);
+      final language = t.getTopLeft(find.text('Language')).dy;
+      expect(language, lessThan(t.getTopLeft(find.text('Text size')).dy), reason: 'the language comes first');
       await t.tap(find.text('Filipino'));
       await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Tapos na'));
+      await t.pumpAndSettle();
       expect(find.text('Para sa mga pasyente'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Filipino'), findsOneWidget);
     });
 
     testWidgets('the staff pages stay English whatever was chosen', (t) async {
       await open(t, const SessionSnapshot.guest(), Routes.staffLogin);
       expect(find.text('Admin / Staff log in'), findsOneWidget);
-      await openSettings(t, 'Menu', 'Display settings');
+      await openSettings(t);
       expect(find.text('Text size'), findsOneWidget);
       expect(find.text('Language'), findsNothing, reason: 'nothing to choose on the staff pages');
       await t.tap(find.widgetWithText(FilledButton, 'Done'));
@@ -225,7 +227,7 @@ void main() {
       await open(t, staffSession(StaffRole.admin), Routes.desk);
       final fil = filipino.entries.where((e) => e.key != e.value).map((e) => e.value).toSet();
       expect(shown(t).where(fil.contains), isEmpty);
-      await openSettings(t, 'Menu', 'Display settings');
+      await openSettings(t);
       expect(find.text('Language'), findsNothing);
     });
   });

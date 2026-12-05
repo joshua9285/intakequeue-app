@@ -5,7 +5,6 @@ import '../../core/i18n/language.dart';
 import '../../core/widgets/app_logo.dart';
 import '../../core/widgets/confirm_log_out.dart';
 import '../../core/widgets/display_settings.dart';
-import '../../core/widgets/language_bar.dart';
 import '../../core/widgets/menu_sheet.dart';
 import '../../core/widgets/patient_notice_bar.dart';
 import '../routes.dart';
@@ -51,14 +50,7 @@ class PatientShell extends StatelessWidget {
         title: AppLogo(suffix: wide ? 'Patient' : null),
         actions: [
           if (wide) ...[
-            // The switch needs more room with larger text. Narrower, it is in the strip under the bar (LanguageBar).
-            if (publicBarIsWide(context)) ...[
-              const LanguageToggle(),
-              const SizedBox(width: 8),
-              const SettingsButton(),
-            ] else if (!languageChoiceShown(context))
-              // Otherwise the strip under the bar has Text size, and a second button here would open the same.
-              const DisplaySettingsButton(),
+            const DisplaySettingsButton(),
             TextButton.icon(
               style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
               onPressed: () => confirmLogOut(context),
@@ -67,13 +59,11 @@ class PatientShell extends StatelessWidget {
             ),
             const SizedBox(width: 16),
           ] else ...[
+            const DisplaySettingsButton(compact: true),
             MenuButton(
               entries: [
                 MenuEntry('Queue Display', Icons.tv_outlined, () => context.go(Routes.display)),
                 MenuEntry('Help', Icons.help_outline, () => context.go(Routes.help)),
-                // Language and Text size are in the strip under the bar, so the menu does not repeat them.
-                if (!languageChoiceShown(context))
-                  MenuEntry('Display settings', Icons.text_fields, () => showDisplaySettings(context)),
                 MenuEntry('Log out', Icons.logout, () => confirmLogOut(context), apart: true),
               ],
             ),
@@ -84,22 +74,16 @@ class PatientShell extends StatelessWidget {
       body: LayoutBuilder(
         builder: (context, box) => Column(
           children: [
-            // English or Filipino always in view, also after logging in: under the bar when the bar has no room.
-            // With the notices on a small phone with large text, this top part takes at most 45% of the height and
+            // The working-on-paper notice. On a small phone with large text it takes at most 45% of the height and
             // scrolls by itself, so the page below always keeps room.
-            ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight * .45),
-              child: SingleChildScrollView(
-                primary: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const LanguageBar(),
-                    if (workingOnPaper != null) PatientNoticeBar(workingOnPaper: workingOnPaper!),
-                  ],
+            if (workingOnPaper != null)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: box.maxHeight * .45),
+                child: SingleChildScrollView(
+                  primary: false,
+                  child: PatientNoticeBar(workingOnPaper: workingOnPaper!),
                 ),
               ),
-            ),
             Expanded(
               child: wide
                   ? Row(
