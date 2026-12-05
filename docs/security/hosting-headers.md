@@ -13,6 +13,7 @@ https://securityheaders.com or `curl -I <address>` after deploying.
 | `X-Content-Type-Options` | `nosniff` | Browsers do not guess file types. |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | Links never leak full addresses. |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` | The app uses none of these. |
+| `X-Robots-Tag` | `noindex, nofollow` | Search engines do not list the pilot site. `web/robots.txt` and a meta tag say the same. |
 | `Cache-Control` for `index.html` | `no-cache` | A fixed bug or security patch reaches people on the next visit. |
 
 If the app is pointed at another Supabase project, `connect-src` already allows any `*.supabase.co` address.
