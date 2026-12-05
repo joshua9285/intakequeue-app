@@ -40,16 +40,6 @@ class _Down extends SamplePatientPortalSource {
   Future<List<Person>> family() async => throw Exception('offline');
 }
 
-/// The sample RHU open every day, so the first open day is always today. The page shows an estimated turn for
-/// today only, and the sample RHU is closed on Saturday and Sunday: without this the test failed on weekends.
-class _OpenEveryDay extends SamplePatientPortalSource {
-  @override
-  Future<BookingCatalog> catalog() async {
-    final c = await super.catalog();
-    return BookingCatalog(services: c.services, purposes: c.purposes, windowDays: c.windowDays);
-  }
-}
-
 Widget _app(PatientPortalSource source, String location, {ThemeData? theme, FakeSession? session}) {
   Widget page(Widget child) => Scaffold(body: child);
   final router = GoRouter(
@@ -274,7 +264,7 @@ void main() {
     });
 
     testWidgets('goes from patient to purpose, day and time, review, and a reference number', (tester) async {
-      await _open(tester, Routes.patientBook, source: _OpenEveryDay());
+      await _open(tester, Routes.patientBook);
       await _tap(tester, 'Mika Reyes');
       await _tap(tester, 'Continue');
       expect(find.text('Step 2 of 4: Purpose of visit'), findsOneWidget);
@@ -293,9 +283,10 @@ void main() {
       await _pickFirstDay(tester);
       expect(find.textContaining('(full)'), findsOneWidget); // 8:00 has no seats left
       await _tap(tester, '9:00 AM to 10:00 AM (3 left)');
-      // The first open day is today only on a weekday (the sample RHU is closed Saturday and Sunday).
-      // A turn to the minute is shown for today only, so on a weekend the picker shows no estimate.
-      if (rhuToday().weekday <= 5) {
+      // The RHU books Monday to Friday, not on holidays. The first open day is today only when today is one of
+      // those, and a turn to the minute is shown for today only; on a weekend or holiday there is no estimate.
+      final today = rhuToday();
+      if ((await SamplePatientPortalSource().catalog()).isOpenDate(today, today)) {
         expect(find.textContaining('Estimated turn: 9:24 AM'), findsOneWidget);
       } else {
         expect(find.textContaining('Estimated turn'), findsNothing);
