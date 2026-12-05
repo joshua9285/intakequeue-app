@@ -424,3 +424,18 @@ test('the simulated dashboard and map filter by sex and age group too', async ()
     assert.deepEqual(await map('F', '0-4'), []);
   });
 });
+
+test('a trend review of the pilot records has no dataset, and is still stamped and audited', async () => {
+  await day(async (run) => {
+    const [row] = await run('doctor', `insert into prediction_reviews (dataset_id, category, method, possible_increase, note)
+      values (null, 'Hypertension', 'Linear regression', true, 'Checked with the health officer.') returning id, dataset_id, recorded_by`);
+    assert.equal(row.dataset_id, null);
+    assert.equal(row.recorded_by, users.doctor);
+    const mine = await run('doctor', 'select id from prediction_reviews where dataset_id is null');
+    assert.equal(mine.length, 1);
+    const log = await run('admin', `select action from audit_logs where table_name = 'prediction_reviews'`);
+    assert.deepEqual(log, [{ action: 'insert' }]);
+    await assert.rejects(run('desk', `insert into prediction_reviews (dataset_id, category, method, possible_increase, note)
+      values (null, 'Hypertension', 'Linear regression', true, 'Not allowed')`), denied);
+  });
+});

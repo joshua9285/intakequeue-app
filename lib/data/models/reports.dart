@@ -389,11 +389,19 @@ class BarangayTotal {
   }
 }
 
-/// SIMULATED cases of one diagnosis category in one barangay in one week.
+/// Cases of one diagnosis category in one barangay in one ISO week: simulated, or from the pilot records.
+/// [hidden] is a pilot count below the privacy limit, which the database does not send; [cases] is then 0.
 class WeeklyCount {
-  const WeeklyCount(this.barangay, this.category, this.year, this.week, this.cases);
+  const WeeklyCount(this.barangay, this.category, this.year, this.week, this.cases, {this.hidden = false});
   final String barangay, category;
   final int year, week, cases;
+  final bool hidden;
+}
+
+/// The ISO year and week number of the week that holds [day].
+(int, int) isoWeekOf(DateTime day) {
+  final thursday = DateTime.utc(day.year, day.month, day.day + 4 - day.weekday);
+  return (thursday.year, thursday.difference(DateTime.utc(thursday.year)).inDays ~/ 7 + 1);
 }
 
 class WeekPoint {

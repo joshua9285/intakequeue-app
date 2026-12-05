@@ -30,7 +30,10 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
   List<ReportData> _choices = const [ReportData.pilot];
   List<BarangayCount>? _counts;
   List<int> _years = const [];
-  String? _service, _selected;
+  String? _selected;
+
+  /// The services shown. Empty means all of them.
+  Set<String> _picked = {};
   ReportWho _who = ReportWho.everyone;
   bool _table = false, _showAll = false, _failed = false;
   int _request = 0;
@@ -65,7 +68,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
         _choices = choices;
         _counts = counts;
         _years = {for (final m in months) m.year}.toList();
-        if (!counts.any((c) => c.service == _service)) _service = null;
+        _picked = {for (final s in _picked) if (counts.any((c) => c.service == s)) s};
       });
     } on Object {
       if (mounted && request == _request) setState(() => _failed = true);
@@ -74,7 +77,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
 
   List<BarangayCount> get _kept => [
     for (final c in _counts!)
-      if (_service == null || c.service == _service) c,
+      if (_picked.isEmpty || _picked.contains(c.service)) c,
   ];
 
   List<String> get _services => {for (final c in _counts ?? const <BarangayCount>[]) c.service}.toList()..sort();
@@ -83,12 +86,12 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
   static final _places = [for (final b in luisianaBarangays) b.name, outsideLuisiana, unknownBarangay];
 
   (List<String>, List<List<String>>) get _rows {
-    final services = _service == null ? _services : [_service!];
+    final services = [for (final s in _services) if (_picked.isEmpty || _picked.contains(s)) s];
     final totals = BarangayTotal.of(_kept);
     return (
       ['Barangay', ...services, if (services.length > 1) 'All'],
       [
-        for (final place in _places)
+        for (final place in _selected == null ? _places : [_selected!])
           [
             place,
             for (final s in services) _cell(_kept.where((c) => c.barangay == place && c.service == s)),
@@ -96,6 +99,21 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
           ],
       ],
     );
+  }
+
+  /// "All services", the name of one, or "3 of 11 services".
+  String get _servicesLabel => _picked.isEmpty
+      ? 'All services'
+      : _picked.length == 1
+      ? _picked.first
+      : '${_picked.length} of ${_services.length} services';
+
+  Future<void> _pickServices() async {
+    final chosen = await showDialog<Set<String>>(
+      context: context,
+      builder: (_) => _ServicePicker(all: _services, picked: _picked),
+    );
+    if (chosen != null) setState(() => _picked = chosen);
   }
 
   static String _cell(Iterable<BarangayCount> counts) =>
@@ -114,7 +132,12 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
         if (!_who.isEveryone) 'Only patients counted by the Sex and Age group filters: ${_who.label}.',
         'A count below the privacy limit is hidden: "few" stands for a hidden count, and a number with + means at least that many.',
       ],
-      facts: [('Sex', _who.sex?.label ?? 'All'), ('Age group', _who.ageGroup?.label ?? 'All ages')],
+      facts: [
+        ('Barangay', _selected ?? 'All barangays'),
+        ('Services', _picked.isEmpty ? 'All services' : (_services.where(_picked.contains).join('; '))),
+        ('Sex', _who.sex?.label ?? 'All'),
+        ('Age group', _who.ageGroup?.label ?? 'All ages'),
+      ],
       tables: [ExportTable(heading: 'Patients by barangay and service availed', columns: columns, rows: rows)],
     );
   }
@@ -154,11 +177,21 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
           },
         ),
         AppDropdown<String>(
-          key: ValueKey((_service, _services.length)),
-          label: 'Service availed',
-          value: _service ?? '',
-          items: [('', 'All services'), for (final s in _services) (s, s)],
-          onChanged: (s) => setState(() => _service = s == '' ? null : s),
+          key: ValueKey(('barangay', _selected)),
+          label: 'Barangay',
+          value: _selected ?? '',
+          items: [
+            ('', 'All barangays'),
+            for (final b in luisianaBarangays) (b.name, b.name),
+            (outsideLuisiana, outsideLuisiana),
+            (unknownBarangay, unknownBarangay),
+          ],
+          onChanged: (b) => setState(() => _selected = b == '' ? null : b),
+        ),
+        OutlinedButton.icon(
+          onPressed: counts == null ? null : _pickServices,
+          icon: const Icon(Icons.checklist),
+          label: Text('Services: $_servicesLabel', overflow: TextOverflow.ellipsis),
         ),
         ...whoFilters(
           value: _who,
@@ -220,9 +253,9 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
         ? 'Patients from $reached of 23 barangays, too few to count'
         : '${thousands(total)} ${total == 1 ? 'patient' : 'patients'} from $reached of 23 barangays';
     final note =
-        '${_service ?? 'All services'}, ${_span.label}. '
+        '${_selected ?? 'All barangays'}, $_servicesLabel, ${_span.label}. '
         '${_who.isEveryone ? '' : '${_who.label}. '}'
-        '${_service == null ? 'A patient who availed two services is counted once in each. ' : ''}'
+        '${_picked.length != 1 ? 'A patient who availed two services is counted once in each. ' : ''}'
         '${totals.values.any((t) => t.hidden) ? 'Small counts are hidden: "few", or a + after the number.' : ''}';
 
     if (_table) {
@@ -376,10 +409,52 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
                     name: c.service,
                     value: c.patients == null ? 'few' : '${c.patients}',
                     share: most == 0 ? 0 : (c.patients ?? 0) / most,
-                    selected: c.service == _service,
+                    selected: _picked.contains(c.service),
                   ),
               ],
             ),
     );
   }
+}
+
+/// Choose which services the map and the table count. Nothing chosen means all.
+class _ServicePicker extends StatefulWidget {
+  const _ServicePicker({required this.all, required this.picked});
+
+  final List<String> all;
+  final Set<String> picked;
+
+  @override
+  State<_ServicePicker> createState() => _ServicePickerState();
+}
+
+class _ServicePickerState extends State<_ServicePicker> {
+  late final Set<String> _chosen = {...widget.picked};
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Services to show'),
+    content: SizedBox(
+      width: 420,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final s in widget.all)
+              CheckboxListTile(
+                value: _chosen.contains(s),
+                title: Text(s),
+                controlAffinity: ListTileControlAffinity.leading,
+                onChanged: (on) => setState(() => on == true ? _chosen.add(s) : _chosen.remove(s)),
+              ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => setState(_chosen.clear), child: const Text('Show all services')),
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: () => Navigator.pop(context, {..._chosen}), child: const Text('Apply')),
+    ],
+  );
 }
