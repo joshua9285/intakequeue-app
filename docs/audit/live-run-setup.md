@@ -5,14 +5,18 @@ database password or the `service_role` key.
 
 ## 1. Backup (Daniel or Jane)
 
-Supabase dashboard > Database > Backups, or on your own computer:
+`supabase db dump` runs `pg_dump` inside Docker, so Docker Desktop (with WSL) must be installed and running. Save the files
+**outside the repository**, in a folder that exists first (for example `C:\Users\<you>\dev\intakequeue-backups`):
 
 ```
-supabase db dump --remote=iziadwqrzpoolkzxjuzs -f backups/before-audit.sql
-supabase db dump --remote=iziadwqrzpoolkzxjuzs --data-only -f backups/before-audit-data.sql
+supabase db dump --remote=iziadwqrzpoolkzxjuzs -f C:\Users\<you>\dev\intakequeue-backups\before-audit.sql
+supabase db dump --remote=iziadwqrzpoolkzxjuzs --data-only -f C:\Users\<you>\dev\intakequeue-backups\before-audit-data.sql
 ```
 
-`backups/` is gitignored. It can hold personal data, so keep it off GitHub and shared drives.
+The data dump is large (the simulated datasets) and takes a few minutes. The circular foreign-key warnings are normal.
+A backup can hold personal data, so keep it off GitHub and shared drives.
+
+**Done 5 Dec:** both files were taken (schema about 457 KB, data about 59 MB, complete).
 
 ## 2. Made-up accounts
 
