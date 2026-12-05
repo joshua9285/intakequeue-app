@@ -169,6 +169,30 @@ class SampleReportsSource implements ReportsSource {
           ),
   ];
 
+  /// Kept in memory only, shared by every sample source. A test calls [forgetReviews] to start clean.
+  static final _reviews = <(int?, String, String?), List<TrendReview>>{};
+
+  static void forgetReviews() => _reviews.clear();
+
+  @override
+  Future<List<TrendReview>> trendReviews(ReportData data, {required String category, String? barangay}) async =>
+      List.of(_reviews[(data.id, category, barangay)] ?? const []);
+
+  @override
+  Future<void> addTrendReview(
+    ReportData data, {
+    required String category,
+    String? barangay,
+    required String method,
+    required bool possibleIncrease,
+    required String note,
+  }) async {
+    (_reviews[(data.id, category, barangay)] ??= []).insert(
+      0,
+      TrendReview(reviewedAt: DateTime.now(), note: note.trim(), method: method, possibleIncrease: possibleIncrease),
+    );
+  }
+
   @override
   Future<void> logExport(
     String reportType, {

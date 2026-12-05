@@ -207,6 +207,59 @@ class SupabaseReportsSource implements ReportsSource {
   }
 
   @override
+  Future<List<TrendReview>> trendReviews(ReportData data, {required String category, String? barangay}) async {
+    if (!data.isSimulated) return const [];
+    if (data == SampleReportsSource.builtIn) {
+      return const SampleReportsSource().trendReviews(data, category: category, barangay: barangay);
+    }
+    var q = _client
+        .from('prediction_reviews')
+        .select('reviewed_at, note, method, possible_increase')
+        .eq('dataset_id', data.id!)
+        .eq('category', category);
+    q = barangay == null ? q.isFilter('barangay', null) : q.eq('barangay', barangay);
+    final rows = await q.order('reviewed_at', ascending: false).limit(20);
+    return [
+      for (final r in rows)
+        TrendReview(
+          reviewedAt: _time(r['reviewed_at'])!,
+          note: r['note'] as String,
+          method: r['method'] as String,
+          possibleIncrease: r['possible_increase'] as bool,
+        ),
+    ];
+  }
+
+  @override
+  Future<void> addTrendReview(
+    ReportData data, {
+    required String category,
+    String? barangay,
+    required String method,
+    required bool possibleIncrease,
+    required String note,
+  }) {
+    if (data == SampleReportsSource.builtIn) {
+      return const SampleReportsSource().addTrendReview(
+        data,
+        category: category,
+        barangay: barangay,
+        method: method,
+        possibleIncrease: possibleIncrease,
+        note: note,
+      );
+    }
+    return _client.from('prediction_reviews').insert({
+      'dataset_id': data.id,
+      'barangay': barangay,
+      'category': category,
+      'method': method,
+      'possible_increase': possibleIncrease,
+      'note': note.trim(),
+    });
+  }
+
+  @override
   Future<void> logExport(
     String reportType, {
     DateTime? from,
@@ -215,11 +268,11 @@ class SupabaseReportsSource implements ReportsSource {
     String format = 'csv',
     Map<String, Object?> filters = const {},
   }) => _client.from('report_exports').insert({
-        'report_type': reportType,
-        'file_format': format,
-        'filters': filters,
-        'date_from': from == null ? null : _day(from),
-        'date_to': to == null ? null : _day(to),
-        'is_simulated': simulated,
-      });
+    'report_type': reportType,
+    'file_format': format,
+    'filters': filters,
+    'date_from': from == null ? null : _day(from),
+    'date_to': to == null ? null : _day(to),
+    'is_simulated': simulated,
+  });
 }

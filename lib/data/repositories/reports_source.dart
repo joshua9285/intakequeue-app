@@ -42,6 +42,19 @@ abstract class ReportsSource {
 
   Future<List<WeeklyCount>> weeklyCounts(ReportData data);
 
+  /// Reviews of one trend (a simulated dataset, a category, a barangay or null for all), newest first.
+  Future<List<TrendReview>> trendReviews(ReportData data, {required String category, String? barangay});
+
+  /// Saves a staff review of a trend. Only health staff and admin may; the database stamps who and writes the audit log.
+  Future<void> addTrendReview(
+    ReportData data, {
+    required String category,
+    String? barangay,
+    required String method,
+    required bool possibleIncrease,
+    required String note,
+  });
+
   /// Writes who exported what in `report_exports`.
   Future<void> logExport(
     String reportType, {

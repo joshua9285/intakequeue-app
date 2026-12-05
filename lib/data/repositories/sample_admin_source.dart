@@ -264,7 +264,11 @@ Map<String, List<DbRow>> _sample() => {
   'patients': [
     _patient(1, 'P-0001', 'Sample', 'Juan', 'Cruz', '2015-04-02', '0403415001'),
     _patient(2, 'P-0002', 'Sample', 'Juan', 'Cruz', '2015-04-02', '0403415002'),
-    {..._patient(3, 'P-0003', 'Sample', 'Ana', 'Reyes', '1988-09-14', '0403415001'), 'account_user_id': 'u-ana', 'relationship_to_holder': 'self'},
+    {
+      ..._patient(3, 'P-0003', 'Sample', 'Ana', 'Reyes', '1988-09-14', '0403415001'),
+      'account_user_id': 'u-ana',
+      'relationship_to_holder': 'self',
+    },
   ],
   'visits': [
     {'id': 1, 'patient_id': 1, 'initial_service_id': 'SV01', 'visit_date': '2026-11-20', 'status': 'completed'},

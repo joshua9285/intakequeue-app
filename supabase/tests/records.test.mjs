@@ -312,3 +312,40 @@ test('a booking still works for a patient whose family has a linked record', asy
     assert.equal(a.status, 'booked');
   });
 });
+
+// Trend reviews --------------------------------------------------------------------------------------
+test('health staff and admin review a possible trend; it is stamped, audited and cannot be edited', async () => {
+  await day(async (run) => {
+    const dataset = (await run('owner', `select id from simulated_datasets limit 1`))[0].id;
+    const add = (who, note = 'Looks like the usual rainy-season rise.') => run(who, `insert into prediction_reviews
+      (dataset_id, barangay, category, method, possible_increase, note, recorded_by)
+      values ($1, null, 'Dengue', 'Moving average', true, $2, $3) returning id, recorded_by`, [dataset, note, users.ana]);
+
+    const [row] = await add('nurse');
+    assert.equal(row.recorded_by, users.nurse, 'the signed-in user is stamped, not the one in the form');
+    await add('admin');
+    for (const who of ['desk', 'ana', 'anon']) await assert.rejects(add(who), denied);
+
+    await assert.rejects(add('nurse', ' a '), (e) => e.code === '23514');
+    await assert.rejects(add('nurse', 'x'.repeat(501)), (e) => e.code === '23514');
+
+    // Append only: nobody can edit or delete a review, not even an admin.
+    await assert.rejects(run('admin', `update prediction_reviews set note = 'Changed'`), denied);
+    await assert.rejects(run('admin', 'delete from prediction_reviews'), denied);
+
+    // Health staff and admin read them; the front desk and patients do not.
+    assert.equal((await run('doctor', 'select id from prediction_reviews')).length, 2);
+    assert.equal((await run('admin', 'select id from prediction_reviews')).length, 2);
+    for (const who of ['desk', 'ana']) assert.equal((await run(who, 'select id from prediction_reviews')).length, 0, who);
+  });
+});
+
+test('a trend review is written to the audit log', async () => {
+  await day(async (run) => {
+    const dataset = (await run('owner', `select id from simulated_datasets limit 1`))[0].id;
+    await run('nurse', `insert into prediction_reviews (dataset_id, category, method, possible_increase, note)
+      values ($1, 'Dengue', 'Moving average', false, 'No action needed.')`, [dataset]);
+    const log = await run('admin', `select action, actor_role, is_clinical from audit_logs where table_name = 'prediction_reviews'`);
+    assert.deepEqual(log, [{ action: 'insert', actor_role: 'health_staff', is_clinical: false }]);
+  });
+});

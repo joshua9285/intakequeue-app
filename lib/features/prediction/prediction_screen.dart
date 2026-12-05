@@ -13,6 +13,7 @@ import '../reports/widgets/report_document.dart';
 import '../reports/widgets/report_export.dart';
 import '../reports/widgets/report_page.dart';
 import 'case_history.dart';
+import 'trend_review.dart';
 import 'trend_chart.dart';
 
 /// Possible disease trends (Fig. 19). Simulated data only, for staff to review.
@@ -114,7 +115,10 @@ class _PredictionScreenState extends State<PredictionScreen> {
                 w.week,
                 i < test ? 'past' : 'test',
                 w.cases,
-                if (i >= test) ...[f.testBaseline[i - test].toStringAsFixed(2), f.testModel[i - test].toStringAsFixed(2)],
+                if (i >= test) ...[
+                  f.testBaseline[i - test].toStringAsFixed(2),
+                  f.testModel[i - test].toStringAsFixed(2),
+                ],
               ],
           ],
           pdfLastRows: 26,
@@ -202,6 +206,14 @@ class _PredictionScreenState extends State<PredictionScreen> {
             _Result(category: category, barangay: _barangay, weeks: weeks, forecast: forecast),
             flex: const (3, 9),
             breakAt: 1000,
+          ),
+          const SizedBox(height: 16),
+          TrendReviewPanel(
+            source: widget.source,
+            data: _data!,
+            category: category,
+            barangay: _barangay,
+            forecast: forecast,
           ),
           const SizedBox(height: 16),
           ReportRow(

@@ -280,6 +280,23 @@ class OutageSummary {
   final bool stillOpen;
 }
 
+/// A staff note on one possible trend ("Mark as reviewed"). It never holds a patient name.
+class TrendReview {
+  const TrendReview({
+    required this.reviewedAt,
+    required this.note,
+    required this.method,
+    required this.possibleIncrease,
+  });
+
+  /// Philippine time.
+  final DateTime reviewedAt;
+  final String note, method;
+  final bool possibleIncrease;
+
+  static const minNote = 3, maxNote = 500;
+}
+
 /// Patients of one barangay who availed one service. [patients] is null when the count is too small to show.
 class BarangayCount {
   const BarangayCount(this.barangay, this.service, this.patients);
