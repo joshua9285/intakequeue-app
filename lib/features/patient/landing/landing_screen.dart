@@ -91,7 +91,8 @@ class _LandingScreenState extends State<LandingScreen> {
         controller: _scroll,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          // What a patient needs first (the way in, how a visit goes, their questions), then how the system works.
+          // What a patient needs first (the way in, how a visit goes, their questions, their barangay), then how
+          // the system works for patients and staff.
           children: [
             const LanguageBar(),
             _Band(
@@ -104,10 +105,10 @@ class _LandingScreenState extends State<LandingScreen> {
               color: scheme.surfaceContainer,
               child: const LandingReveal(child: _Help()),
             ),
-            const _Band(child: LandingReveal(child: _TwoSides())),
+            const _Band(child: LandingReveal(child: LandingMap())),
             _Band(
               color: scheme.surfaceContainer,
-              child: const LandingReveal(child: LandingMap()),
+              child: const LandingReveal(child: _TwoSides()),
             ),
             const _Footer(),
           ],
@@ -425,6 +426,8 @@ class _Help extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         TextButton(
+          // No side padding, so the link starts on the same line as the button above it.
+          style: TextButton.styleFrom(padding: EdgeInsets.zero),
           onPressed: () => context.go(Routes.help),
           child: Text(context.tr('More help: booking, queue numbers, privacy')),
         ),
