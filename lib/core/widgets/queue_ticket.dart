@@ -309,7 +309,8 @@ class TicketStep extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             context.tr(detail!),
-                            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                            // Body size, not small: older patients read these on the landing page.
+                            style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                         ],
                       ],

@@ -72,7 +72,8 @@ void main() {
       // Far down the page first, so there is something for the focus to fall back to.
       page(t).jumpTo(page(t).maxScrollExtent);
       await t.pumpAndSettle();
-      Focus.of(t.element(find.text('Open the queue display'))).requestFocus();
+      // The live card and the questions both open the display; the questions one is further down.
+      Focus.of(t.element(find.text('Open the queue display').last)).requestFocus();
       await t.pumpAndSettle();
       Focus.of(t.element(find.byIcon(Icons.arrow_upward))).requestFocus();
       await t.pumpAndSettle();
@@ -147,6 +148,31 @@ void main() {
     testWidgets('are never hidden for people who asked for less motion', (t) async {
       await open(t, still: true);
       expect(sections(t), [1, 1, 1, 1]);
+    });
+
+    testWidgets('the barangay map comes before the staff side, and the sample button is not a main action', (t) async {
+      await open(t, size: const Size(1280, 4400));
+      final map = t.getTopLeft(find.text('One health unit, 23 barangays')).dy;
+      final sides = t.getTopLeft(find.text('One system, two sides')).dy;
+      expect(map, lessThan(sides));
+      final next = find.text('Next station');
+      expect(find.ancestor(of: next, matching: find.byWidgetPredicate((w) => w is OutlinedButton)), findsOne);
+      expect(find.ancestor(of: next, matching: find.byWidgetPredicate((w) => w is FilledButton)), findsNothing);
+    });
+
+    testWidgets('the help link lines up with the button above it', (t) async {
+      await open(t, size: const Size(1280, 4400));
+      final button = find.ancestor(
+        of: find.text('Open the queue display').last,
+        matching: find.byWidgetPredicate((w) => w is OutlinedButton),
+      );
+      final link = find.ancestor(
+        of: find.text('More help: booking, queue numbers, privacy'),
+        matching: find.byType(TextButton),
+      );
+      final text = t.getTopLeft(find.text('More help: booking, queue numbers, privacy')).dx;
+      expect(text, t.getTopLeft(button).dx);
+      expect(t.getSize(link).height, greaterThanOrEqualTo(40));
     });
 
     testWidgets('can be read by a screen reader before they are shown', (t) async {

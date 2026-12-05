@@ -191,7 +191,7 @@ class _Panel extends StatelessWidget {
                   style: TextButton.styleFrom(foregroundColor: Palette.sky),
                   onPressed: () => context.go(Routes.display),
                   icon: const Icon(Icons.tv_outlined),
-                  label: Text(context.tr('See the full queue display')),
+                  label: Text(context.tr('Open the queue display')),
                 ),
               ],
             ),
