@@ -269,7 +269,10 @@ Map<String, List<DbRow>> _sample() => {
   'visits': [
     {'id': 1, 'patient_id': 1, 'initial_service_id': 'SV01', 'visit_date': '2026-11-20', 'status': 'completed'},
     {'id': 2, 'patient_id': 2, 'initial_service_id': 'SV03', 'visit_date': '2026-11-27', 'status': 'completed'},
+    // Today, for Admin home. Made-up numbers on records that belong to no patient of the sample.
+    ..._todayVisits(),
   ],
+  'queue_entries': _todayQueue(),
   'patient_duplicate_flags': [
     {'id': 1, 'patient_id': 1, 'possible_match_id': 2, 'status': 'open', 'detected_at': '2026-11-28T02:00:00Z'},
   ],
@@ -377,6 +380,36 @@ Map<String, List<DbRow>> _sample() => {
     _setting('small_count_threshold', 0, 'Report counts below this number are hidden; 0 hides nothing.'),
   ],
 };
+
+/// Philippine clock time as the database writes it.
+String _phStamp(DateTime ph) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${ph.year}-${two(ph.month)}-${two(ph.day)}T${two(ph.hour)}:${two(ph.minute)}:${two(ph.second)}+08:00';
+}
+
+/// A moment [minutesAgo] minutes back, but never before today began (Philippine time), so the sample stays on today.
+String _todayStamp(int minutesAgo) {
+  final ph = DateTime.now().toUtc().add(const Duration(hours: 8));
+  final midnight = DateTime.utc(ph.year, ph.month, ph.day);
+  final at = ph.subtract(Duration(minutes: minutesAgo));
+  return _phStamp(at.isBefore(midnight) ? midnight.add(const Duration(minutes: 1)) : at);
+}
+
+List<DbRow> _todayVisits() {
+  final today = _phStamp(DateTime.now().toUtc().add(const Duration(hours: 8))).substring(0, 10);
+  return [
+    {'id': 101, 'patient_id': 91, 'initial_service_id': 'SV01', 'visit_date': today, 'status': 'completed'},
+    {'id': 102, 'patient_id': 92, 'initial_service_id': 'SV01', 'visit_date': today, 'status': 'active'},
+    {'id': 103, 'patient_id': 93, 'initial_service_id': 'SV02', 'visit_date': today, 'status': 'active'},
+    {'id': 104, 'patient_id': 94, 'initial_service_id': 'SV03', 'visit_date': today, 'status': 'cancelled'},
+  ];
+}
+
+List<DbRow> _todayQueue() => [
+  {'id': 201, 'visit_id': 102, 'station_id': 'ST1', 'status': 'waiting', 'original_queued_at': _todayStamp(18)},
+  {'id': 202, 'visit_id': 103, 'station_id': 'ST3', 'status': 'waiting', 'original_queued_at': _todayStamp(7)},
+  {'id': 203, 'visit_id': 101, 'station_id': 'ST2', 'status': 'in_service', 'original_queued_at': _todayStamp(30)},
+];
 
 DbRow _station(String id, String name, String kind, int order) => {
   'station_id': id,

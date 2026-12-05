@@ -9,6 +9,7 @@ import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../schedules/schedules_screen.dart';
 import '../widgets/admin_page.dart';
+import 'today_glance.dart';
 
 /// Admin home (Fig. 16, 17). Owner: Jane Arianne A. Gaela.
 /// What needs the admin's attention now, and a link to every admin page.
@@ -29,10 +30,25 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   List<SetupStep> _steps = const [];
   bool _failed = false;
 
+  /// Today's queue at a glance. Read apart from the counts, so one failing never hides the other.
+  TodayGlance? _glance;
+  bool _glanceFailed = false;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _loadGlance();
+  }
+
+  Future<void> _loadGlance() async {
+    setState(() => _glanceFailed = false);
+    try {
+      final glance = await loadTodayGlance(widget.source);
+      if (mounted) setState(() => _glance = glance);
+    } catch (_) {
+      if (mounted) setState(() => _glanceFailed = true);
+    }
   }
 
   Future<void> _load() async {
@@ -76,6 +92,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           // Only while something is missing: a first-time admin sees what to set up, and in what order. It comes
           // first while patients cannot book yet; after that the daily list comes first.
           if (_bookingBlocked) _SetupCard(_steps),
+          _GlanceCard(glance: _glance, failed: _glanceFailed, onRefresh: _loadGlance),
           SectionCard(
             title: 'Needs attention',
             children: [
@@ -124,6 +141,87 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           _Tile(Routes.adminAuditLog, 'Who changed what, and when'),
         ]),
       ],
+    );
+  }
+}
+
+/// The queue right now: how many wait, the longest wait, who is being served, how many finished, and which
+/// stations are paused. Counts and minutes only. The Refresh button reads it again.
+class _GlanceCard extends StatelessWidget {
+  const _GlanceCard({required this.glance, required this.failed, required this.onRefresh});
+
+  final TodayGlance? glance;
+  final bool failed;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = glance;
+    return SectionCard(
+      title: 'Today at a glance',
+      action: TextButton.icon(onPressed: onRefresh, icon: const Icon(Icons.refresh), label: const Text('Refresh')),
+      children: [
+        if (failed && g == null)
+          const Text("Today's queue could not be read. Press Refresh to try again.")
+        else if (g == null)
+          const PageLoading()
+        else ...[
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              _Figure('Waiting now', '${g.waiting}'),
+              _Figure('Longest wait', g.longestWaitMinutes == null ? 'None' : '${g.longestWaitMinutes} min'),
+              _Figure('Being served', '${g.beingServed}'),
+              _Figure('Finished today', '${g.finished} of ${g.arrived}'),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (g.pausedStations.isEmpty)
+            const Text('No station is paused.')
+          else
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.pause_circle_outline),
+              title: Text('Paused: ${g.pausedStations.join(', ')}'),
+              subtitle: const Text('Patients wait while a station is paused. Open Stations.'),
+              onTap: () => context.go(Routes.adminStations),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One number with its name under it.
+class _Figure extends StatelessWidget {
+  _Figure(this.label, this.value) : super(key: ValueKey('glance:$label'));
+
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: '$label: $value',
+      excludeSemantics: true,
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(value, style: text.headlineSmall),
+            Text(label, style: text.bodyMedium),
+          ],
+        ),
+      ),
     );
   }
 }

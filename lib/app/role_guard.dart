@@ -58,6 +58,9 @@ const routeRules = <RouteRule>[
   RouteRule(Routes.outage, Access.staff, _deskTeam),
   RouteRule(Routes.reports, Access.staff),
   RouteRule(Routes.reportsPrediction, Access.staff, _clinical),
+  // A diagnosis category is clinical information.
+  RouteRule(Routes.reportsDiagnoses, Access.staff, _clinical),
+  RouteRule(Routes.reportsPrivacy, Access.staff, _admin),
   RouteRule(Routes.admin, Access.staff, _admin),
 ];
 

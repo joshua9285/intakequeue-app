@@ -8,7 +8,7 @@ import '../i18n/language.dart';
 import '../../app/session.dart';
 
 /// Logs people out after a period without use, so a phone or desk computer left open does not stay open
-/// to the next person. Staff 15 minutes, patients 30 (set by the team, see docs/security/standards-checklist.md).
+/// to the next person. Staff 60 minutes (1 hour), patients 30 (set by the team, see docs/security/standards-checklist.md).
 /// One minute before, a notice offers "Stay logged in". The last activity is saved on this browser, so
 /// closing the browser and coming back later also ends the login, and activity in another tab counts.
 /// The public display has no login, so it is never affected.
@@ -17,7 +17,7 @@ class IdleGuard extends StatefulWidget {
     super.key,
     required this.session,
     required this.child,
-    this.staffAfter = const Duration(minutes: 15),
+    this.staffAfter = const Duration(minutes: 60),
     this.patientAfter = const Duration(minutes: 30),
     this.warnFor = const Duration(minutes: 1),
     this.tick = const Duration(seconds: 1),

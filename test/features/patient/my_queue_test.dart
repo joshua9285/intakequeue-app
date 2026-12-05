@@ -64,7 +64,7 @@ void main() {
       expect(find.text('Check in at the front desk'), findsOneWidget);
     });
 
-    testWidgets('waiting shows number, station, people ahead, the estimate when booked and the estimated turn', (tester) async {
+    testWidgets('waiting shows number, station, people ahead and the estimated turn', (tester) async {
       await _scenario(tester, SampleQueueScenario.waiting);
       expect(find.text('A-016'), findsOneWidget);
       expect(find.text('Go to Vital Signs'), findsOneWidget);
@@ -73,9 +73,10 @@ void main() {
       expect(find.text('People ahead'), findsOneWidget);
       final peopleAhead = find.ancestor(of: find.text('People ahead'), matching: find.byType(Row)).first;
       expect(find.descendant(of: peopleAhead, matching: find.text('2')), findsOneWidget);
-      expect(find.text('Estimate when booked'), findsOneWidget);
+      // The booking estimate is the same time as the estimated turn here, so it is not shown twice.
+      expect(find.text('Estimate when booked'), findsNothing);
       expect(find.text('Estimated turn'), findsOneWidget);
-      expect(find.text('9:24 AM'), findsNWidgets(2));
+      expect(find.text('9:24 AM'), findsOneWidget);
     });
 
     testWidgets('called shows a strong alert to proceed to the station', (tester) async {

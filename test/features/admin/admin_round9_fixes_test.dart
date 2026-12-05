@@ -256,6 +256,18 @@ void main() {
     expect(find.descendant(of: item, matching: find.text('1')), findsOneWidget);
   });
 
+  testWidgets('Bookings to reschedule: a child shows the guardian number, an adult the own number', (t) async {
+    final source = SampleAdminSource();
+    final marked = await source.rows('appointments', equals: const {'needs_reschedule': true, 'status': 'booked'});
+    final child = marked.first['patient_id'];
+    await source.update('patients', {'id': child}, {'guardian_contact_number': '09170000099'});
+    await open(t, Routes.adminSchedules, using: source);
+    expect(find.text('09170000099 (guardian)'), findsOneWidget);
+    final others = await source.rows('patients', oneOf: ('id', [for (final b in marked) b['patient_id'] as Object]));
+    final own = others.firstWhere((p) => p['id'] != child)['contact_number'];
+    expect(find.text('$own'), findsWidgets, reason: 'a patient without a guardian number shows their own');
+  });
+
   testWidgets('P3: an approval whose stations failed shows as approved after Cancel', (t) async {
     await open(t, Routes.adminStaff, using: _StationsFail());
     await tap(t, button('Approve'));

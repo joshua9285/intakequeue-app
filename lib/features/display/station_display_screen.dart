@@ -4,14 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/i18n/language.dart';
 import '../../app/routes.dart';
 import '../../app/theme.dart';
+import 'chime.dart';
 import 'display_board.dart';
 import 'display_widgets.dart';
 
 /// Public queue display for ONE station (Fig. 15): for a TV beside a station's room.
 /// Owner: Jane Arianne A. Gaela. The main display is BoardDisplayScreen (all stations).
 ///
-/// Queue numbers only, never names. No login and no buttons; long-press the station name to go back
-/// to the all-stations board.
+/// Queue numbers only, never names. No login; the only button turns the chime on. Long-press the station name
+/// to go back to the all-stations board.
 class StationDisplayScreen extends StatelessWidget {
   const StationDisplayScreen({super.key, required this.stationId, required this.source});
 
@@ -35,11 +36,20 @@ class StationDisplayScreen extends StatelessWidget {
               ...snapshot.noticesFor(stationId),
             ]),
           ];
-          final footer = Text(
-            context.tr('Please wait for your number. Keep your queue slip with you.'),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge
-                ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          // The sound switch is the only button: small, for whoever sets up the TV.
+          final footer = Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 16,
+            children: [
+              Text(
+                context.tr('Please wait for your number. Keep your queue slip with you.'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge
+                    ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+              const ChimeButton(),
+            ],
           );
           return LayoutBuilder(
             builder: (context, size) {

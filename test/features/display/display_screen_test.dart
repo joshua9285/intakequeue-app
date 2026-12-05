@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intakequeue_app/app/theme.dart';
 import 'package:intakequeue_app/features/display/board_display_screen.dart';
 import 'package:intakequeue_app/features/display/display_board.dart';
+import 'package:intakequeue_app/features/display/display_widgets.dart';
 import 'package:intakequeue_app/features/display/station_display_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -61,10 +62,14 @@ void main() {
       source.controller.add(_snapshot);
       await tester.pump();
 
-      expect(find.text('RHU Luisiana: Now serving'), findsOneWidget);
+      expect(find.text('RHU Luisiana queue'), findsOneWidget);
       expect(find.text('Vital Signs'), findsOneWidget);
       expect(find.text('A-012'), findsOneWidget);
-      expect(find.text('A-013   A-020 (P)'), findsOneWidget);
+      // Priority numbers carry a small purple P, the same colour as the Priority badge.
+      expect(find.textContaining('A-013   A-020', findRichText: true), findsOneWidget);
+      expect(find.byType(PriorityMark), findsWidgets);
+      expect(find.text('Now calling'), findsWidgets);
+      expect(find.text('Now serving'), findsNothing);
       expect(find.text('Paused'), findsOneWidget);
       expect(find.text('Pharmacy on break until 1:00 PM.'), findsOneWidget);
       expect(find.textContaining('Live · last update'), findsOneWidget);

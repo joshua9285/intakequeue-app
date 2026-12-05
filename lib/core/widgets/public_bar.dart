@@ -89,7 +89,10 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
               if (showDisplay) MenuEntry('Queue Display', Icons.tv_outlined, () => context.go(Routes.display)),
               MenuEntry('Help', Icons.help_outline, () => context.go(Routes.help)),
               if (showEnter) MenuEntry(enter.$1, enter.$2, () => context.go(enter.$3)),
-              MenuEntry('Language and text size', Icons.translate, () => showDisplaySettings(context), apart: true),
+              // The strip under the bar (LanguageBar) already has the language and Text size; only where it is
+              // hidden (the English-only staff pages) does the menu need the settings.
+              if (!languageChoiceShown(context))
+                MenuEntry('Display settings', Icons.text_fields, () => showDisplaySettings(context), apart: true),
             ],
           ),
         SizedBox(width: wide ? edge : edge - 12),

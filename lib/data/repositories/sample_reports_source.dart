@@ -26,7 +26,7 @@ class SampleReportsSource implements ReportsSource {
   @override
   Future<List<StationInfo>> stations() async => const [
     StationInfo('ST1', 'Vital Signs'),
-    StationInfo('ST2', 'PhilHealth/Assessment'),
+    StationInfo('ST2', 'PhilHealth and Assessment'),
     StationInfo('ST3', 'Consultation'),
     StationInfo('ST4', 'Pharmacy'),
   ];
@@ -41,8 +41,22 @@ class SampleReportsSource implements ReportsSource {
   ];
   static const _wait = [3.0, 6.0, 12.0, 4.0], _service = [3.0, 5.0, 8.0, 2.0];
 
+  static AgeGroup _ageOf(double r) => r < 0.12
+      ? AgeGroup.baby
+      : r < 0.2
+      ? AgeGroup.child
+      : r < 0.3
+      ? AgeGroup.adolescent
+      : r < 0.8
+      ? AgeGroup.adult
+      : AgeGroup.senior;
+
   @override
-  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data) async {
+  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data, {ReportWho who = ReportWho.everyone}) =>
+      _visits(from, to, who);
+
+  /// The made-up visits. The counts below use this one, so a test that watches [visits] sees only what a screen asked.
+  Future<List<VisitRecord>> _visits(DateTime from, DateTime to, ReportWho who) async {
     final out = <VisitRecord>[];
     for (var d = from; !d.isAfter(to); d = DateTime(d.year, d.month, d.day + 1)) {
       if (d.weekday > 5) continue;
@@ -53,6 +67,9 @@ class SampleReportsSource implements ReportsSource {
         final service = _services.firstWhere((s) => r(2) <= s.$3);
         final pharmacy = r(3) < 0.6;
         final left = r(15) < 0.03;
+        // Made-up sex and age, only so that the filter can be tried. They are never sent out.
+        if (who.sex != null && who.sex != (r(17) < 0.55 ? PatientSex.female : PatientSex.male)) continue;
+        if (who.ageGroup != null && who.ageGroup != _ageOf(r(18))) continue;
         final steps = [
           for (var k = 0; k < 4; k++)
             k == 3 && !pharmacy
@@ -91,12 +108,13 @@ class SampleReportsSource implements ReportsSource {
     List<StationInfo> stations, {
     String? service,
     String? station,
+    ReportWho who = ReportWho.everyone,
   }) async {
     final start = DateTime(to.year, to.month, to.day - 119);
     final first = from.isBefore(start) ? start : from;
     return DashboardFigures(
       [
-        for (final v in await visits(first, to, data))
+        for (final v in await visits(first, to, data, who: who))
           if (service == null || v.serviceId == service) v,
       ],
       [
@@ -125,8 +143,17 @@ class SampleReportsSource implements ReportsSource {
   Future<int?> noShows(DateTime from, DateTime to, ReportData data) async => data.isSimulated ? null : 3;
 
   @override
-  Future<List<BarangayCount>> barangayCounts(DateTime from, DateTime to, ReportData data) async {
-    final n = (await visits(from, to, data)).length;
+  Future<OutageSummary?> outages(DateTime from, DateTime to, ReportData data) async =>
+      data.isSimulated ? null : const OutageSummary(count: 1, minutes: 45);
+
+  @override
+  Future<List<BarangayCount>> barangayCounts(
+    DateTime from,
+    DateTime to,
+    ReportData data, {
+    ReportWho who = ReportWho.everyone,
+  }) async {
+    final n = (await visits(from, to, data, who: who)).length;
     return [
       if (n > 0)
         for (final (s, service) in _services.indexed) ...[
@@ -138,6 +165,41 @@ class SampleReportsSource implements ReportsSource {
     ];
   }
 
+  /// Made-up counts for the sample: every category, sex and age group, from the number of visits of the period.
+  /// A few small cells are hidden, as the database would hide them.
+  @override
+  Future<List<DiagnosisCount>> diagnosisCounts(
+    DateTime from,
+    DateTime to,
+    ReportData data, {
+    ReportWho who = ReportWho.everyone,
+  }) async {
+    final n = (await _visits(from, to, ReportWho.everyone)).length;
+    return [
+      if (n > 0)
+        for (final (c, category) in _categories.indexed)
+          for (final (s, sex) in PatientSex.values.indexed)
+            if (who.sex == null || who.sex == sex)
+              for (final (a, age) in AgeGroup.values.indexed)
+                if (who.ageGroup == null || who.ageGroup == age)
+                  if ((n * category.$2 * _noise(c * 10 + s, a + 5) / 14).round() case final count)
+                    DiagnosisCount(category.$1, sex.code, age.code, count < 3 ? null : count),
+    ];
+  }
+
+  @override
+  Future<DataQuality?> dataQuality(DateTime from, DateTime to, ReportData data) async {
+    if (data.isSimulated) return null;
+    final n = (await _visits(from, to, ReportWho.everyone)).length;
+    return DataQuality(
+      visits: n,
+      noBarangay: n ~/ 40,
+      stepsMissingTimes: n ~/ 60,
+      consultations: n ~/ 2,
+      withoutDiagnosis: n ~/ 25,
+    );
+  }
+
   /// Category, size, and where its yearly wave starts.
   static const _categories = [
     ('Acute Respiratory Infection (<5 years old)', 1.2, 0.5),
@@ -146,6 +208,14 @@ class SampleReportsSource implements ReportsSource {
     ('Influenza-Like Illness', 1.0, -0.4),
     ('Skin Diseases', 0.6, 4.0),
   ];
+
+  /// How busy a week is for one category across the whole town: most weeks near 1, a few quiet ones, and now
+  /// and then a sudden jump (one week in about 25), as real case counts have. Without it the town total is a
+  /// smooth wave that any method forecasts almost perfectly.
+  static double _townWeek(int w, int c) {
+    final jump = _noise(w * 7 + 3, c + 31) > 0.96 ? 1.7 : 1.0;
+    return (0.7 + 0.6 * _noise(w, c + 17)) * jump;
+  }
 
   @override
   Future<List<WeeklyCount>> weeklyCounts(ReportData data) async => [
@@ -157,14 +227,49 @@ class SampleReportsSource implements ReportsSource {
             category.$1,
             2023 + w ~/ 52,
             1 + w % 52,
+            // A yearly wave that never drops to nothing (there are always some cases), a slow rise over the
+            // years, the town's busy and quiet weeks, and each barangay's own ups and downs.
             (category.$2 *
                     (0.5 + 1.4 * _noise(b, 40)) *
-                    (1.1 + math.sin(w * math.pi / 26 + category.$3)) *
-                    (0.5 + _noise(b * 53 + w, c)))
+                    (1.3 + 0.8 * math.sin(w * math.pi / 26 + category.$3)) *
+                    (1 + 0.04 * w / 52) *
+                    _townWeek(w, c) *
+                    (0.4 + 1.2 * _noise(b * 53 + w, c)))
                 .round(),
           ),
   ];
 
+  /// Kept in memory only, shared by every sample source. A test calls [forgetReviews] to start clean.
+  static final _reviews = <(int?, String, String?), List<TrendReview>>{};
+
+  static void forgetReviews() => _reviews.clear();
+
   @override
-  Future<void> logExport(String reportType, {DateTime? from, DateTime? to, required bool simulated}) async {}
+  Future<List<TrendReview>> trendReviews(ReportData data, {required String category, String? barangay}) async =>
+      List.of(_reviews[(data.id, category, barangay)] ?? const []);
+
+  @override
+  Future<void> addTrendReview(
+    ReportData data, {
+    required String category,
+    String? barangay,
+    required String method,
+    required bool possibleIncrease,
+    required String note,
+  }) async {
+    (_reviews[(data.id, category, barangay)] ??= []).insert(
+      0,
+      TrendReview(reviewedAt: DateTime.now(), note: note.trim(), method: method, possibleIncrease: possibleIncrease),
+    );
+  }
+
+  @override
+  Future<void> logExport(
+    String reportType, {
+    DateTime? from,
+    DateTime? to,
+    required bool simulated,
+    String format = 'csv',
+    Map<String, Object?> filters = const {},
+  }) async {}
 }

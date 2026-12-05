@@ -1,7 +1,5 @@
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/routes.dart';
 import '../../../app/session.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_dropdown.dart';
@@ -10,8 +8,12 @@ import '../../../data/models/staff_role.dart';
 import '../../../data/repositories/reports_source.dart';
 import '../widgets/charts.dart';
 import '../widgets/report_page.dart';
-import '../widgets/save_csv.dart';
+import '../widgets/who_filter.dart';
+import 'report_pack.dart';
+import '../widgets/report_document.dart';
+import '../widgets/report_export.dart';
 import 'compare_years.dart';
+import 'pilot_summary.dart';
 import 'station_journey.dart';
 
 /// Dashboard (Fig. 18): patient volume and waiting time, by day, service and station.
@@ -25,7 +27,8 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  DateSpan _span = DateSpan.of(Period.today);
+  // The last 30 days, like the barangay map: "Today" is empty on weekends and before the first patient.
+  DateSpan _span = DateSpan.of(Period.month);
   ReportData _data = ReportData.pilot;
   List<ReportData> _choices = const [ReportData.pilot];
   List<StationInfo> _stations = const [];
@@ -37,6 +40,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Grain? _grain;
   int? _noShows;
   String? _service, _station;
+  ReportWho _who = ReportWho.everyone;
+
+  /// Minutes from arrival to finished that the RHU wants to stay under. Chosen on this page; not a rule of the system.
+  int _target = 120;
+  DataQuality? _quality;
   bool _failed = false;
   int _request = 0;
 
@@ -56,9 +64,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final data = _data;
       final stations = await widget.source.stations();
-      final (choices, visits, simulated, months, noShows) = await (
+      final (choices, visits, simulated, months, noShows, quality) = await (
         widget.source.visitData(),
-        data.isSimulated ? Future.value(const <VisitRecord>[]) : widget.source.visits(_span.from, _span.to, data),
+        data.isSimulated
+            ? Future.value(const <VisitRecord>[])
+            : widget.source.visits(_span.from, _span.to, data, who: _who),
         data.isSimulated
             ? widget.source.simulatedFigures(
                 _span.from,
@@ -70,10 +80,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
                 service: _service,
                 station: _station,
+                who: _who,
               )
             : Future<DashboardFigures?>.value(),
         widget.source.months(data),
         widget.source.noShows(_span.from, _span.to, data),
+        // A missing check must not stop the dashboard.
+        widget.source.dataQuality(_span.from, _span.to, data).then<DataQuality?>((q) => q, onError: (_) => null),
       ).wait;
       if (!mounted || request != _request) return;
       setState(() {
@@ -83,6 +96,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _simulated = simulated;
         _months = months;
         _noShows = noShows;
+        _quality = quality;
         if (!data.isSimulated && !visits.any((v) => v.serviceId == _service)) _service = null;
       });
     } on Object {
@@ -93,6 +107,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _show(DateSpan span) {
     _span = span;
     _grain = null;
+    _load();
+  }
+
+  void _changeWho(ReportWho who) {
+    if (who == _who) return;
+    _who = who;
     _load();
   }
 
@@ -133,41 +153,205 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   String? _serviceName(DashboardFigures f) => f.services.where((s) => s.$1 == _service).firstOrNull?.$2;
 
-  Future<void> _export() async {
+  /// What the CSV and the PDF both say, so the two files always agree.
+  ReportDocument _document() {
     final f = _figures;
-    final saved = saveCsv('intakequeue-dashboard-${_span.from.toIso8601String().substring(0, 10)}.csv', [
-      ['IntakeQueue dashboard', _span.label],
-      ['Data', _data.isSimulated ? 'SIMULATED: ${_data.name}' : _data.name],
-      ['Service', _service == null ? 'All services' : _serviceName(f)],
-      ['Patients', f.patients],
-      ['Booked', f.booked],
-      ['Walk-in', f.walkIns],
-      ['Average queue wait (min)', f.averageWait?.toStringAsFixed(1)],
-      ['Average total time (min)', f.averageTotal?.toStringAsFixed(1)],
-      [],
-      ['Station', 'Served', 'Average wait (min)', 'Average service (min)', 'Skipped or not served'],
-      for (final s in f.stations)
-        [s.station.name, s.served, s.wait?.toStringAsFixed(1), s.service?.toStringAsFixed(1), s.unserved],
-      [],
-      ['Date', 'Patients'],
-      for (final (d, n) in f.byDay) [Fmt.date(d), n],
-      if (_months.isNotEmpty) ...[[], ...yearRows(_months, total: 'All services')],
-      [],
-      ['Service', 'Patients'],
-      for (final (s, n) in f.byService) [s, n],
-      [],
-      ['Reported separately', 'Count'],
-      for (final (name, n) in _separate(f)) [name, n],
-    ]);
-    if (!saved) return;
-    try {
-      await widget.source.logExport('operational', from: _span.from, to: _span.to, simulated: _data.isSimulated);
-    } on Object {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Downloaded, but the export was not logged.')));
-      }
+    final years = _months.isEmpty ? const <List<Object?>>[] : yearRows(_months, total: 'All services');
+    return ReportDocument(
+      title: 'IntakeQueue dashboard',
+      period: _span.label,
+      dataName: _data.name,
+      simulated: _data.isSimulated,
+      notes: [
+        'Wait is from joining the line to being called. Emergencies and outage records are not timed.',
+        if (!_who.isEveryone) 'Only patients counted by the Sex and Age group filters. No-show bookings are left out.',
+      ],
+      facts: [
+        ('Service', _service == null ? 'All services' : _serviceName(f)),
+        ('Station', _station == null ? 'All stations' : _stations.where((s) => s.id == _station).firstOrNull?.name),
+        ('Sex', _who.sex?.label ?? 'All'),
+        ('Age group', _who.ageGroup?.label ?? 'All ages'),
+        ('Patients', f.patients),
+        ('Booked', f.booked),
+        ('Walk-in', f.walkIns),
+        ('Average queue wait (min)', f.averageWait?.toStringAsFixed(1)),
+        ('Average total time (min)', f.averageTotal?.toStringAsFixed(1)),
+        if (f.withinTarget(_target).$2 > 0) ('Finished within $_target minutes of arrival', _targetText(f)),
+      ],
+      tables: [
+        ExportTable(
+          heading: 'Figures by station',
+          columns: const ['Station', 'Served', 'Average wait (min)', 'Average service (min)', 'Skipped or not served'],
+          rows: [
+            for (final s in f.stations)
+              [s.station.name, s.served, s.wait?.toStringAsFixed(1), s.service?.toStringAsFixed(1), s.unserved],
+          ],
+        ),
+        ExportTable(
+          heading: 'Patients per day',
+          columns: const ['Date', 'Patients'],
+          rows: [
+            for (final (d, n) in f.byDay) [Fmt.date(d), n],
+          ],
+          pdfLastRows: 31,
+        ),
+        if (!_span.isOneDay)
+          ExportTable(
+            heading: 'Patients by day of the week',
+            columns: const ['Day', 'Patients', 'On a day with patients (average)'],
+            rows: [
+              for (final d in f.byWeekday) [d.name, d.patients, d.average?.toStringAsFixed(1)],
+            ],
+          ),
+        if (_quality case final q?)
+          ExportTable(
+            heading: 'What is missing from the records',
+            columns: const ['Item', 'Count', 'Out of'],
+            rows: _qualityRows(q),
+          ),
+        if (years.isNotEmpty) ExportTable(heading: 'Compare the years', columns: years.first, rows: years.sublist(1)),
+        ExportTable(
+          heading: 'Services availed',
+          columns: const ['Service', 'Patients'],
+          rows: [
+            for (final (s, n) in f.byService) [s, n],
+          ],
+        ),
+        ExportTable(
+          heading: 'Reported separately',
+          columns: const ['Kind', 'Count'],
+          rows: [
+            for (final (name, n) in _separate(f)) [name, n],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _export(ExportFormat format) => exportReport(
+    context,
+    doc: _document(),
+    fileName: 'intakequeue-dashboard-${_span.from.toIso8601String().substring(0, 10)}',
+    format: format,
+    log: (code) => widget.source.logExport(
+      'operational',
+      from: _span.from,
+      to: _span.to,
+      simulated: _data.isSimulated,
+      format: code,
+      filters: _who.isEveryone ? const {} : _who.logged,
+    ),
+  );
+
+  /// "74 of 90 (82%)".
+  String _targetText(DashboardFigures f) {
+    final (within, finished) = f.withinTarget(_target);
+    return finished == 0
+        ? 'No finished visit with a time'
+        : '$within of $finished (${(100 * within / finished).round()}%)';
+  }
+
+  List<List<Object?>> _qualityRows(DataQuality q) => [
+    ['Visits without a barangay', q.noBarangay, q.visits],
+    ['Finished steps with a missing time', q.stepsMissingTimes, null],
+    if (q.withoutDiagnosis != null) ['Consultations without a diagnosis category', q.withoutDiagnosis, q.consultations],
+  ];
+
+  /// The multi-page report for a month, quarter or year, for the whole RHU: the filters on this page do not apply.
+  Future<void> _exportPack() async {
+    final data = _data, span = _span, source = widget.source;
+    final role = SessionScope.of(context).snapshot.role;
+    final canSeeDiagnoses = role == StaffRole.healthWorker || role == StaffRole.admin;
+    final DashboardFigures figures;
+    if (data.isSimulated) {
+      figures = await source.simulatedFigures(span.from, span.to, data, _stations);
+    } else {
+      figures = DashboardFigures(await source.visits(span.from, span.to, data), _stations, span.from, span.to);
     }
+    final (noShows, outages, barangays) = await (
+      source.noShows(span.from, span.to, data),
+      source.outages(span.from, span.to, data),
+      source.barangayCounts(span.from, span.to, data),
+    ).wait;
+    // Without the right to see diagnosis categories, or when they cannot be loaded, the pack leaves that table out.
+    final List<DiagnosisCount>? diagnoses = canSeeDiagnoses
+        ? await source
+              .diagnosisCounts(span.from, span.to, data)
+              .then<List<DiagnosisCount>?>((d) => d, onError: (_) => null)
+        : null;
+    final quality = await source
+        .dataQuality(span.from, span.to, data)
+        .then<DataQuality?>((q) => q, onError: (_) => null);
+    if (!mounted) return;
+    await exportReport(
+      context,
+      doc: reportPack(
+        figures: figures,
+        period: span.label,
+        dataName: data.name,
+        simulated: data.isSimulated,
+        targetMinutes: _target,
+        months: _months,
+        barangays: barangays,
+        diagnoses: diagnoses,
+        quality: quality,
+        noShows: noShows,
+        outages: outages,
+      ),
+      fileName: 'intakequeue-report-pack-${span.from.toIso8601String().substring(0, 10)}',
+      format: ExportFormat.pdf,
+      log: (code) => source.logExport(
+        'operational',
+        from: span.from,
+        to: span.to,
+        simulated: data.isSimulated,
+        format: code,
+        filters: const {'kind': 'report_pack'},
+      ),
+    );
+  }
+
+  /// The one-page summary for the whole RHU: the service, station, sex and age filters do not apply to it.
+  Future<void> _exportPilotSummary() async {
+    final data = _data;
+    final DashboardFigures figures;
+    if (data.isSimulated) {
+      // The figures on screen may be filtered; the summary asks again for all services and stations.
+      figures = await widget.source.simulatedFigures(_span.from, _span.to, data, _stations);
+    } else {
+      figures = DashboardFigures(
+        _who.isEveryone ? _visits! : await widget.source.visits(_span.from, _span.to, data),
+        _stations,
+        _span.from,
+        _span.to,
+      );
+    }
+    final (noShows, outages) = await (
+      widget.source.noShows(_span.from, _span.to, data),
+      widget.source.outages(_span.from, _span.to, data),
+    ).wait;
+    if (!mounted) return;
+    await exportReport(
+      context,
+      doc: pilotSummary(
+        figures: figures,
+        period: _span.label,
+        dataName: data.name,
+        simulated: data.isSimulated,
+        noShows: noShows,
+        outages: outages,
+      ),
+      fileName: 'intakequeue-pilot-summary-${_span.from.toIso8601String().substring(0, 10)}',
+      format: ExportFormat.pdf,
+      log: (code) => widget.source.logExport(
+        'operational',
+        from: _span.from,
+        to: _span.to,
+        simulated: data.isSimulated,
+        format: code,
+        filters: const {'kind': 'pilot_summary'},
+      ),
+    );
   }
 
   List<(String, int)> _separate(DashboardFigures f) => [
@@ -178,7 +362,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ('Emergency', f.emergencies),
     ('Encoded after outage', f.outage),
     // Bookings have no service steps, so the filters cannot apply to them.
-    if (_noShows != null && _service == null && _station == null) ('No-show bookings', _noShows!),
+    if (_noShows != null && _service == null && _station == null && _who.isEveryone) ('No-show bookings', _noShows!),
   ];
 
   @override
@@ -193,10 +377,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
       subtitle: 'Patient volume and waiting time, from the queue timestamps.',
       actions: [
         TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Refresh')),
+        ...exportButtons(enabled: visits != null && _figures.patients != 0, onExport: _export),
         OutlinedButton.icon(
-          onPressed: visits == null || _figures.patients == 0 ? null : _export,
-          icon: const Icon(Icons.download_outlined),
-          label: const Text('Export CSV'),
+          onPressed: visits == null || _figures.patients == 0 ? null : _exportPilotSummary,
+          icon: const Icon(Icons.summarize_outlined),
+          label: const Text('Pilot summary (PDF)'),
+        ),
+        OutlinedButton.icon(
+          onPressed: visits == null || _figures.patients == 0 ? null : _exportPack,
+          icon: const Icon(Icons.description_outlined),
+          label: const Text('Report pack (PDF)'),
         ),
       ],
       filters: [
@@ -215,6 +405,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           items: [('', 'All stations'), for (final s in _stations) (s.id, s.name)],
           onChanged: (s) => _filter(() => _station = s == '' ? null : s),
         ),
+        ...whoFilters(value: _who, onChanged: _changeWho),
         DataFilter(
           choices: _choices,
           value: _data,
@@ -248,13 +439,98 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Widget _weekdayPanel(DashboardFigures f) {
+    final days = f.byWeekday;
+    final busiest = days
+        .where((d) => d.average != null)
+        .fold<WeekdayFigure?>(null, (best, d) => best == null || d.average! > best.average! ? d : best);
+    return ReportPanel(
+      title: 'Busiest days of the week',
+      note: busiest == null
+          ? _span.label
+          : '${_span.label}. ${busiest.name} is the busiest: about ${busiest.average!.round()} patients on a day with patients.',
+      child: ColumnChart(
+        unit: 'patients',
+        points: [
+          for (final d in days)
+            ColumnPoint(
+              d.name.substring(0, 3),
+              '${d.name}: ${plural(d.patients, 'patient')}'
+              '${d.average == null ? '' : ', about ${d.average!.round()} on a day with patients'}',
+              d.patients,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _targetPanel(DashboardFigures f) {
+    final text = Theme.of(context).textTheme;
+    final (within, finished) = f.withinTarget(_target);
+    return ReportPanel(
+      title: 'Time at the RHU against a target',
+      note: 'From arrival to finished. The target is for the RHU to choose; the system does not enforce it.',
+      trailing: SizedBox(
+        width: 190,
+        child: AppDropdown<int>(
+          key: ValueKey(('target', _target)),
+          label: 'Target',
+          value: _target,
+          items: [
+            for (final m in const [30, 60, 90, 120, 180]) (m, '$m minutes'),
+          ],
+          onChanged: (m) => setState(() => _target = m ?? _target),
+        ),
+      ),
+      child: finished == 0
+          ? Text(
+              _data.isSimulated
+                  ? 'A simulated dataset comes already added up, so this is counted for the pilot records only.'
+                  : 'No finished visit with a time in this period yet.',
+              style: text.bodyMedium,
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${(100 * within / finished).round()}% finished within $_target minutes',
+                  style: text.headlineSmall,
+                ),
+                Text('$within of ${plural(finished, 'finished visit')} with a time.', style: text.bodyLarge),
+                const SizedBox(height: 12),
+                BarRow(name: 'Within $_target minutes', value: '$within', share: within / finished),
+                BarRow(name: 'Longer', value: '${finished - within}', share: (finished - within) / finished),
+              ],
+            ),
+    );
+  }
+
+  Widget _qualityPanel(DataQuality q) {
+    final rows = _qualityRows(q);
+    final problems = rows.fold<int>(0, (n, r) => n + (r[1] as int));
+    return ReportPanel(
+      title: 'What is missing from the records',
+      note:
+          'Counts of records, never names. The filters on this page do not apply. '
+          '${problems == 0 ? 'Nothing is missing in this period.' : 'Fix these before trusting the figures above.'}',
+      child: ReportTable(
+        columns: const ['Item', 'Count', 'Out of'],
+        rows: [
+          for (final r in rows) ['${r[0]}', thousands(r[1] as int), r[2] == null ? '-' : thousands(r[2] as int)],
+        ],
+      ),
+    );
+  }
+
   List<Widget> _content(BuildContext context, DashboardFigures f) {
     if (f.patients == 0) {
       return [
         ReportMessage(
           icon: Icons.event_busy_outlined,
           title: 'No records for this period',
-          message: '${_span.label}. Change the filters, or look further back.',
+          message: _who.isEveryone || _data.isSimulated
+              ? '${_span.label}. Change the filters, or look further back.'
+              : '${_span.label}. There may be no such patients, or too few to show without identifying anyone. Try a longer period or All ages.',
           action: _span.period == Period.quarter || _data.isSimulated
               ? null
               : FilledButton(
@@ -286,7 +562,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: LayoutBuilder(
         builder: (context, box) {
           // A long list is read down, in columns when there is room.
-          final columns = f.byService.length > 8 ? (box.maxWidth / 360).floor().clamp(1, 3) : 1;
+          // Under the full-width table it has room for two columns, so short lists sit side by side too.
+          final columns = (box.maxWidth / 360).floor().clamp(1, f.byService.length > 8 ? 3 : 2);
           final rows = (f.byService.length / columns).ceil();
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -348,33 +625,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
           flex: const (7, 5),
         ),
       ],
-      const SizedBox(height: 16),
-      if (_span.isOneDay)
-        table
-      else if (f.byService.length > 8) ...[
-        table,
+      if (!_span.isOneDay) ...[
         const SizedBox(height: 16),
-        services,
-      ] else
-        ReportRow(table, services, flex: const (7, 5)),
+        ReportRow(_weekdayPanel(f), _targetPanel(f), flex: const (7, 5)),
+      ] else ...[
+        const SizedBox(height: 16),
+        _targetPanel(f),
+      ],
+      const SizedBox(height: 16),
+      // The table gets the full width, so every column shows: beside the services it was cut off at 1440 px.
+      table,
+      if (!_span.isOneDay) ...[const SizedBox(height: 16), services],
       if (_data.isSimulated && _months.isNotEmpty) ...[
         const SizedBox(height: 24),
         CompareYears(_months, service: _serviceName(f)),
       ],
+      if (_quality case final q?) ...[const SizedBox(height: 24), _qualityPanel(q)],
       const SizedBox(height: 24),
+      // No link to the barangay map here: it is in the side menu, next to this page.
       _Separate(_separate(f)),
-      const SizedBox(height: 24),
-      Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          OutlinedButton.icon(
-            onPressed: () => context.go(Routes.reportsMap),
-            icon: const Icon(Icons.map_outlined),
-            label: const Text('See where patients come from'),
-          ),
-        ],
-      ),
     ];
   }
 }

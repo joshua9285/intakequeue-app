@@ -9,6 +9,9 @@ class AppText {
   /// Must appear on every prediction output (AGENTS.md, Chapter I Definitions).
   static const simulatedLabel = 'Simulated data · possible trend for staff review · not a diagnosis';
 
+  /// The same warning for a trend worked out from the pilot records (real, staff-entered diagnosis categories).
+  static const pilotTrendLabel = 'Pilot records · possible trend for staff review · not a diagnosis';
+
   /// Closing line of the Help page.
   static const helpDisclaimer =
       'This is general information about the website, not medical advice. For anything about your health, or if you are unsure, ask the RHU staff.';

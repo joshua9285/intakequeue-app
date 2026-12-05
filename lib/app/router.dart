@@ -48,6 +48,8 @@ import '../features/patient/visits/past_visits_screen.dart';
 import '../features/prediction/prediction_screen.dart';
 import '../features/reports/barangay_map/barangay_map_screen.dart';
 import '../features/reports/dashboard/dashboard_screen.dart';
+import '../features/reports/diagnoses/diagnoses_screen.dart';
+import '../features/reports/privacy/privacy_summary_screen.dart';
 import '../features/staff/auth/change_password_screen.dart';
 import '../features/staff/auth/staff_login_screen.dart';
 import '../features/staff/auth/staff_register_screen.dart';
@@ -126,7 +128,12 @@ GoRouter buildRouter(
         builder: (context, state) => Builder(
           builder: (context) => Theme(
             data: AppTheme.displayFor(Theme.of(context).brightness),
-            child: _Plain(bar: true, logIn: false, child: BoardDisplayScreen(source: display)),
+            // On a TV the board fills the screen; on a phone the site's bar stays.
+            child: _Plain(
+              bar: !BoardDisplayScreen.fullScreen(context),
+              logIn: false,
+              child: BoardDisplayScreen(source: display),
+            ),
           ),
         ),
       ),
@@ -217,6 +224,8 @@ GoRouter buildRouter(
           page(Routes.reports, (_) => DashboardScreen(source: reports)),
           page(Routes.reportsMap, (_) => BarangayMapScreen(source: reports)),
           page(Routes.reportsPrediction, (_) => PredictionScreen(source: reports)),
+          page(Routes.reportsDiagnoses, (_) => DiagnosesScreen(source: reports)),
+          page(Routes.reportsPrivacy, (_) => const PrivacySummaryScreen()),
 
           // Jane: admin
           page(Routes.admin, (_) => AdminHomeScreen(source: admin)),

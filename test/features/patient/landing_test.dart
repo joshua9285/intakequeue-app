@@ -38,9 +38,7 @@ ScrollPosition page(WidgetTester t) => Scrollable.of(t.element(find.byType(Landi
 /// How visible each section is, top to bottom: 0 hidden, 1 shown.
 List<double> sections(WidgetTester t) => [
   for (final e in find.byType(LandingReveal).evaluate())
-    t
-        .widget<Opacity>(find.descendant(of: find.byWidget(e.widget), matching: find.byType(Opacity)).first)
-        .opacity,
+    t.widget<Opacity>(find.descendant(of: find.byWidget(e.widget), matching: find.byType(Opacity)).first).opacity,
 ];
 
 void main() {
@@ -72,7 +70,8 @@ void main() {
       // Far down the page first, so there is something for the focus to fall back to.
       page(t).jumpTo(page(t).maxScrollExtent);
       await t.pumpAndSettle();
-      Focus.of(t.element(find.text('Open the queue display'))).requestFocus();
+      // The help link in the questions is far down the page.
+      Focus.of(t.element(find.text('More help: booking, queue numbers, privacy'))).requestFocus();
       await t.pumpAndSettle();
       Focus.of(t.element(find.byIcon(Icons.arrow_upward))).requestFocus();
       await t.pumpAndSettle();
@@ -147,6 +146,29 @@ void main() {
     testWidgets('are never hidden for people who asked for less motion', (t) async {
       await open(t, still: true);
       expect(sections(t), [1, 1, 1, 1]);
+    });
+
+    testWidgets('the barangay map comes before the staff side, and the sample button is not a main action', (t) async {
+      await open(t, size: const Size(1280, 4400));
+      final map = t.getTopLeft(find.text('One health unit, 23 barangays')).dy;
+      final sides = t.getTopLeft(find.text('One system, two sides')).dy;
+      expect(map, lessThan(sides));
+      final next = find.text('Next station');
+      expect(find.ancestor(of: next, matching: find.byWidgetPredicate((w) => w is OutlinedButton)), findsOne);
+      expect(find.ancestor(of: next, matching: find.byWidgetPredicate((w) => w is FilledButton)), findsNothing);
+    });
+
+    testWidgets('the questions open the display only once, and the help link lines up with the heading', (t) async {
+      await open(t, size: const Size(1280, 4400));
+      // The live card has the queue display link; the questions do not repeat it.
+      expect(find.text('Open the queue display'), findsOneWidget);
+      final link = find.ancestor(
+        of: find.text('More help: booking, queue numbers, privacy'),
+        matching: find.byType(TextButton),
+      );
+      final text = t.getTopLeft(find.text('More help: booking, queue numbers, privacy')).dx;
+      expect(text, t.getTopLeft(find.text('Questions before you start')).dx);
+      expect(t.getSize(link).height, greaterThanOrEqualTo(40));
     });
 
     testWidgets('can be read by a screen reader before they are shown', (t) async {

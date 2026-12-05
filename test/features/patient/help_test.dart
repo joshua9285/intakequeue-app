@@ -34,9 +34,14 @@ void main() {
   testWidgets('opening hours and services come from the RHU settings', (t) async {
     await show(t, const SampleHelpSource());
     expect(find.text('Opening hours'), findsOneWidget);
-    expect(find.textContaining('8:00 AM to 5:00 PM, closed 12:00 PM to 1:00 PM', findRichText: true), findsWidgets);
-    expect(find.textContaining('Saturday', findRichText: true), findsOneWidget);
-    expect(find.textContaining('Closed', findRichText: true), findsWidgets);
+    // Days with the same hours share one line, and a time never breaks over two lines (no-break spaces).
+    const nb = ' ';
+    expect(
+      find.textContaining('Monday to Friday: 8:00${nb}AM to 5:00${nb}PM, closed 12:00${nb}PM to 1:00${nb}PM', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Saturday and Sunday: Closed', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Tuesday', findRichText: true), findsNothing);
     expect(find.text('Immunization'), findsOneWidget);
   });
 

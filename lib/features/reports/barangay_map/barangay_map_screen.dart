@@ -7,8 +7,10 @@ import '../../../core/widgets/app_dropdown.dart';
 import '../../../data/models/reports.dart';
 import '../../../data/repositories/reports_source.dart';
 import '../widgets/charts.dart';
+import '../widgets/report_document.dart';
+import '../widgets/report_export.dart';
 import '../widgets/report_page.dart';
-import '../widgets/save_csv.dart';
+import '../widgets/who_filter.dart';
 import 'heat_map.dart';
 
 /// Barangay health service map (Fig. 18, Objective 2). Descriptive only: where patients come from and
@@ -28,7 +30,11 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
   List<ReportData> _choices = const [ReportData.pilot];
   List<BarangayCount>? _counts;
   List<int> _years = const [];
-  String? _service, _selected;
+  String? _selected;
+
+  /// The services shown. Empty means all of them.
+  Set<String> _picked = {};
+  ReportWho _who = ReportWho.everyone;
   bool _table = false, _showAll = false, _failed = false;
   int _request = 0;
   final _hovered = ValueNotifier<String?>(null);
@@ -54,7 +60,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
     try {
       final (choices, counts, months) = await (
         widget.source.visitData(),
-        widget.source.barangayCounts(_span.from, _span.to, _data),
+        widget.source.barangayCounts(_span.from, _span.to, _data, who: _who),
         widget.source.months(_data),
       ).wait;
       if (!mounted || request != _request) return;
@@ -62,7 +68,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
         _choices = choices;
         _counts = counts;
         _years = {for (final m in months) m.year}.toList();
-        if (!counts.any((c) => c.service == _service)) _service = null;
+        _picked = {for (final s in _picked) if (counts.any((c) => c.service == s)) s};
       });
     } on Object {
       if (mounted && request == _request) setState(() => _failed = true);
@@ -71,7 +77,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
 
   List<BarangayCount> get _kept => [
     for (final c in _counts!)
-      if (_service == null || c.service == _service) c,
+      if (_picked.isEmpty || _picked.contains(c.service)) c,
   ];
 
   List<String> get _services => {for (final c in _counts ?? const <BarangayCount>[]) c.service}.toList()..sort();
@@ -80,12 +86,12 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
   static final _places = [for (final b in luisianaBarangays) b.name, outsideLuisiana, unknownBarangay];
 
   (List<String>, List<List<String>>) get _rows {
-    final services = _service == null ? _services : [_service!];
+    final services = [for (final s in _services) if (_picked.isEmpty || _picked.contains(s)) s];
     final totals = BarangayTotal.of(_kept);
     return (
       ['Barangay', ...services, if (services.length > 1) 'All'],
       [
-        for (final place in _places)
+        for (final place in _selected == null ? _places : [_selected!])
           [
             place,
             for (final s in services) _cell(_kept.where((c) => c.barangay == place && c.service == s)),
@@ -95,29 +101,61 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
     );
   }
 
+  /// "All services", the name of one, or "3 of 11 services".
+  String get _servicesLabel => _picked.isEmpty
+      ? 'All services'
+      : _picked.length == 1
+      ? _picked.first
+      : '${_picked.length} of ${_services.length} services';
+
+  Future<void> _pickServices() async {
+    final chosen = await showDialog<Set<String>>(
+      context: context,
+      builder: (_) => _ServicePicker(all: _services, picked: _picked),
+    );
+    if (chosen != null) setState(() => _picked = chosen);
+  }
+
   static String _cell(Iterable<BarangayCount> counts) =>
       counts.isEmpty ? '0' : BarangayTotal.of(counts).values.first.label;
 
-  Future<void> _export() async {
+  /// What the CSV and the PDF both say, so the two files always agree.
+  ReportDocument _document() {
     final (columns, rows) = _rows;
-    final saved = saveCsv('intakequeue-barangay-map-${_span.from.toIso8601String().substring(0, 10)}.csv', [
-      ['IntakeQueue barangay health service map', _span.label],
-      ['Data', _data.isSimulated ? 'SIMULATED: ${_data.name}' : _data.name],
-      ['Counts of patients per service availed. Not rates.'],
-      [],
-      columns,
-      ...rows,
-    ]);
-    if (!saved) return;
-    try {
-      await widget.source.logExport('barangay_map', from: _span.from, to: _span.to, simulated: _data.isSimulated);
-    } on Object {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Downloaded, but the export was not logged.')));
-      }
-    }
+    return ReportDocument(
+      title: 'IntakeQueue barangay health service map',
+      period: _span.label,
+      dataName: _data.name,
+      simulated: _data.isSimulated,
+      notes: [
+        'Counts of patients per service availed. Not rates.',
+        if (!_who.isEveryone) 'Only patients counted by the Sex and Age group filters: ${_who.label}.',
+        'A count below the privacy limit is hidden: "few" stands for a hidden count, and a number with + means at least that many.',
+      ],
+      facts: [
+        ('Barangay', _selected ?? 'All barangays'),
+        ('Services', _picked.isEmpty ? 'All services' : (_services.where(_picked.contains).join('; '))),
+        ('Sex', _who.sex?.label ?? 'All'),
+        ('Age group', _who.ageGroup?.label ?? 'All ages'),
+      ],
+      tables: [ExportTable(heading: 'Patients by barangay and service availed', columns: columns, rows: rows)],
+    );
   }
+
+  Future<void> _export(ExportFormat format) => exportReport(
+    context,
+    doc: _document(),
+    fileName: 'intakequeue-barangay-map-${_span.from.toIso8601String().substring(0, 10)}',
+    format: format,
+    log: (code) => widget.source.logExport(
+      'barangay_map',
+      from: _span.from,
+      to: _span.to,
+      simulated: _data.isSimulated,
+      format: code,
+      filters: _who.isEveryone ? const {} : _who.logged,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -127,11 +165,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
       subtitle: 'Where patients come from and the service they availed. Counts, not rates.',
       actions: [
         TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Refresh')),
-        OutlinedButton.icon(
-          onPressed: counts == null || counts.isEmpty ? null : _export,
-          icon: const Icon(Icons.download_outlined),
-          label: const Text('Export CSV'),
-        ),
+        ...exportButtons(enabled: counts != null && counts.isNotEmpty, onExport: _export),
       ],
       filters: [
         PeriodFilter(
@@ -143,11 +177,29 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
           },
         ),
         AppDropdown<String>(
-          key: ValueKey((_service, _services.length)),
-          label: 'Service availed',
-          value: _service ?? '',
-          items: [('', 'All services'), for (final s in _services) (s, s)],
-          onChanged: (s) => setState(() => _service = s == '' ? null : s),
+          key: ValueKey(('barangay', _selected)),
+          label: 'Barangay',
+          value: _selected ?? '',
+          items: [
+            ('', 'All barangays'),
+            for (final b in luisianaBarangays) (b.name, b.name),
+            (outsideLuisiana, outsideLuisiana),
+            (unknownBarangay, unknownBarangay),
+          ],
+          onChanged: (b) => setState(() => _selected = b == '' ? null : b),
+        ),
+        OutlinedButton.icon(
+          onPressed: counts == null ? null : _pickServices,
+          icon: const Icon(Icons.checklist),
+          label: Text('Services: $_servicesLabel', overflow: TextOverflow.ellipsis),
+        ),
+        ...whoFilters(
+          value: _who,
+          onChanged: (w) {
+            if (w == _who) return;
+            _who = w;
+            _load();
+          },
         ),
         DataFilter(
           choices: _choices,
@@ -201,8 +253,9 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
         ? 'Patients from $reached of 23 barangays, too few to count'
         : '${thousands(total)} ${total == 1 ? 'patient' : 'patients'} from $reached of 23 barangays';
     final note =
-        '${_service ?? 'All services'}, ${_span.label}. '
-        '${_service == null ? 'A patient who availed two services is counted once in each. ' : ''}'
+        '${_selected ?? 'All barangays'}, $_servicesLabel, ${_span.label}. '
+        '${_who.isEveryone ? '' : '${_who.label}. '}'
+        '${_picked.length != 1 ? 'A patient who availed two services is counted once in each. ' : ''}'
         '${totals.values.any((t) => t.hidden) ? 'Small counts are hidden: "few", or a + after the number.' : ''}';
 
     if (_table) {
@@ -258,12 +311,16 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_selected != null) ...[_details(_selected!), const SizedBox(height: 16)],
-            ReportPanel(
-              title: 'By barangay',
-              note: _selected == null ? 'Choose one to see its services' : 'Choose it again to clear',
-              child: _ranking(totals, scale, most),
-            ),
+            // A chosen barangay's services take the list's place, so nothing below moves. The close button,
+            // or the same barangay on the map, brings the list back.
+            if (_selected != null)
+              _details(_selected!)
+            else
+              ReportPanel(
+                title: 'By barangay',
+                note: 'Choose one to see its services',
+                child: _ranking(totals, scale, most),
+              ),
             const SizedBox(height: 16),
             ReportPanel(
               title: 'Not on the map',
@@ -337,10 +394,10 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
     return ReportPanel(
       title: barangay,
       note: 'Patients by service availed',
-      trailing: IconButton(
-        tooltip: 'Clear',
-        icon: const Icon(Icons.close),
+      trailing: TextButton.icon(
         onPressed: () => setState(() => _selected = null),
+        icon: const Icon(Icons.arrow_back),
+        label: const Text('All barangays'),
       ),
       child: rows.isEmpty
           ? const Text('No records in this period.')
@@ -352,10 +409,52 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
                     name: c.service,
                     value: c.patients == null ? 'few' : '${c.patients}',
                     share: most == 0 ? 0 : (c.patients ?? 0) / most,
-                    selected: c.service == _service,
+                    selected: _picked.contains(c.service),
                   ),
               ],
             ),
     );
   }
+}
+
+/// Choose which services the map and the table count. Nothing chosen means all.
+class _ServicePicker extends StatefulWidget {
+  const _ServicePicker({required this.all, required this.picked});
+
+  final List<String> all;
+  final Set<String> picked;
+
+  @override
+  State<_ServicePicker> createState() => _ServicePickerState();
+}
+
+class _ServicePickerState extends State<_ServicePicker> {
+  late final Set<String> _chosen = {...widget.picked};
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Services to show'),
+    content: SizedBox(
+      width: 420,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final s in widget.all)
+              CheckboxListTile(
+                value: _chosen.contains(s),
+                title: Text(s),
+                controlAffinity: ListTileControlAffinity.leading,
+                onChanged: (on) => setState(() => on == true ? _chosen.add(s) : _chosen.remove(s)),
+              ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => setState(_chosen.clear), child: const Text('Show all services')),
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: () => Navigator.pop(context, {..._chosen}), child: const Text('Apply')),
+    ],
+  );
 }

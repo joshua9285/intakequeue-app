@@ -70,6 +70,13 @@ class _InsertAllFailsOnce extends SampleAdminSource {
   }
 }
 
+/// Sample data where adding rows in bulk (the slots) always fails, as when the connection is gone.
+class _InsertAllFails extends SampleAdminSource {
+  @override
+  Future<void> insertAll(String table, List<DbRow> values) async =>
+      throw const AdminException('Sample failure: not saved.');
+}
+
 /// Sample data where a delete or a temporary password waits until [done] is completed.
 class _Slow extends SampleAdminSource {
   final done = Completer<void>();
@@ -164,6 +171,23 @@ void main() {
     expect(tuesdays, hasLength(1), reason: 'the retry does not copy the day twice');
     expect(await source.rows('schedule_slots', equals: {'schedule_id': tuesdays.single['id']}), hasLength(2));
     expect(find.text('Copied to 1 day.'), findsOneWidget);
+  });
+
+  testWidgets('Copy to days cancelled after a schedule was added without slots reloads and offers Undo', (t) async {
+    final source = _InsertAllFails();
+    await open(t, Routes.adminSchedules, using: source);
+    await tap(t, find.byTooltip('More for General Consultation, Monday 8:00 AM'));
+    await tap(t, find.text('Copy to days'));
+    await tap(t, find.widgetWithText(CheckboxListTile, 'Tuesday'));
+    await tap(t, button('Copy to 1 day'));
+    expect(find.text('Sample failure: not saved.'), findsOneWidget);
+    await tap(t, find.widgetWithText(TextButton, 'Cancel'));
+
+    // The schedule without slots exists, and the page says so and offers Undo instead of hiding it.
+    expect(await source.rows('service_schedules', equals: {'weekday': 2}), hasLength(1));
+    expect(find.text('A schedule was added without its slots.'), findsOneWidget);
+    await tap(t, find.widgetWithText(TextButton, 'Undo'));
+    expect(await source.rows('service_schedules', equals: {'weekday': 2}), isEmpty);
   });
 
   testWidgets('an approval that fails part-way through the stations finishes on the retry', (t) async {

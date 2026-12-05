@@ -120,6 +120,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('on a phone the patient logs out from the menu of the bar', (tester) async {
+    final session = FakeSession(const SessionSnapshot.patient());
+    await open(tester, session, Routes.patientProfile);
+    tester.view.physicalSize = const Size(420, 900);
+    await tester.pumpAndSettle();
+    // The Account page does not repeat Log out; the menu has it.
+    expect(find.text('Log out'), findsNothing);
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log out'));
+    await tester.pumpAndSettle();
+    expect(session.snapshot.kind, isNot(UserKind.guest));
+    await tester.tap(find.byKey(const Key('confirm-log-out')));
+    await tester.pumpAndSettle();
+    expect(session.snapshot.kind, UserKind.guest);
+  });
+
   testWidgets('front desk staff are stopped at admin pages', (tester) async {
     await open(tester, FakeSession(staffSession(StaffRole.desk)), Routes.adminSettings);
     expect(find.text('Not available for your account'), findsOneWidget);
@@ -143,12 +160,23 @@ void main() {
 
   testWidgets('the public display opens without logging in', (tester) async {
     await open(tester, FakeSession(), Routes.display);
-    expect(find.text('RHU Luisiana: Now serving'), findsOneWidget);
+    expect(find.text('RHU Luisiana queue'), findsOneWidget);
     expect(find.text('Sample numbers', findRichText: true), findsNothing);
     expect(find.textContaining('Sample numbers'), findsOneWidget);
     GoRouter.of(tester.element(find.byType(Scaffold).first)).go(Routes.displayFor('ST1'));
     await tester.pumpAndSettle();
     expect(find.text('Now calling'), findsOneWidget);
+  });
+
+  testWidgets('on a TV the board fills the screen; on a phone the site bar stays', (tester) async {
+    await open(tester, FakeSession(), Routes.display);
+    expect(find.text('Help'), findsNothing, reason: 'no menu bar on a TV');
+    expect(find.text('Filipino'), findsOneWidget, reason: 'the language switch moves to the footer');
+    expect(find.text('Exit display'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppBar), findsOneWidget);
   });
 
   testWidgets('the prediction screen carries the simulated-data label', (tester) async {

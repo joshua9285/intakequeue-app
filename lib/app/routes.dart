@@ -52,6 +52,8 @@ class Routes {
   static const reports = '/reports';
   static const reportsMap = '/reports/map';
   static const reportsPrediction = '/reports/prediction';
+  static const reportsDiagnoses = '/reports/diagnoses';
+  static const reportsPrivacy = '/reports/privacy';
 
   // Admin
   static const admin = '/admin';

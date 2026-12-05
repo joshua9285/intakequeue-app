@@ -378,10 +378,12 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
         ),
       ),
     );
-    // A failure part-way still copied some days, so the tables are reloaded either way.
-    if (ok == true || copied.isNotEmpty) {
+    // A failure part-way still copied some days, or added a schedule without its slots, so the tables are
+    // reloaded and Undo is offered either way.
+    if (ok == true || copied.isNotEmpty || madeIds.isNotEmpty) {
       final n = copied.length;
-      await _afterBulk(reload, 'Copied to $n ${n == 1 ? 'day' : 'days'}.', () async {
+      final done = n == 0 ? 'A schedule was added without its slots.' : 'Copied to $n ${n == 1 ? 'day' : 'days'}.';
+      await _afterBulk(reload, done, () async {
         // Read again, so a retry only does what the last try left. A copy keeps its schedule only while a
         // booked slot of it stays.
         final now = await widget.source.rows('service_schedules');
@@ -1121,6 +1123,7 @@ Future<List<DbRow>> bookingsToReschedule(AdminSource source) async {
   final rows = await source.rows(
     'appointments',
     equals: const {'needs_reschedule': true, 'status': 'booked'},
+    between: ('appointment_date', today, null),
     orderBy: const ['appointment_date', 'starts_at'],
   );
   return [
@@ -1194,6 +1197,8 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
   }
 
   Future<void> _load() async {
+    // Mark called ends here after the rpc; the admin may have left the page by then.
+    if (!mounted) return;
     setState(() => _failed = false);
     try {
       final bookings = await bookingsToReschedule(widget.source);
@@ -1214,11 +1219,15 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
     return p == null ? 'Record not found' : '${p['patient_no']} · ${p['first_name']} ${p['last_name']}';
   }
 
-  /// The number to call: the patient's own, or the guardian's for a child. No SMS is sent, so a call is how
-  /// a patient who does not open My appointments hears about it.
+  /// The number to call: the guardian's when the record has one (a child's own number may be the child's
+  /// phone or the same as the guardian's), else the patient's own. No SMS is sent, so a call is how a patient
+  /// who does not open My appointments hears about it.
   String _contact(Object? id) {
     final p = _patients[id];
-    return '${p?['contact_number'] ?? p?['guardian_contact_number'] ?? '—'}';
+    final guardian = '${p?['guardian_contact_number'] ?? ''}'.trim();
+    if (guardian.isNotEmpty) return '$guardian (guardian)';
+    final own = '${p?['contact_number'] ?? ''}'.trim();
+    return own.isEmpty ? '—' : own;
   }
 
   /// The patient's name as a link to their record on Patient records.

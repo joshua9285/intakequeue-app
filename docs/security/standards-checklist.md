@@ -28,7 +28,7 @@ the code and tested; **Partial** means some of it; **Open** means nobody has don
 | Area | Status | Notes |
 |---|---|---|
 | Access control enforced on the server | Done | Row-level security and function checks. The app's role guard only hides pages. |
-| Authentication and sessions | Done | Supabase Auth. Password reset has a recovery state, a send limit, generic answers and ends all logins after the change. Idle auto-logout: 15 minutes staff, 30 minutes patients, with a warning; also applies after the browser was closed. |
+| Authentication and sessions | Done | Supabase Auth. Password reset has a recovery state, a send limit, generic answers and ends all logins after the change. Idle auto-logout: 60 minutes staff, 30 minutes patients, with a warning; also applies after the browser was closed. |
 | Password rules | Done | At least 8 characters, a letter and a number, no common passwords on the reset page. Set the same minimum in the Supabase dashboard. |
 | Secrets | Done | Only the URL and publishable key are in the app; a build check fails if a secret-looking value appears. |
 | Content Security Policy and headers | Partial | CSP and referrer policy are set; the host must send the rest (`hosting-headers.md`). |
@@ -56,6 +56,6 @@ the code and tested; **Partial** means some of it; **Open** means nobody has don
 
 ## 5. Decisions
 
-Decided on 3 Dec 2026: idle logout of 15 minutes (staff) and 30 minutes (patients); the old `lib/preview` app was
+Decided on 3 Dec 2026: idle logout of 15 minutes (staff, changed to 60 minutes on 5 Dec 2026) and 30 minutes (patients); the old `lib/preview` app was
 removed (it stays in git history). Still needed: a CAPTCHA site key, and the RHU-side items in
 `docs/privacy/rhu-privacy-package.md`.

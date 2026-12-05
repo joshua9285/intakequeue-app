@@ -242,7 +242,9 @@ class _PersonCard extends StatelessWidget {
         ],
         const SizedBox(height: 16),
         _Detail('Service', card.serviceName),
-        if (waitingLike && card.bookedFor != null) _Detail('Estimate when booked', Fmt.time(card.bookedFor!)),
+        // The estimate from booking only when it differs from the estimated turn, so the person sees the time moved.
+        if (waitingLike && card.bookedFor != null && Fmt.time(card.bookedFor!) != turn)
+          _Detail('Estimate when booked', Fmt.time(card.bookedFor!)),
       ],
     );
 

@@ -1,7 +1,5 @@
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/routes.dart';
 import '../../../core/constants.dart';
 import '../../../core/i18n/language.dart';
 import '../../../core/utils/formatting.dart';
@@ -32,10 +30,7 @@ class HelpScreen extends StatefulWidget {
           'Why is the day I want not shown?',
           'Book shows only the days the RHU is open. Tap Another day to see the calendar. Closed days, holidays and days too far ahead are greyed out there.',
         ),
-        (
-          'The time slot is full.',
-          'Someone else took it first. Choose another time. Nothing was booked for you.',
-        ),
+        ('The time slot is full.', 'Someone else took it first. Choose another time. Nothing was booked for you.'),
         (
           'Can I book the same service twice on one day?',
           'No. The same person cannot book the same service twice on the same day.',
@@ -97,14 +92,8 @@ class HelpScreen extends StatefulWidget {
           'The estimated turn changed.',
           'Estimates can change when other patients take more or less time. My queue updates by itself.',
         ),
-        (
-          'My number was skipped.',
-          'Please see the station staff.',
-        ),
-        (
-          'The station is paused.',
-          'You keep your place. Please stay in the waiting area for a short while.',
-        ),
+        ('My number was skipped.', 'Please see the station staff.'),
+        ('The station is paused.', 'You keep your place. Please stay in the waiting area for a short while.'),
         (
           'The page says the RHU is working on paper.',
           'The RHU system is not being used for now. Please go to the front desk. Staff will give you a queue number by hand.',
@@ -128,10 +117,7 @@ class HelpScreen extends StatefulWidget {
           'This only applies if you gave an email. Check your spam folder. Open the link in the same browser you used to sign up. '
               'On another device, log in after opening it.',
         ),
-        (
-          'How can I log in?',
-          'With your email, your username or your mobile number, and your password.',
-        ),
+        ('How can I log in?', 'With your email, your username or your mobile number, and your password.'),
         (
           'I forgot my password.',
           'If your account has an email, choose Forgot password on the log in page and use the link we send you. '
@@ -150,10 +136,7 @@ class HelpScreen extends StatefulWidget {
           'My child has no phone. How do I register them?',
           'Use your own account and add them under Family. A parent or guardian agrees to the privacy notice on their behalf.',
         ),
-        (
-          'Someone is registered twice.',
-          'The RHU admin checks it. Records are never merged automatically.',
-        ),
+        ('Someone is registered twice.', 'The RHU admin checks it. Records are never merged automatically.'),
       ],
     ),
     (
@@ -227,10 +210,38 @@ class _HelpScreenState extends State<HelpScreen> {
   /// "8:00 AM to 5:00 PM, closed 12:00 PM to 1:00 PM" or "Closed".
   String _hoursOf(BuildContext context, OpeningDay day) {
     if (!day.isOpen || day.opensAt == null || day.closesAt == null) return context.tr('Closed');
-    final open = context.tr('{start} to {end}', {'start': Fmt.clock(day.opensAt!), 'end': Fmt.clock(day.closesAt!)});
+    // A no-break space keeps "1:00 PM" together, so a time never breaks over two lines.
+    String clock(String t) => Fmt.clock(t).replaceAll(' ', ' ');
+    final open = context.tr('{start} to {end}', {'start': clock(day.opensAt!), 'end': clock(day.closesAt!)});
     if (day.lunchStart == null || day.lunchEnd == null) return open;
-    final lunch = context.tr('{start} to {end}', {'start': Fmt.clock(day.lunchStart!), 'end': Fmt.clock(day.lunchEnd!)});
+    final lunch = context.tr('{start} to {end}', {'start': clock(day.lunchStart!), 'end': clock(day.lunchEnd!)});
     return '$open, ${context.tr('closed {time}', {'time': lunch})}';
+  }
+
+  /// Days next to each other with the same hours, as one line: "Monday to Friday", "Saturday and Sunday".
+  List<(String, String)> _groupedHours(BuildContext context, List<OpeningDay> hours) {
+    final groups = <(List<OpeningDay>, String)>[];
+    for (final day in hours) {
+      final text = _hoursOf(context, day);
+      final last = groups.isEmpty ? null : groups.last;
+      if (last != null && last.$2 == text && last.$1.last.weekday == day.weekday - 1) {
+        last.$1.add(day);
+      } else {
+        groups.add(([day], text));
+      }
+    }
+    String name(OpeningDay d) => context.tr(_weekdays[d.weekday - 1]);
+    return [
+      for (final (days, text) in groups)
+        (
+          switch (days.length) {
+            1 => name(days.first),
+            2 => context.tr('{a} and {b}', {'a': name(days.first), 'b': name(days.last)}),
+            _ => context.tr('{start} to {end}', {'start': name(days.first), 'end': name(days.last)}),
+          },
+          text,
+        ),
+    ];
   }
 
   Widget _heading(BuildContext context, String text) => Padding(
@@ -253,14 +264,17 @@ class _HelpScreenState extends State<HelpScreen> {
         if (hours.isNotEmpty) ...[
           Text(context.tr('Opening hours'), style: text.titleMedium),
           const SizedBox(height: 4),
-          for (final day in hours)
+          for (final (days, time) in _groupedHours(context, hours))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Text.rich(
                 TextSpan(
                   children: [
-                    TextSpan(text: '${context.tr(_weekdays[day.weekday - 1])}: ', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    TextSpan(text: _hoursOf(context, day)),
+                    TextSpan(
+                      text: '$days: ',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    TextSpan(text: time),
                   ],
                 ),
                 style: text.bodyLarge,
@@ -338,20 +352,8 @@ class _HelpScreenState extends State<HelpScreen> {
       children: [
         _hoursAndServices(context, text),
         const SizedBox(height: 24),
+        // No buttons here: Home and the queue display are in the bar above every public page.
         Text(context.tr(AppText.helpDisclaimer), style: text.bodyMedium),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            OutlinedButton.icon(
-              onPressed: () => context.go(Routes.display),
-              icon: const Icon(Icons.tv_outlined),
-              label: Text(context.tr('Open the queue display')),
-            ),
-            TextButton(onPressed: () => context.go(Routes.landing), child: Text(context.tr('Back to the first page'))),
-          ],
-        ),
       ],
     );
 
