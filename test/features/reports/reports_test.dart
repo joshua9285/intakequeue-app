@@ -281,6 +281,12 @@ void main() {
     expect(t.getRect(find.text('Not served')).right, lessThanOrEqualTo(panel.right), reason: 'not cut off');
   });
 
+  testWidgets('dashboard: opens on the last 30 days, like the map, so it is not empty on a weekend', (t) async {
+    await open(t, Routes.reports, 1440);
+    expect(find.text('Last 30 days'), findsWidgets);
+    expect(find.text('No records for this period'), findsNothing);
+  });
+
   testWidgets('map: only hidden counts is not the same as no records', (t) async {
     await open(t, Routes.reportsMap, 1536, source: const _Fake(counts: [BarangayCount('Zone 1', 'x', null)]));
     expect(find.text('Patients from 1 of 23 barangays, too few to count'), findsOneWidget);
