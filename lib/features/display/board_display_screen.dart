@@ -316,15 +316,18 @@ class _Footer extends StatelessWidget {
       ),
       style: noteStyle,
     );
+    // On a phone (a patient checking the board) the site's bar is there: Home leaves the page, and the screen setup
+    // below is for the waiting-area TV only. So the phone shows the note alone.
+    if (!BoardDisplayScreen.fullScreen(context)) return note;
     final quiet = TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant);
-    // For whoever set up the screen: small and at the edge, but still buttons that look like buttons.
-    // On a TV there is no menu bar, so the language switch is here too.
+    // For whoever set up the TV: small and at the edge, but still buttons that look like buttons.
+    // There is no menu bar on a TV, so the language switch is here too.
     final buttons = Wrap(
       spacing: 8,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (BoardDisplayScreen.fullScreen(context)) const LanguageToggle(),
+        const LanguageToggle(),
         const ChimeButton(),
         PopupMenuButton<String>(
           tooltip: context.tr('Show one station on this screen'),

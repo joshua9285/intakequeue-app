@@ -177,6 +177,14 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     await tester.pumpAndSettle();
     expect(find.byType(AppBar), findsOneWidget);
+    // The bar's Home leaves the page, and the screen setup is for the TV, so the phone has neither. Nor does the
+    // bar link to the page it is on.
+    expect(find.text('Exit display'), findsNothing);
+    expect(find.text('One station'), findsNothing);
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Queue Display'), findsNothing);
   });
 
   testWidgets('the prediction screen carries the simulated-data label', (tester) async {
