@@ -344,4 +344,14 @@ void main() {
     expect(cleanNumber('+63 917-000-0001'), '+639170000001');
     expect(authMessage(const AuthException('x', code: 'invalid_credentials')), 'Wrong login or password.');
   });
+
+  testWidgets('on a phone, log in starts with the form; sign-up still says which step', (t) async {
+    size(t, const Size(390, 844));
+    await open(t, FakeSession(), Routes.login);
+    // The title already says which site, so the extra coloured line is left out.
+    expect(find.textContaining('Rural Health Unit of Luisiana, Laguna'), findsNothing);
+    expect(t.getTopLeft(find.text('Patient log in').first).dy, lessThan(240));
+    await open(t, FakeSession(), Routes.register);
+    expect(find.textContaining('Step 1 of 3'), findsOneWidget);
+  });
 }

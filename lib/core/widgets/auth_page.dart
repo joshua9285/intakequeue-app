@@ -176,12 +176,13 @@ class _Panel extends StatelessWidget {
     final width = MediaQuery.sizeOf(context).width;
     final steps = side.steps;
 
-    // On a phone the form comes first: one line says which site and which step, and the way to the other site
-    // is under the form (AuthPage), so the main button stays on the first screen.
+    // On a phone the form comes first: one line says which step, and the way to the other site is under the
+    // form (AuthPage), so the main button stays on the first screen. On log in there is no step, and the title
+    // already says which site, so the line is left out to give the form more of the screen.
     if (!wide) {
-      final line = step == null
-          ? '${context.tr(side.label)} · ${context.tr(AppText.siteName)}'
-          : '${context.tr(side.label)} · ${context.tr('Step {number} of {total}: {name}', {'number': step! + 1, 'total': steps.length, 'name': context.tr(steps[step!])})}';
+      if (step == null) return const SizedBox.shrink();
+      final line =
+          '${context.tr(side.label)} · ${context.tr('Step {number} of {total}: {name}', {'number': step! + 1, 'total': steps.length, 'name': context.tr(steps[step!])})}';
       return ClipRect(
         child: CustomPaint(
           painter: _LandPainter(side),

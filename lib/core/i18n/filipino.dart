@@ -802,4 +802,5 @@ const filipino = <String, String>{
   '= priority lane': '= priority lane',
   'Turn on sound': 'Buksan ang tunog',
   'Sound on': 'Bukas ang tunog',
+  '{a} and {b}': '{a} at {b}',
 };
