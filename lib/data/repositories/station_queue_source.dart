@@ -36,6 +36,10 @@ abstract class StationQueueSource {
   /// `complete_step(entry_id)`: the patient moves on to the next station of their route, or the visit ends.
   Future<void> completeStep(int entryId);
 
+  /// `reopen_step(entry_id, reason)`: undoes a step completed by mistake. The number waits at this
+  /// station again, in its old place. Refused once the next station has called the patient.
+  Future<void> reopen(int entryId, {required String reason});
+
   /// `requeue_patient(entry_id, true, reason)`: undoes a skip, back in the original place.
   Future<void> putBack(int entryId, {required String reason});
 

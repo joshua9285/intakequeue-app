@@ -10,14 +10,16 @@ class StaffPage extends StatelessWidget {
   const StaffPage({
     super.key,
     required this.title,
-    required this.intro,
+    this.intro,
     this.status,
     this.bandChildren = const [],
     required this.children,
   });
 
   final String title;
-  final String intro;
+
+  /// A short sentence under the title. Optional: a page used all day can leave it out.
+  final String? intro;
 
   /// At the right of the title, for example the Live chip.
   final Widget? status;
@@ -42,7 +44,8 @@ class StaffPage extends StatelessWidget {
           if (ConnectionScope.maybeOf(context)?.offline ?? false)
             Padding(padding: EdgeInsets.fromLTRB(gutter, 16, gutter, 16), child: const OfflineBanner()),
           ColoredBox(
-            color: dark ? Palette.night : Palette.line,
+            // Dark mode: darker than the page, so the band still reads as a band.
+            color: dark ? Palette.headerDark : Palette.line,
             child: Padding(
               padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 24),
               child: Column(
@@ -58,11 +61,13 @@ class StaffPage extends StatelessWidget {
                       ?status,
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 820),
-                    child: Text(intro, style: text.bodyLarge),
-                  ),
+                  if (intro != null) ...[
+                    const SizedBox(height: 6),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 820),
+                      child: Text(intro!, style: text.bodyLarge),
+                    ),
+                  ],
                   if (bandChildren.isNotEmpty) ...[const SizedBox(height: 20), ...bandChildren],
                 ],
               ),

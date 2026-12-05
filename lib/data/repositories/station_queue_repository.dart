@@ -211,6 +211,10 @@ class SupabaseStationQueueSource implements StationQueueSource {
   Future<void> completeStep(int entryId) => _run(() => _client.rpc('complete_step', params: {'p_entry_id': entryId}));
 
   @override
+  Future<void> reopen(int entryId, {required String reason}) =>
+      _run(() => _client.rpc('reopen_step', params: {'p_entry_id': entryId, 'p_reason': reason}));
+
+  @override
   Future<void> putBack(int entryId, {required String reason}) => _run(
     () => _client.rpc(
       'requeue_patient',

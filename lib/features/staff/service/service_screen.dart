@@ -19,7 +19,7 @@ import 'station_forms.dart';
 
 /// Serving a patient (Fig. 12). Owner: Mark Joshua B. Cajayon.
 ///
-/// Opened from the station queue ("Open service record"). The station records its own part:
+/// Opened from the station queue ("Open record"). The station records its own part:
 /// vital signs, the PhilHealth check, the diagnosis category at Consultation, or medicine given at
 /// Pharmacy. Then staff finish the station and the same queue number moves on. A service can be
 /// added, and at Consultation the patient can be referred elsewhere. Not a full treatment record:

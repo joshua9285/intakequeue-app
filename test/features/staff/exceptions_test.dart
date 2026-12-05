@@ -175,8 +175,8 @@ void main() {
     expect(find.text('Staff unavailable'), findsNothing);
   });
 
-  testWidgets('pausing one station points to My station', (tester) async {
+  testWidgets('pausing one station points to Station queues', (tester) async {
     await _pump(tester);
-    expect(find.text('To pause one station, use My station.'), findsOneWidget);
+    expect(find.text('To pause one station, use Station queues.'), findsOneWidget);
   });
 }

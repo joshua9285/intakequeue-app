@@ -17,7 +17,7 @@ import 'waiting_counts.dart';
 /// Every staff menu entry. Items the user's role cannot open are hidden (role_guard.canOpen).
 /// Each label is also the title of its page, and Admin home links use the same label and icon.
 const staffNavItems = [
-  NavItem('My station', Icons.how_to_reg_outlined, Routes.staff, group: 'Queue'),
+  NavItem('Station queues', Icons.how_to_reg_outlined, Routes.staff, group: 'Queue'),
   NavItem('Front desk', Icons.desk_outlined, Routes.desk, group: 'Queue'),
   NavItem('Check in', Icons.qr_code_2_outlined, Routes.deskCheckIn, group: 'Queue'),
   NavItem('Walk-in', Icons.directions_walk_outlined, Routes.deskWalkIn, group: 'Queue'),

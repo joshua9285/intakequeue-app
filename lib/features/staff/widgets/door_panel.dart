@@ -20,7 +20,8 @@ class DoorPanel extends StatelessWidget {
         decoration: BoxDecoration(
           color: Palette.ink,
           borderRadius: BorderRadius.circular(18),
-          border: dark ? Border.all(color: Palette.sky.withValues(alpha: 0.5)) : null,
+          // In dark mode the cards are dark too, so a full sky edge keeps this the one big moment.
+          border: dark ? Border.all(color: Palette.sky, width: 2) : null,
         ),
         child: DefaultTextStyle.merge(
           style: const TextStyle(color: Palette.mist),

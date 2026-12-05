@@ -195,7 +195,7 @@ GoRouter buildRouter(
         builder: (context, state, child) => StaffShell(location: state.uri.path, admin: admin, child: child),
         routes: [
           // Mark Joshua: desk and stations
-          // "My station" opens the station queue, which has every station one tap away.
+          // "Station queues" opens the station queue, which has every station one tap away.
           page(Routes.staff, (_) => StationQueueScreen(source: queue)),
           page(Routes.desk, (_) => DeskScreen(source: desk)),
           page(Routes.deskCheckIn, (s) => CheckInScreen(source: desk, reference: s.uri.queryParameters['ref'])),

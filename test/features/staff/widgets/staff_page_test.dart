@@ -20,14 +20,14 @@ void main() {
     expect(find.text('Body'), findsOneWidget);
   });
 
-  testWidgets('band is Palette.line in light and Palette.night in dark', (tester) async {
+  testWidgets('band is Palette.line in light and Palette.headerDark in dark', (tester) async {
     ColoredBox band() =>
         tester.widget<ColoredBox>(find.descendant(of: find.byType(StaffPage), matching: find.byType(ColoredBox)).first);
     await tester.pumpWidget(_app(_page));
     expect(band().color, Palette.line);
     await tester.pumpWidget(_app(_page, theme: AppTheme.dark));
     await tester.pumpAndSettle();
-    expect(band().color, Palette.night);
+    expect(band().color, Palette.headerDark);
   });
 
   testWidgets('gutter is 24 at 700 wide and 20 below', (tester) async {
