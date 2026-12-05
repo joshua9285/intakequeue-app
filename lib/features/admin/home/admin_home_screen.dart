@@ -121,8 +121,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
           if (!_bookingBlocked && _steps.any((s) => s.missing != null)) _SetupCard(_steps),
         ],
-        // The same groups as the menu, so a link here never lands somewhere unexpected.
-        if (!menuShown)
+        // On a wide screen the side menu already lists every page (the Records pages with their counts), so tiles
+        // here would be a third link to the same page. On a phone the menu is a drawer, so the tiles stay, in the
+        // same groups as the menu, so a link here never lands somewhere unexpected.
+        if (!menuShown) ...[
           const _Group('Admin pages', null, [
             _Tile(Routes.adminStaff, 'Approve, set roles and stations, deactivate'),
             _Tile(Routes.adminServices, 'Programs and the stations each passes'),
@@ -132,14 +134,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             _Tile(Routes.adminSettings, 'Booking window, no-show cutoff, recall limit'),
             _Tile(Routes.adminSimulatedData, 'Weekly counts for possible trends'),
           ]),
-        // These admin-only pages are a work area of their own in the menu (Records), so a list there is never
-        // longer than a laptop screen. Their shortcuts stay here, and the counts above say where they are.
-        const _Group('Records', 'These pages are under Records in the menu, at the left.', [
-          _Tile(Routes.adminPatients, 'Search and correct basic information'),
-          _Tile(Routes.adminDuplicates, 'Compare and link or clear flagged records'),
-          _Tile(Routes.adminDataRequests, 'Withdraw consent, delete, correct, copy'),
-          _Tile(Routes.adminAuditLog, 'Who changed what, and when'),
-        ]),
+          const _Group('Records', 'These pages are under Records in the menu.', [
+            _Tile(Routes.adminPatients, 'Search and correct basic information'),
+            _Tile(Routes.adminDuplicates, 'Compare and link or clear flagged records'),
+            _Tile(Routes.adminDataRequests, 'Withdraw consent, delete, correct, copy'),
+            _Tile(Routes.adminAuditLog, 'Who changed what, and when'),
+          ]),
+        ],
       ],
     );
   }
