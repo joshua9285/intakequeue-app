@@ -29,7 +29,7 @@ What exists in the code (tests use sample data):
 - **Staff (Mark):** station queue, plus the front desk tabs: Front desk, Check in, Walk-in, Exceptions, Corrections, Close the day, Outage log. Check in, walk-in and emergencies call the real database functions.
 - **Reports (Daniel):** dashboard, barangay map, possible trends from simulated data, simulated visits for 2020 to 2026 and year comparisons.
 - **Admin (Jane):** home, staff accounts, services and routes, stations, schedules, lists, settings, duplicates, data privacy requests, audit log, patient records, simulated datasets.
-- **Protection in the app:** idle auto-logout (15 minutes staff, 30 minutes patients, with a warning), a Content Security Policy, a password reset that sends the same answer for every email, limits requests and ends all logins after a change.
+- **Protection in the app:** idle auto-logout (60 minutes staff, 30 minutes patients, with a warning), a Content Security Policy, a password reset that sends the same answer for every email, limits requests and ends all logins after a change.
 
 ## 1a. Update by Daniel (data layer), 3 December, after #33
 

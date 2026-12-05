@@ -54,7 +54,7 @@ Severity key as in your brief. "Confirmed" means seen in code or output; "Unveri
 - **Public display:** reads a view with queue number, station and status.
 - **Map:** hides small counts ("12+", "few"). Counts only, no rates, as AGENTS.md requires.
 - **Role guard:** every route has a rule and a test; staff pages are separate from patient pages.
-- **Idle logout:** 15 minutes staff, 30 minutes patients, with warning.
+- **Idle logout:** 60 minutes staff, 30 minutes patients, with warning.
 
 ## 4. Access control matrix (intended, from code and tests; confirm on the hosted project)
 
