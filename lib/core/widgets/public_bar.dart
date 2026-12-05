@@ -11,7 +11,7 @@ import 'language_bar.dart';
 import 'menu_sheet.dart';
 
 /// Top bar of every public page: the logo on the left; the pages, display settings and log in on the right.
-/// On a phone the pages are behind one button that says Menu, with the display settings icon beside it.
+/// Narrower, the pages are behind one button that says Menu, with Display settings beside it.
 class PublicBar extends StatelessWidget implements PreferredSizeWidget {
   const PublicBar({super.key, this.logIn = true, this.onLanding = false, this.onDisplay = false});
 
@@ -59,15 +59,16 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
       title: const AppLogo(),
       actions: [
         if (wide) ...[
-          if (showHome) item('Home', home),
-          if (showDisplay) item('Queue Display', () => context.go(Routes.display)),
-          item('Help', () => context.go(Routes.help)),
-          // The pages, then the settings for this screen.
+          // The settings for this screen first, where a visitor who cannot read this language finds them,
+          // then the pages.
+          const DisplaySettingsButton(),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: SizedBox(height: 28, child: VerticalDivider(width: 1, color: scheme.outline)),
           ),
-          const DisplaySettingsButton(),
+          if (showHome) item('Home', home),
+          if (showDisplay) item('Queue Display', () => context.go(Routes.display)),
+          item('Help', () => context.go(Routes.help)),
           if (showEnter) ...[
             const SizedBox(width: 8),
             OutlinedButton(
@@ -82,8 +83,8 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
           ],
         ] else ...[
           // In view on a phone too, beside Menu: language, text size and light or dark are often the first thing
-          // a visitor needs.
-          const DisplaySettingsButton(compact: true),
+          // a visitor needs. Words and icon where they fit, the icon alone on a small phone.
+          const DisplaySettingsButton(),
           MenuButton(
             entries: [
               if (showHome) MenuEntry('Home', Icons.home_outlined, home),

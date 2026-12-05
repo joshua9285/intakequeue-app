@@ -3,15 +3,20 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/text_size.dart';
 import '../../app/theme_mode.dart';
 import '../i18n/language.dart';
+import 'language_bar.dart';
 
 /// Language, text size, and light or dark: the three choices about how the page looks, behind one button.
 /// Every page has this button; the choices apply at once and are remembered in this browser.
-/// [compact] is for a phone's top bar, where only the icon fits beside Menu; it keeps its name for screen readers
-/// and as a tooltip.
+/// It fits the screen: the icon and the words where there is room, the icon alone on a small phone (it keeps its
+/// name for screen readers and as a tooltip).
 class DisplaySettingsButton extends StatelessWidget {
-  const DisplaySettingsButton({super.key, this.compact = false, this.foregroundColor});
+  const DisplaySettingsButton({super.key, this.foregroundColor});
 
-  final bool compact;
+  /// The screen width from which the words fit beside the logo and Menu, before larger text or longer words.
+  static const labelWidth = 600.0;
+
+  /// Whether the button shows its words on this screen.
+  static bool labelled(BuildContext context) => MediaQuery.sizeOf(context).width >= labelWidth * wordRoom(context);
 
   /// A quieter colour, for the footer of the queue display.
   final Color? foregroundColor;
@@ -20,7 +25,7 @@ class DisplaySettingsButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = foregroundColor ?? Theme.of(context).colorScheme.onSurface;
     const icon = Icon(Icons.display_settings_outlined);
-    if (compact) {
+    if (!labelled(context)) {
       return IconButton(
         color: color,
         tooltip: context.tr('Display settings'),

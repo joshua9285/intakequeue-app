@@ -59,7 +59,7 @@ class PatientShell extends StatelessWidget {
             ),
             const SizedBox(width: 16),
           ] else ...[
-            const DisplaySettingsButton(compact: true),
+            const DisplaySettingsButton(),
             MenuButton(
               entries: [
                 MenuEntry('Queue Display', Icons.tv_outlined, () => context.go(Routes.display)),

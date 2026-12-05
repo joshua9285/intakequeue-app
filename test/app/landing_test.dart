@@ -72,10 +72,10 @@ void main() {
     // The back to top button does what Home would here.
     expect(inBar('Home'), findsNothing);
     final help = t.getCenter(inBar('Help')).dx;
-    // One button for the language, text size and light or dark, after the pages.
+    // One button for the language, text size and light or dark, first, then the pages.
     expect(inBar('Filipino'), findsNothing);
     final settings = t.getCenter(inBar('Display settings')).dx;
-    expect(help > 683 && help < settings, isTrue);
+    expect(settings > 683 && settings < help, isTrue);
 
     await t.tap(inBar('Help'));
     await t.pumpAndSettle();
@@ -91,7 +91,14 @@ void main() {
     await openLanding(t, const Size(390, 760));
     Finder inBar(String label) => find.descendant(of: find.byType(PublicBar), matching: find.text(label));
     expect(inBar('Menu'), findsNothing);
+    // A small phone has the icon alone; a larger one the words too.
     expect(find.descendant(of: find.byType(PublicBar), matching: find.byTooltip('Display settings')), findsOneWidget);
+    expect(inBar('Display settings'), findsNothing);
+    t.view.physicalSize = const Size(700, 900);
+    await t.pumpAndSettle();
+    expect(inBar('Display settings'), findsOneWidget);
+    t.view.physicalSize = const Size(390, 760);
+    await t.pumpAndSettle();
     await t.tap(inBar('Help'));
     await t.pumpAndSettle();
     // Away from the landing page there is more than one way to go, so the menu is back.
