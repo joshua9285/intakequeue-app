@@ -122,7 +122,8 @@ const filipino = <String, String>{
   'No one waiting': 'Walang naghihintay',
   'Next': 'Susunod',
   '+ {more} more': '+ {more} pa',
-  'Queue numbers only. Names are never shown.': 'Mga numero sa pila lamang. Hindi kailanman ipinapakita ang mga pangalan.',
+  'Queue numbers only. Names are never shown.':
+      'Mga numero sa pila lamang. Hindi kailanman ipinapakita ang mga pangalan.',
   'Show one station on this screen': 'Ipakita ang isang istasyon sa screen na ito',
   'One station': 'Isang istasyon',
   'Exit display': 'Lumabas sa display',
@@ -362,7 +363,6 @@ const filipino = <String, String>{
   'Skipped': 'Nilaktawan',
   'Completed': 'Natapos',
   'Upcoming appointments': 'Mga paparating na appointment',
-  'See all': 'Tingnan lahat',
   'No appointments yet.': 'Wala pang appointment.',
   'No upcoming appointments.': 'Walang paparating na appointment.',
   'This page could not be loaded. Check your internet connection.':
@@ -395,7 +395,8 @@ const filipino = <String, String>{
   'Patient number {patientNo}': 'Patient number {patientNo}',
   'Edit my profile': 'I-edit ang aking profile',
   'Edit': 'I-edit',
-  'Added someone twice by mistake? Tell the RHU front desk and they will fix it.': 'Nadagdag mo ba ang isang tao nang dalawang beses? Sabihin sa front desk ng RHU at aayusin nila ito.',
+  'Added someone twice by mistake? Tell the RHU front desk and they will fix it.':
+      'Nadagdag mo ba ang isang tao nang dalawang beses? Sabihin sa front desk ng RHU at aayusin nila ito.',
   'Open the queue display': 'Buksan ang display ng pila',
   'Map of the 23 barangays of Luisiana. Use the barangay list below to choose one.':
       'Mapa ng 23 barangay ng Luisiana. Gamitin ang listahan ng barangay sa ibaba para pumili.',
@@ -489,7 +490,6 @@ const filipino = <String, String>{
   'Your basic information is not saved yet.': 'Hindi pa na-save ang iyong pangunahing impormasyon.',
   'Login settings saved.': 'Na-save ang mga setting ng login.',
   'Your password was changed.': 'Napalitan ang iyong password.',
-  'More': 'Iba pa',
   'Login settings': 'Mga setting ng login',
   'Login mobile number (optional)': 'Mobile number sa login (opsyonal)',
   'You can log in with your email, username or mobile number.':
@@ -571,7 +571,6 @@ const filipino = <String, String>{
   'Light': 'Maliwanag',
   'Dark': 'Madilim',
   'Light or dark mode': 'Maliwanag o madilim na mode',
-  'Back to the first page': 'Bumalik sa unang pahina',
   'Back to top': 'Bumalik sa itaas',
   'Show the whole map': 'Ipakita ang buong mapa',
   'Opening hours and services': 'Oras ng bukas at mga serbisyo',
@@ -741,9 +740,6 @@ const filipino = <String, String>{
   'Find your barangay and its way to the RHU in the town center. The map here shows places only. Patient counts are seen only by authorized RHU staff.': 'Hanapin ang iyong barangay at ang daan nito papunta sa RHU sa bayan. Mga lugar lamang ang ipinapakita ng mapa rito. Ang bilang ng mga pasyente ay nakikita lamang ng awtorisadong staff ng RHU.',
   'No visit today. Your next booking is under Upcoming appointments.':
       'Walang pagbisita ngayon. Ang susunod mong booking ay nasa Mga paparating na appointment.',
-  'What do you want to do?': 'Ano ang gusto mong gawin?',
-  'See, reschedule or cancel your bookings.': 'Tingnan, ilipat o kanselahin ang iyong mga booking.',
-  'Add your child or a family member you book for.': 'Idagdag ang iyong anak o kapamilyang ibinu-book mo.',
   'Dates and services of your finished visits.': 'Mga petsa at serbisyo ng natapos mong mga pagbisita.',
   'Ask to see, correct or delete your information.': 'Humiling na makita, itama o burahin ang iyong impormasyon.',
   // Language and text size, always in view.
@@ -751,24 +747,33 @@ const filipino = <String, String>{
   // Sign-up without an email.
   'Mobile number': 'Mobile number',
   'Email (optional)': 'Email (opsyonal)',
-  'Give a mobile number or a username to log in with.': 'Maglagay ng mobile number o username na gagamitin sa pag-log in.',
+  'Give a mobile number or a username to log in with.':
+      'Maglagay ng mobile number o username na gagamitin sa pag-log in.',
   'You log in with it. Example: 09171234567': 'Ito ang gagamitin mo sa pag-log in. Halimbawa: 09171234567',
-  'If you share a phone or have no mobile number, choose a username to log in with.': 'Kung may kahati ka sa telepono o wala kang mobile number, pumili ng username na gagamitin sa pag-log in.',
+  'If you share a phone or have no mobile number, choose a username to log in with.':
+      'Kung may kahati ka sa telepono o wala kang mobile number, pumili ng username na gagamitin sa pag-log in.',
   'Only needed to reset a forgotten password by yourself. Without one, the RHU front desk can help you.': 'Kailangan lang ito para ikaw mismo ang makapagpalit ng nakalimutang password. Kung wala, matutulungan ka ng front desk ng RHU.',
-  'This mobile number or username already has an account. Log in instead.': 'May account na ang mobile number o username na ito. Mag-log in na lang.',
+  'This mobile number or username already has an account. Log in instead.':
+      'May account na ang mobile number o username na ito. Mag-log in na lang.',
   'Signing up without an email is not available right now. Add an email, or register at the RHU front desk.': 'Hindi pa puwedeng mag-sign up nang walang email sa ngayon. Maglagay ng email, o magparehistro sa front desk ng RHU.',
   'No email on your account?': 'Walang email ang iyong account?',
   'Go to the RHU front desk with a valid ID. Staff can give you a temporary password, which you then change on the Account page.': 'Pumunta sa front desk ng RHU dala ang valid ID. Bibigyan ka ng staff ng pansamantalang password, na papalitan mo sa pahina ng Account.',
-  'None. If you forget your password, ask the RHU front desk.': 'Wala. Kung makalimutan mo ang iyong password, magtanong sa front desk ng RHU.',
-  'Keep a mobile number or a username. Without one you cannot log in.': 'Magtira ng mobile number o username. Kung wala, hindi ka makakapag-log in.',
-  'You can log in with your username or mobile number.': 'Makakapag-log in ka gamit ang iyong username o mobile number.',
+  'None. If you forget your password, ask the RHU front desk.':
+      'Wala. Kung makalimutan mo ang iyong password, magtanong sa front desk ng RHU.',
+  'Keep a mobile number or a username. Without one you cannot log in.':
+      'Magtira ng mobile number o username. Kung wala, hindi ka makakapag-log in.',
+  'You can log in with your username or mobile number.':
+      'Makakapag-log in ka gamit ang iyong username o mobile number.',
   // Saving the patient record.
-  'This person may already be registered. Please ask the RHU front desk to check.': 'Maaaring nakarehistro na ang taong ito. Pakitanong sa front desk ng RHU para matingnan.',
+  'This person may already be registered. Please ask the RHU front desk to check.':
+      'Maaaring nakarehistro na ang taong ito. Pakitanong sa front desk ng RHU para matingnan.',
   'Not saved. Check your details and try again. If it keeps happening, ask the RHU front desk.': 'Hindi na-save. Tingnan ang iyong mga detalye at subukan muli. Kung paulit-ulit itong mangyari, magtanong sa front desk ng RHU.',
   // Booking.
   'Step {v} of 4': 'Hakbang {v} sa 4',
-  'Why you are coming. The service for it is chosen for you.': 'Kung bakit ka pupunta. Kami na ang pipili ng serbisyo para rito.',
-  'The RHU program that handles it. Change it only if the RHU told you another one.': 'Ang programa ng RHU na hahawak nito. Palitan lang kung iba ang sinabi sa iyo ng RHU.',
+  'Why you are coming. The service for it is chosen for you.':
+      'Kung bakit ka pupunta. Kami na ang pipili ng serbisyo para rito.',
+  'The RHU program that handles it. Change it only if the RHU told you another one.':
+      'Ang programa ng RHU na hahawak nito. Palitan lang kung iba ang sinabi sa iyo ng RHU.',
   // Now serving, when the RHU is closed.
   'The RHU is closed now.': 'Sarado ang RHU ngayon.',
   'Opens today at {time}.': 'Bubukas ngayong araw nang {time}.',
@@ -779,7 +784,8 @@ const filipino = <String, String>{
   'Birthdate': 'Petsa ng kapanganakan',
   'Month': 'Buwan',
   'Year': 'Taon',
-  'Choose the month, then type the day and the 4-digit year, for example 5 and 1958.': 'Piliin ang buwan, saka i-type ang araw at ang 4-digit na taon, halimbawa 5 at 1958.',
+  'Choose the month, then type the day and the 4-digit year, for example 5 and 1958.':
+      'Piliin ang buwan, saka i-type ang araw at ang 4-digit na taon, halimbawa 5 at 1958.',
   'January': 'Enero',
   'February': 'Pebrero',
   'March': 'Marso',
@@ -791,16 +797,21 @@ const filipino = <String, String>{
   'October': 'Oktubre',
   'November': 'Nobyembre',
   'December': 'Disyembre',
-  'Show it at the front desk. Take a screenshot or write it down.': 'Ipakita ito sa front desk. Kumuha ng screenshot o isulat ito.',
-  'This is the number called on the day. You do not need to remember it: My queue shows it.': 'Ito ang numerong tatawagin sa araw na iyon. Hindi mo kailangang tandaan ito: makikita ito sa Aking pila.',
+  'Show it at the front desk. Take a screenshot or write it down.':
+      'Ipakita ito sa front desk. Kumuha ng screenshot o isulat ito.',
+  'This is the number called on the day. You do not need to remember it: My queue shows it.':
+      'Ito ang numerong tatawagin sa araw na iyon. Hindi mo kailangang tandaan ito: makikita ito sa Aking pila.',
   'born {date}': 'ipinanganak noong {date}',
   'Change my information': 'Baguhin ang aking impormasyon',
   'Log in with: {names}': 'Mag-log in gamit ang: {names}',
   'Change login settings': 'Baguhin ang mga setting ng login',
-  'Change it here, also after the front desk gives you a temporary one.': 'Palitan ito dito, pati na pagkatapos kang bigyan ng pansamantalang password ng front desk.',
+  'Change it here, also after the front desk gives you a temporary one.':
+      'Palitan ito dito, pati na pagkatapos kang bigyan ng pansamantalang password ng front desk.',
   'Another day': 'Ibang araw',
   '= priority lane': '= priority lane',
   'Turn on sound': 'Buksan ang tunog',
   'Sound on': 'Bukas ang tunog',
   '{a} and {b}': '{a} at {b}',
+  'Your records': 'Ang iyong mga tala',
+  'See, change or cancel': 'Tingnan, baguhin o kanselahin',
 };

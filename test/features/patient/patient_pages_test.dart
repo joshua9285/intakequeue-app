@@ -495,9 +495,11 @@ void main() {
             .text,
         '09170000001',
       );
-      expect(find.text('Family members'), findsOneWidget);
+      // Family is a tab and Log out is in the bar's menu, so the page does not repeat them.
+      expect(find.text('Family members'), findsNothing);
       expect(find.text('Privacy requests'), findsOneWidget);
-      expect(find.text('Log out'), findsOneWidget);
+      expect(find.text('Past visits'), findsOneWidget);
+      expect(find.text('Log out'), findsNothing);
     });
 
     testWidgets('saving basic information checks the same rules as registration', (tester) async {
@@ -559,20 +561,7 @@ void main() {
       expect(find.text('Your current password is not correct.'), findsOneWidget);
       expect(find.text('Your password was changed.'), findsNothing);
     });
-
-    testWidgets('Log out ends the session', (tester) async {
-      final session = FakeSession(const SessionSnapshot.patient());
-      tester.view.physicalSize = const Size(420, 1000);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(_app(SamplePatientPortalSource(), Routes.patientProfile, session: session));
-      await tester.pumpAndSettle();
-      await _tap(tester, 'Log out');
-      expect(session.snapshot.kind, isNot(UserKind.guest));
-      await tester.tap(find.byKey(const Key('confirm-log-out')));
-      await tester.pumpAndSettle();
-      expect(session.snapshot.kind, UserKind.guest);
-    });
+    // Log out is in the bar of the patient site, not on this page: see app_navigation_test.
   });
 
   group('every page fits', () {

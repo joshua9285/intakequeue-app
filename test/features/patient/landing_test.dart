@@ -38,9 +38,7 @@ ScrollPosition page(WidgetTester t) => Scrollable.of(t.element(find.byType(Landi
 /// How visible each section is, top to bottom: 0 hidden, 1 shown.
 List<double> sections(WidgetTester t) => [
   for (final e in find.byType(LandingReveal).evaluate())
-    t
-        .widget<Opacity>(find.descendant(of: find.byWidget(e.widget), matching: find.byType(Opacity)).first)
-        .opacity,
+    t.widget<Opacity>(find.descendant(of: find.byWidget(e.widget), matching: find.byType(Opacity)).first).opacity,
 ];
 
 void main() {
@@ -72,8 +70,8 @@ void main() {
       // Far down the page first, so there is something for the focus to fall back to.
       page(t).jumpTo(page(t).maxScrollExtent);
       await t.pumpAndSettle();
-      // The live card and the questions both open the display; the questions one is further down.
-      Focus.of(t.element(find.text('Open the queue display').last)).requestFocus();
+      // The help link in the questions is far down the page.
+      Focus.of(t.element(find.text('More help: booking, queue numbers, privacy'))).requestFocus();
       await t.pumpAndSettle();
       Focus.of(t.element(find.byIcon(Icons.arrow_upward))).requestFocus();
       await t.pumpAndSettle();
@@ -160,18 +158,16 @@ void main() {
       expect(find.ancestor(of: next, matching: find.byWidgetPredicate((w) => w is FilledButton)), findsNothing);
     });
 
-    testWidgets('the help link lines up with the button above it', (t) async {
+    testWidgets('the questions open the display only once, and the help link lines up with the heading', (t) async {
       await open(t, size: const Size(1280, 4400));
-      final button = find.ancestor(
-        of: find.text('Open the queue display').last,
-        matching: find.byWidgetPredicate((w) => w is OutlinedButton),
-      );
+      // The live card has the queue display link; the questions do not repeat it.
+      expect(find.text('Open the queue display'), findsOneWidget);
       final link = find.ancestor(
         of: find.text('More help: booking, queue numbers, privacy'),
         matching: find.byType(TextButton),
       );
       final text = t.getTopLeft(find.text('More help: booking, queue numbers, privacy')).dx;
-      expect(text, t.getTopLeft(button).dx);
+      expect(text, t.getTopLeft(find.text('Questions before you start')).dx);
       expect(t.getSize(link).height, greaterThanOrEqualTo(40));
     });
 
