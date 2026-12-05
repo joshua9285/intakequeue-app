@@ -28,7 +28,8 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  DateSpan _span = DateSpan.of(Period.today);
+  // The last 30 days, like the barangay map: "Today" is empty on weekends and before the first patient.
+  DateSpan _span = DateSpan.of(Period.month);
   ReportData _data = ReportData.pilot;
   List<ReportData> _choices = const [ReportData.pilot];
   List<StationInfo> _stations = const [];

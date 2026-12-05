@@ -256,11 +256,20 @@ class _AppointmentTile extends StatelessWidget {
               spacing: 12,
               runSpacing: 8,
               children: [
-                FilledButton.tonalIcon(
-                  onPressed: busy ? null : onReschedule,
-                  icon: const Icon(Icons.edit_calendar_outlined),
-                  label: Text(context.tr('Reschedule')),
-                ),
+                // Filled when the RHU asked for a new time; outlined otherwise. (A grey tonal button looked
+                // switched off to older patients.)
+                if (a.needsReschedule)
+                  FilledButton.icon(
+                    onPressed: busy ? null : onReschedule,
+                    icon: const Icon(Icons.edit_calendar_outlined),
+                    label: Text(context.tr('Reschedule')),
+                  )
+                else
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : onReschedule,
+                    icon: const Icon(Icons.edit_calendar_outlined),
+                    label: Text(context.tr('Reschedule')),
+                  ),
                 // A quiet text button: cancelling is less common than rescheduling, and it asks first.
                 TextButton.icon(
                   onPressed: busy ? null : onCancel,

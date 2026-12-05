@@ -75,13 +75,11 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: scheme.outlineVariant),
                   ),
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      Column(
+                  // Every card the same way: the button beside the details when there is room, under them
+                  // on a phone. (A Wrap put a long button under and a short one beside, card by card.)
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final details = Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -95,14 +93,28 @@ class _FamilyScreenState extends State<FamilyScreen> {
                             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                         ],
-                      ),
-                      OutlinedButton.icon(
+                      );
+                      final edit = OutlinedButton.icon(
                         onPressed: () =>
                             context.go(p.isHolder ? Routes.patientProfile : Routes.patientFamilyEdit(p.id)),
                         icon: const Icon(Icons.edit_outlined),
                         label: Text(p.isHolder ? context.tr('Edit my profile') : context.tr('Edit')),
-                      ),
-                    ],
+                      );
+                      // Larger words need more room before the button fits beside them.
+                      if (box.maxWidth < 520 * MediaQuery.textScalerOf(context).scale(16) / 16) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [details, const SizedBox(height: 12), edit],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: details),
+                          const SizedBox(width: 12),
+                          edit,
+                        ],
+                      );
+                    },
                   ),
                 ),
               Text(

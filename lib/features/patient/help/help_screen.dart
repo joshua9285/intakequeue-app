@@ -227,10 +227,38 @@ class _HelpScreenState extends State<HelpScreen> {
   /// "8:00 AM to 5:00 PM, closed 12:00 PM to 1:00 PM" or "Closed".
   String _hoursOf(BuildContext context, OpeningDay day) {
     if (!day.isOpen || day.opensAt == null || day.closesAt == null) return context.tr('Closed');
-    final open = context.tr('{start} to {end}', {'start': Fmt.clock(day.opensAt!), 'end': Fmt.clock(day.closesAt!)});
+    // A no-break space keeps "1:00 PM" together, so a time never breaks over two lines.
+    String clock(String t) => Fmt.clock(t).replaceAll(' ', ' ');
+    final open = context.tr('{start} to {end}', {'start': clock(day.opensAt!), 'end': clock(day.closesAt!)});
     if (day.lunchStart == null || day.lunchEnd == null) return open;
-    final lunch = context.tr('{start} to {end}', {'start': Fmt.clock(day.lunchStart!), 'end': Fmt.clock(day.lunchEnd!)});
+    final lunch = context.tr('{start} to {end}', {'start': clock(day.lunchStart!), 'end': clock(day.lunchEnd!)});
     return '$open, ${context.tr('closed {time}', {'time': lunch})}';
+  }
+
+  /// Days next to each other with the same hours, as one line: "Monday to Friday", "Saturday and Sunday".
+  List<(String, String)> _groupedHours(BuildContext context, List<OpeningDay> hours) {
+    final groups = <(List<OpeningDay>, String)>[];
+    for (final day in hours) {
+      final text = _hoursOf(context, day);
+      final last = groups.isEmpty ? null : groups.last;
+      if (last != null && last.$2 == text && last.$1.last.weekday == day.weekday - 1) {
+        last.$1.add(day);
+      } else {
+        groups.add(([day], text));
+      }
+    }
+    String name(OpeningDay d) => context.tr(_weekdays[d.weekday - 1]);
+    return [
+      for (final (days, text) in groups)
+        (
+          switch (days.length) {
+            1 => name(days.first),
+            2 => context.tr('{a} and {b}', {'a': name(days.first), 'b': name(days.last)}),
+            _ => context.tr('{start} to {end}', {'start': name(days.first), 'end': name(days.last)}),
+          },
+          text,
+        ),
+    ];
   }
 
   Widget _heading(BuildContext context, String text) => Padding(
@@ -253,14 +281,14 @@ class _HelpScreenState extends State<HelpScreen> {
         if (hours.isNotEmpty) ...[
           Text(context.tr('Opening hours'), style: text.titleMedium),
           const SizedBox(height: 4),
-          for (final day in hours)
+          for (final (days, time) in _groupedHours(context, hours))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Text.rich(
                 TextSpan(
                   children: [
-                    TextSpan(text: '${context.tr(_weekdays[day.weekday - 1])}: ', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    TextSpan(text: _hoursOf(context, day)),
+                    TextSpan(text: '$days: ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    TextSpan(text: time),
                   ],
                 ),
                 style: text.bodyLarge,
@@ -349,7 +377,12 @@ class _HelpScreenState extends State<HelpScreen> {
               icon: const Icon(Icons.tv_outlined),
               label: Text(context.tr('Open the queue display')),
             ),
-            TextButton(onPressed: () => context.go(Routes.landing), child: Text(context.tr('Back to the first page'))),
+            TextButton(
+              // No side padding, so the link starts on the same line as the text above it.
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: () => context.go(Routes.landing),
+              child: Text(context.tr('Back to the first page')),
+            ),
           ],
         ),
       ],
