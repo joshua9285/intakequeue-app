@@ -73,6 +73,33 @@ class _Failing extends SampleAdminSource {
   }
 }
 
+/// Sample data where the patient rows come back empty, as for a record just merged or anonymized.
+class _NoPatientRows extends SampleAdminSource {
+  @override
+  Future<List<DbRow>> rows(
+    String table, {
+    List<String> orderBy = const [],
+    bool descending = false,
+    int? limit,
+    DbRow equals = const {},
+    (String, List<Object>)? oneOf,
+    (List<String>, String)? search,
+    (String, Object?, Object?)? between,
+  }) async {
+    if (table == 'patients') return [];
+    return super.rows(
+      table,
+      orderBy: orderBy,
+      descending: descending,
+      limit: limit,
+      equals: equals,
+      oneOf: oneOf,
+      search: search,
+      between: between,
+    );
+  }
+}
+
 /// Sample data where saving fails, as when the connection drops: every update and insert, or only the
 /// [nth] update. Set [fail] to false to let saves through again.
 class _SavesFail extends SampleAdminSource {
@@ -392,6 +419,14 @@ void main() {
     expect(source.calls.single.$2, {'p_request_id': 2, 'p_notes': 'Identity checked: PhilHealth ID.'});
   });
 
+  testWidgets('privacy request: erasing never opens when the patient number is unknown', (t) async {
+    final source = await open(t, Routes.adminDataRequests, using: _NoPatientRows());
+    await tap(t, find.text('Delete personal details…'));
+    expect(find.text('This cannot be undone.'), findsNothing, reason: 'no dialog without a number to type');
+    expect(find.textContaining('could not be read'), findsOneWidget);
+    expect(source.calls, isEmpty);
+  });
+
   testWidgets('audit log shows entries and hides clinical values', (t) async {
     await open(t, Routes.adminAuditLog);
     // The setting has the name Settings gives it.
@@ -443,6 +478,12 @@ void main() {
     await tap(t, button('Apply'));
     expect(find.text('1 entry · Clinical entries (health staff)'), findsOneWidget);
     await tap(t, find.widgetWithText(TextButton, 'Clear filters'));
+    // The box shows the cleared choice again, not the old one.
+    final where = find.descendant(
+      of: find.widgetWithText(DropdownMenuFormField<String?>, 'Where'),
+      matching: find.byType(TextField),
+    );
+    expect(t.widget<TextField>(where).controller?.text, 'Every page');
 
     // Both sample entries are on 1 Dec 2026.
     await t.enterText(find.widgetWithText(TextField, 'To'), '2026-11-30');

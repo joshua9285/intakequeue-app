@@ -193,6 +193,11 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
   Future<void> _erase(DbRow r) async {
     final name = _names[r['patient_id']] ?? 'this patient';
     final number = _numbers[r['patient_id']] ?? '';
+    // Without the number there is nothing to type, and the dialog must never open unlocked.
+    if (number.isEmpty) {
+      _say('The patient record could not be read, so nothing was deleted. Reload the page and try again.');
+      return;
+    }
     final note = await showDialog<String>(
       context: context,
       barrierDismissible: false,
@@ -461,7 +466,7 @@ class _EraseDialogState extends State<_EraseDialog> {
     super.dispose();
   }
 
-  bool get _matches => _typed.text.trim().toUpperCase() == widget.number.toUpperCase();
+  bool get _matches => widget.number.isNotEmpty && _typed.text.trim().toUpperCase() == widget.number.toUpperCase();
 
   @override
   Widget build(BuildContext context) {

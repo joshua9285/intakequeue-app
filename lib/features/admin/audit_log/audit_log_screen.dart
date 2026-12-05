@@ -39,6 +39,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
 
   // What is picked in the filter boxes. Nothing changes until Apply, so every filter works the same way.
   String? _area, _action;
+  int _dropdownReset = 0;
   final _patient = TextEditingController();
   final _from = TextEditingController();
   final _to = TextEditingController();
@@ -188,6 +189,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       c.clear();
     }
     setState(() {
+      _dropdownReset++; // the dropdowns read their value once, so a new key makes them show "Every page" again
       _area = _action = _appliedArea = _appliedAction = _patientNo = _fromDate = _toDate = null;
       _patientId = null;
       _filterProblem = null;
@@ -280,6 +282,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                 SizedBox(
                   width: 280,
                   child: AppDropdown<String?>(
+                    key: ValueKey('area-$_dropdownReset'),
                     label: 'Where',
                     value: _area,
                     items: [(null, 'Every page'), for (final (area, _) in auditAreas) (area, area)],
@@ -289,6 +292,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                 SizedBox(
                   width: 200,
                   child: AppDropdown<String?>(
+                    key: ValueKey('action-$_dropdownReset'),
                     label: 'Action',
                     value: _action,
                     items: const [
