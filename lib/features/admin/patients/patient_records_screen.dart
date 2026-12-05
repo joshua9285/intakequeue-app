@@ -43,6 +43,12 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
 
   /// Why a temporary password could not be given; it stays under the button, as on the patient site.
   String? _passwordError;
+
+  /// True while the temporary password is being made.
+  bool _makingPassword = false;
+
+  /// A search shows at most this many patients; a longer list asks for a closer search.
+  static const _shown = 50;
   bool _busy = false;
 
   @override
@@ -79,7 +85,7 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
         'patients',
         search: (const ['first_name', 'last_name', 'patient_no'], text),
         orderBy: const ['last_name', 'first_name'],
-        limit: 50,
+        limit: _shown,
       );
       if (mounted) {
         setState(() {
@@ -156,10 +162,13 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
           required: true,
           choices: [('M', 'Male'), ('F', 'Female')],
         ),
+        // A record that has a barangay keeps one (the map counts it); one registered without can still get one.
         FieldSpec(
           'barangay_psgc10',
           'Barangay',
           kind: FieldKind.choice,
+          required: p['barangay_psgc10'] != null,
+          emptyChoice: 'Not given yet',
           choices: [for (final b in _barangays) ('${b['psgc10']}', '${b['barangay_name']}')],
         ),
         const FieldSpec('street_purok', 'Street or purok'),
@@ -198,10 +207,15 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
       ),
     );
     if (ok != true || !mounted) return;
-    setState(() => _passwordError = null);
+    // The button waits while the password is made: a second one would make the first stop working.
+    setState(() {
+      _passwordError = null;
+      _makingPassword = true;
+    });
     try {
       final password = await widget.source.temporaryPassword(p['id'] as int);
       if (!mounted) return;
+      setState(() => _makingPassword = false);
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -228,6 +242,8 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
       if (mounted) {
         setState(() => _passwordError = 'No password was made. Check your internet connection and try again.');
       }
+    } finally {
+      if (mounted && _makingPassword) setState(() => _makingPassword = false);
     }
   }
 
@@ -275,9 +291,21 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
         if (_busy) const PageLoading(),
         if (results != null && !_busy)
           SectionCard(
-            title: results.isEmpty ? 'No patient found' : '${results.length} found',
+            title: results.isEmpty
+                ? 'No patient found'
+                : results.length >= _shown
+                ? 'The first $_shown found'
+                : '${results.length} found',
             children: [
               if (results.isEmpty) Text('Try another spelling, or a shorter part of the name.', style: text.bodyLarge),
+              if (results.length >= _shown)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'There may be more. Type more of the name, or the patient number, to find the right one.',
+                    style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ),
               for (final p in results)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -331,11 +359,13 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: () => _temporaryPassword(p),
-              icon: const Icon(Icons.key_outlined),
-              label: const Text('Give a temporary password'),
-            ),
+            child: _makingPassword
+                ? const SavingLine(label: 'Making a temporary password…')
+                : OutlinedButton.icon(
+                    onPressed: () => _temporaryPassword(p),
+                    icon: const Icon(Icons.key_outlined),
+                    label: const Text('Give a temporary password'),
+                  ),
           ),
           if (_passwordError != null) ...[const SizedBox(height: 8), AppNotice(_passwordError!)],
         ],

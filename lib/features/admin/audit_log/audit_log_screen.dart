@@ -252,10 +252,14 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     return AdminPage(
       source: widget.source,
       title: 'Audit log',
-      subtitle: 'Who changed what, and when. Read-only. Newest first.',
+      subtitle:
+          'Who changed what, and when. Read-only. Newest first. For one patient, open them on Patient records '
+          'and use See who changed this record.',
       children: [
         SectionCard(
           title: 'Filters',
+          // Three short rows: what, when, then the buttons. A row never breaks in the middle on a laptop,
+          // so Apply does not end up alone under one date box.
           children: [
             Wrap(
               spacing: 12,
@@ -298,8 +302,16 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                     onSubmitted: (_) => _apply(),
                   ),
                 ),
-                _dateBox(_from, 'From'),
-                _dateBox(_to, 'To'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(spacing: 12, runSpacing: 12, children: [_dateBox(_from, 'From'), _dateBox(_to, 'To')]),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
                 FilledButton(onPressed: _apply, child: const Text('Apply')),
                 if (_filtered) TextButton(onPressed: _clearFilters, child: const Text('Clear filters')),
               ],

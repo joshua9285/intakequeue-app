@@ -102,18 +102,30 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
     final picked = <String>{};
     var saving = false;
     String? error;
-    var copied = 0;
+    // The days copied in full, kept across a retry so each is counted once.
+    final copied = <String>{};
     Future<void> write() async {
-      // Read again, so a retry after a failure does not copy a day twice.
+      // Read again, so a retry after a failure neither copies a day twice nor skips a day whose schedule was
+      // saved but whose slots were not: that day gets its slots now.
       final now = await widget.source.rows('service_schedules');
-      for (final day in picked.where((d) => !taken(now, d))) {
-        final copy = await widget.source.insertReturning('service_schedules', {
-          for (final k in ['service_id', 'starts_at', 'ends_at', 'walk_in_capacity', 'effective_from', 'effective_to'])
-            k: schedule[k],
-          'is_active': schedule['is_active'],
-          'weekday': int.parse(day),
-        });
-        if (slots.isNotEmpty) {
+      final nowSlots = slots.isEmpty ? const <DbRow>[] : await widget.source.rows('schedule_slots');
+      for (final day in picked.where((d) => !copied.contains(d))) {
+        final copy =
+            now.where((o) => taken([o], day)).firstOrNull ??
+            await widget.source.insertReturning('service_schedules', {
+              for (final k in [
+                'service_id',
+                'starts_at',
+                'ends_at',
+                'walk_in_capacity',
+                'effective_from',
+                'effective_to',
+              ])
+                k: schedule[k],
+              'is_active': schedule['is_active'],
+              'weekday': int.parse(day),
+            });
+        if (slots.isNotEmpty && !nowSlots.any((s) => '${s['schedule_id']}' == '${copy['id']}')) {
           await widget.source.insertAll('schedule_slots', [
             for (final s in slots)
               {
@@ -125,7 +137,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
               },
           ]);
         }
-        copied++;
+        copied.add(day);
       }
     }
 
@@ -203,8 +215,9 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
       ),
     );
     // A failure part-way still copied some days, so the tables are reloaded either way.
-    if (ok == true || copied > 0) {
-      await _afterBulk(reload, 'Copied to $copied ${copied == 1 ? 'day' : 'days'}.');
+    if (ok == true || copied.isNotEmpty) {
+      final n = copied.length;
+      await _afterBulk(reload, 'Copied to $n ${n == 1 ? 'day' : 'days'}.');
     }
   }
 
@@ -267,6 +280,129 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
       },
     );
     if (saved != null) await _afterBulk(reload, 'Made $made ${made == 1 ? 'slot' : 'slots'}.');
+  }
+
+  /// "Open 8:00 AM to 5:00 PM, lunch 12:00 PM to 1:00 PM" or "Closed", for one row of RHU hours.
+  String _hoursText(DbRow? h) {
+    if (h == null) return 'Not set yet';
+    if (h['is_open'] != true) return 'Closed';
+    final lunch = h['lunch_start'] == null ? '' : ', lunch ${_clock(h['lunch_start'])} to ${_clock(h['lunch_end'])}';
+    return 'Open ${_clock(h['opens_at'])} to ${_clock(h['closes_at'])}$lunch';
+  }
+
+  /// Gives other weekdays the same hours as [day]: Monday to Friday is one form, not five. Saving the same
+  /// hours twice changes nothing, so a retry after a failure is safe. Closing days warns about bookings first.
+  Future<void> _copyHours(DbRow day, Future<void> Function() reload) async {
+    final all = lookups!['rhu_hours']!;
+    final picked = <String>{};
+    var saving = false;
+    String? error;
+    DbRow hoursFor(String d) => {
+      for (final k in ['is_open', 'opens_at', 'closes_at', 'lunch_start', 'lunch_end']) k: day[k],
+      'weekday': int.parse(d),
+    };
+    Future<void> write() async {
+      final now = await widget.source.rows('rhu_hours');
+      for (final d in picked) {
+        final values = hoursFor(d);
+        if (now.any((h) => '${h['weekday']}' == d)) {
+          await widget.source.update('rhu_hours', {'weekday': int.parse(d)}, values);
+        } else {
+          await widget.source.insert('rhu_hours', values);
+        }
+      }
+    }
+
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => EscapeCloses(
+        hasChanges: () => picked.isNotEmpty,
+        child: StatefulBuilder(
+          builder: (c, set) => AlertDialog(
+            title: Text('Copy the hours of ${_day(day['weekday'])}'),
+            content: SizedBox(
+              width: 420,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('${_hoursText(day)}. The days picked get these hours in place of their own.'),
+                    const SizedBox(height: 8),
+                    for (final (d, name) in _weekdays)
+                      if (d != '${day['weekday']}')
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: picked.contains(d),
+                          title: Text(name),
+                          subtitle: Text('Now: ${_hoursText(all.where((h) => '${h['weekday']}' == d).firstOrNull)}'),
+                          onChanged: saving ? null : (v) => set(() => v == true ? picked.add(d) : picked.remove(d)),
+                        ),
+                    if (error != null) ...[const SizedBox(height: 12), AppNotice(error!)],
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: saving ? null : () => Navigator.pop(c, false), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: picked.isEmpty || saving
+                    ? null
+                    : () async {
+                        set(() {
+                          saving = true;
+                          error = null;
+                        });
+                        try {
+                          final warning = await rescheduleWarningForAll(widget.source, 'rhu_hours', [
+                            for (final d in picked) hoursFor(d),
+                          ]);
+                          if (warning != null && c.mounted) {
+                            final go = await confirmAction(
+                              c,
+                              'Bookings will need a new time',
+                              warning,
+                              yes: 'Save anyway',
+                              no: 'Go back',
+                            );
+                            if (!go) {
+                              if (c.mounted) set(() => saving = false);
+                              return;
+                            }
+                          }
+                          await write();
+                          if (c.mounted) Navigator.pop(c, true);
+                        } catch (e) {
+                          if (c.mounted) {
+                            set(() {
+                              saving = false;
+                              error = e is AdminException ? e.message : notSavedOffline;
+                            });
+                          }
+                        }
+                      },
+                child: Text(
+                  saving
+                      ? 'Saving…'
+                      : picked.isEmpty
+                      ? 'Copy'
+                      : 'Copy to ${picked.length} ${picked.length == 1 ? 'day' : 'days'}',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (ok == true && mounted) {
+      final n = picked.length;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Hours copied to $n ${n == 1 ? 'day' : 'days'}.')));
+      await reload();
+      await loadLookups();
+      _changed();
+    }
   }
 
   /// "General Consultation, Monday 8:00 AM to 4:00 PM"
@@ -373,33 +509,12 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             warnBeforeSave: rescheduleWarningFor(src, 'service_schedules'),
             // One "More" menu, so the table keeps its columns in view on a laptop.
             extraActions: (r, reload) => [
-              PopupMenuButton<void Function()>(
+              RowMenu(
                 tooltip: 'More for ${_scheduleName(r['id'])}',
-                onSelected: (action) => action(),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: () => _copyToDays(r, reload),
-                    child: const ListTile(leading: Icon(Icons.content_copy), title: Text('Copy to days')),
-                  ),
-                  PopupMenuItem(
-                    value: () => _makeSlots(r, reload),
-                    child: const ListTile(leading: Icon(Icons.view_agenda_outlined), title: Text('Make slots')),
-                  ),
+                items: [
+                  (Icons.content_copy, 'Copy to days', () => _copyToDays(r, reload)),
+                  (Icons.view_agenda_outlined, 'Make slots', () => _makeSlots(r, reload)),
                 ],
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'More',
-                        style: Theme.of(context).textTheme.labelLarge
-                            ?.copyWith(color: Theme.of(context).colorScheme.primary),
-                      ),
-                      Icon(Icons.arrow_drop_down, color: Theme.of(context).colorScheme.primary),
-                    ],
-                  ),
-                ),
               ),
             ],
             itemName: (r) => _scheduleName(r['id']),
@@ -410,14 +525,15 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
                     : null),
             columns: [
               RecordColumn('Service', (r) => nameIn(lookups!['services']!, 'service_id', r['service_id'])),
-              RecordColumn('Day', (r) => _day(r['weekday'])),
-              RecordColumn('From', (r) => _clock(r['starts_at'])),
-              RecordColumn('To', (r) => _clock(r['ends_at'])),
+              RecordColumn('Day', (r) => _day(r['weekday']), sortBy: (r) => r['weekday']),
+              RecordColumn('From', (r) => _clock(r['starts_at']), sortBy: (r) => shortTime(r['starts_at'])),
+              RecordColumn('To', (r) => _clock(r['ends_at']), sortBy: (r) => shortTime(r['ends_at'])),
               RecordColumn('Walk-ins a day', (r) => '${r['walk_in_capacity']}'),
               RecordColumn(
                 'Effective',
                 (r) =>
                     '${_date(r['effective_from'])}${r['effective_to'] == null ? '' : ' to ${_date(r['effective_to'])}'}',
+                sortBy: (r) => '${r['effective_from']}',
               ),
               RecordColumn('Active', (r) => r['is_active'] == true ? 'Yes' : 'No'),
             ],
@@ -471,8 +587,8 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             check: _checkSlot,
             columns: [
               RecordColumn('Schedule', (r) => _scheduleName(r['schedule_id'])),
-              RecordColumn('From', (r) => _clock(r['starts_at'])),
-              RecordColumn('To', (r) => _clock(r['ends_at'])),
+              RecordColumn('From', (r) => _clock(r['starts_at']), sortBy: (r) => shortTime(r['starts_at'])),
+              RecordColumn('To', (r) => _clock(r['ends_at']), sortBy: (r) => shortTime(r['ends_at'])),
               RecordColumn('Online places', (r) => '${r['online_capacity']}'),
               RecordColumn('Active', (r) => r['is_active'] == true ? 'Yes' : 'No'),
             ],
@@ -484,6 +600,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
                 kind: FieldKind.choice,
                 required: true,
                 lockedWhenEditing: true,
+                lockedNote: 'To put a slot on another schedule, delete it and add a new one there.',
                 choices: [for (final s in lookups!['service_schedules']!) ('${s['id']}', _scheduleName(s['id']))],
               ),
               const FieldSpec('starts_at', 'Starts at', kind: FieldKind.time, required: true),
@@ -519,7 +636,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
                 : null,
             columns: [
               RecordColumn('Slot', (r) => _slotName(r['slot_id'])),
-              RecordColumn('Date', (r) => _date(r['slot_date'])),
+              RecordColumn('Date', (r) => _date(r['slot_date']), sortBy: (r) => '${r['slot_date']}'),
               RecordColumn('Slot is', (r) => r['is_open'] == true ? 'Open' : 'Closed'),
               RecordColumn('Online places', (r) => r['online_capacity'] == null ? 'Usual' : '${r['online_capacity']}'),
               RecordColumn('Reason', (r) => '${r['reason']}'),
@@ -533,9 +650,17 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
                 kind: FieldKind.choice,
                 required: true,
                 lockedWhenEditing: true,
+                lockedNote: 'For another slot or date, delete this change and add a new one.',
                 choices: [for (final s in lookups!['schedule_slots']!) ('${s['id']}', _slotName(s['id']))],
               ),
-              const FieldSpec('slot_date', 'Date', kind: FieldKind.date, required: true, lockedWhenEditing: true),
+              const FieldSpec(
+                'slot_date',
+                'Date',
+                kind: FieldKind.date,
+                required: true,
+                lockedWhenEditing: true,
+                lockedNote: 'For another slot or date, delete this change and add a new one.',
+              ),
               const FieldSpec('is_open', 'Slot stays open on this date', kind: FieldKind.flag),
               const FieldSpec(
                 'online_capacity',
@@ -555,15 +680,28 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             keyColumns: const ['weekday'],
             orderBy: const ['weekday'],
             addLabel: 'Set hours for a day',
-            note: 'Opening hours for each weekday. Closed days are greyed out for patients booking online.',
+            note:
+                'Opening hours for each weekday. Closed days are greyed out for patients booking online. '
+                'Set one day, then More, Copy hours to days for the rest of the week.',
+            extraActions: (r, reload) => [
+              RowMenu(
+                tooltip: 'More for ${_day(r['weekday'])}',
+                items: [(Icons.content_copy, 'Copy hours to days', () => _copyHours(r, reload))],
+              ),
+            ],
             columns: [
-              RecordColumn('Day', (r) => _day(r['weekday'])),
-              RecordColumn('Open', (r) => r['is_open'] == true ? 'Yes' : 'Closed'),
-              RecordColumn('Opens', (r) => _clock(r['opens_at'])),
-              RecordColumn('Closes', (r) => _clock(r['closes_at'])),
+              RecordColumn('Day', (r) => _day(r['weekday']), sortBy: (r) => r['weekday']),
+              RecordColumn('Open', (r) => yesNo(r['is_open'])),
+              RecordColumn('Opens', (r) => _clock(r['opens_at']), sortBy: (r) => shortTime(r['opens_at']).nullIfBlank),
+              RecordColumn(
+                'Closes',
+                (r) => _clock(r['closes_at']),
+                sortBy: (r) => shortTime(r['closes_at']).nullIfBlank,
+              ),
               RecordColumn(
                 'Lunch',
                 (r) => r['lunch_start'] == null ? '' : '${_clock(r['lunch_start'])} to ${_clock(r['lunch_end'])}',
+                sortBy: (r) => shortTime(r['lunch_start']).nullIfBlank,
               ),
             ],
             initialForAdd: () => {'is_open': true},
@@ -577,14 +715,21 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
                 kind: FieldKind.choice,
                 required: true,
                 lockedWhenEditing: true,
+                lockedNote: 'Each day has its own row. Edit that day instead.',
                 numericChoice: true,
                 choices: _weekdays,
               ),
               const FieldSpec('is_open', 'Open on this day', kind: FieldKind.flag),
-              const FieldSpec('opens_at', 'Opens', kind: FieldKind.time),
-              const FieldSpec('closes_at', 'Closes', kind: FieldKind.time),
-              const FieldSpec('lunch_start', 'Lunch starts', kind: FieldKind.time),
-              const FieldSpec('lunch_end', 'Lunch ends', kind: FieldKind.time),
+              // A closed day has no hours, so they are asked only for an open one.
+              const FieldSpec('opens_at', 'Opens', kind: FieldKind.time, shownWhen: ('is_open', true)),
+              const FieldSpec('closes_at', 'Closes', kind: FieldKind.time, shownWhen: ('is_open', true)),
+              const FieldSpec(
+                'lunch_start',
+                'Lunch starts (optional)',
+                kind: FieldKind.time,
+                shownWhen: ('is_open', true),
+              ),
+              const FieldSpec('lunch_end', 'Lunch ends (optional)', kind: FieldKind.time, shownWhen: ('is_open', true)),
             ],
           ),
           RecordSection(
@@ -605,7 +750,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
                 'on ${_date(r['exception_date'])}',
             check: _checkClosure,
             columns: [
-              RecordColumn('Date', (r) => _date(r['exception_date'])),
+              RecordColumn('Date', (r) => _date(r['exception_date']), sortBy: (r) => '${r['exception_date']}'),
               RecordColumn(
                 'Type',
                 (r) => _types.where((t) => t.$1 == r['exception_type']).firstOrNull?.$2 ?? '${r['exception_type']}',
@@ -619,6 +764,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
               RecordColumn(
                 'Hours',
                 (r) => r['opens_at'] == null ? '' : '${_clock(r['opens_at'])} to ${_clock(r['closes_at'])}',
+                sortBy: (r) => shortTime(r['opens_at']).nullIfBlank,
               ),
               RecordColumn('Reason', (r) => '${r['reason']}'),
             ],
@@ -627,13 +773,25 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
               const FieldSpec('exception_type', 'Type', kind: FieldKind.choice, required: true, choices: _types),
               FieldSpec(
                 'service_id',
-                'Service (empty = whole RHU)',
+                'Applies to',
                 kind: FieldKind.choice,
+                emptyChoice: 'Whole RHU',
                 choices: choicesFrom('services', 'service_id'),
-                helper: 'Required for Service suspended.',
+                helper: 'Whole RHU, or one service. Service suspended needs the service.',
               ),
-              const FieldSpec('opens_at', 'Opens (special hours only)', kind: FieldKind.time),
-              const FieldSpec('closes_at', 'Closes (special hours only)', kind: FieldKind.time),
+              // Hours only mean something for Special hours, so they appear only then.
+              const FieldSpec(
+                'opens_at',
+                'Opens',
+                kind: FieldKind.time,
+                shownWhen: ('exception_type', 'special_hours'),
+              ),
+              const FieldSpec(
+                'closes_at',
+                'Closes',
+                kind: FieldKind.time,
+                shownWhen: ('exception_type', 'special_hours'),
+              ),
               const FieldSpec('reason', 'Reason', required: true, kind: FieldKind.multiline),
             ],
           ),
@@ -769,4 +927,9 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
 String rhuDateText() {
   final t = DateTime.now().toUtc().add(const Duration(hours: 8));
   return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+}
+
+extension on String {
+  /// Null for an empty time, so rows without one sort last.
+  String? get nullIfBlank => isEmpty ? null : this;
 }

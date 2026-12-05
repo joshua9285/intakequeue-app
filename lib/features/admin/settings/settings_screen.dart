@@ -90,6 +90,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           choices: confirmationChoices,
         ),
       ],
+      check: (v, _) => _clash('${row['setting_key']}', _number(v['value'])),
       onSave: (v) {
         final raw = v['value'];
         // Keep the type the setting already has: yes/no, a number, or words.
@@ -106,6 +107,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _load();
   }
 
+  /// The value of another setting, as a number, or null when it is not set.
+  num? _valueOf(String key) {
+    final v = _rows?.where((r) => r['setting_key'] == key).firstOrNull?['setting_value'];
+    return v is num ? v : num.tryParse('${v ?? ''}');
+  }
+
+  /// Rules that must fit together. A late patient keeps the booked place for the grace period, and becomes a
+  /// no-show after the cutoff (supabase/migrations/20261204000000_queue_and_booking_gaps.sql), so the grace
+  /// period cannot be longer than the cutoff: the patient would be a no-show while still allowed to be late.
+  (String, String)? _clash(String key, Object? value) {
+    if (value is! num) return null;
+    if (key == 'late_grace_minutes') {
+      final cutoff = _valueOf('no_show_cutoff_minutes');
+      if (cutoff != null && value > cutoff) {
+        return (
+          'value',
+          'Cannot be more than the No-show cutoff ($cutoff minutes), or a late patient becomes a no-show while still within the grace period',
+        );
+      }
+    }
+    if (key == 'no_show_cutoff_minutes') {
+      final grace = _valueOf('late_grace_minutes');
+      if (grace != null && value < grace) {
+        return (
+          'value',
+          'Cannot be less than the Grace period for late patients ($grace minutes), or a late patient becomes a no-show while still within the grace period',
+        );
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final rows = _rows;
@@ -114,7 +147,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return AdminPage(
       source: widget.source,
       title: 'Settings',
-      subtitle: 'RHU rules that stay editable until RHU Luisiana confirms them. Every change is kept in the Audit log.',
+      subtitle: 'The RHU rules the system follows, like how far ahead patients may book. Every change is kept in the Audit log.',
       children: [
         if (_error != null)
           PageError(_error!, onRetry: _load)
@@ -157,37 +190,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
 extension on _SettingsScreenState {
   String _title(Map<String, dynamic> r) => settingTitle(r['setting_key']);
 
-  /// One rule. The value and the Edit button sit beside the text on a wide screen and under it on a phone
-  /// or with large text, where a side-by-side tile would run out of room (WCAG 1.4.4).
+  /// One rule. Edit comes first, as in the Actions column of the admin tables, and names the rule for screen
+  /// readers. The value sits on the right on a wide screen, and under the text on a phone or with large text,
+  /// where a side-by-side row would run out of room (WCAG 1.4.4).
   Widget _ruleTile(BuildContext context, Map<String, dynamic> r, TextTheme text, ColorScheme scheme) {
     final stacked = MediaQuery.sizeOf(context).width < 700 || MediaQuery.textScalerOf(context).scale(16) > 20;
-    final controls = Wrap(
-      spacing: 12,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    final edit = Tooltip(
+      message: 'Edit ${_title(r)}',
+      child: TextButton.icon(
+        onPressed: () => _edit(r),
+        icon: const Icon(Icons.edit_outlined, size: 20),
+        label: const Text('Edit'),
+      ),
+    );
+    final value = Text(_withUnit(r['setting_key'], r['setting_value']), style: text.titleMedium);
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(_withUnit(r['setting_key'], r['setting_value']), style: text.titleMedium),
-        // The same Edit as in the admin tables, naming the rule for screen readers.
-        Tooltip(
-          message: 'Edit ${_title(r)}',
-          child: TextButton.icon(
-            onPressed: () => _edit(r),
-            icon: const Icon(Icons.edit_outlined, size: 20),
-            label: const Text('Edit'),
-          ),
-        ),
+        Text(_title(r), style: text.titleMedium),
+        Text('${r['description']}', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+        if (stacked) ...[const SizedBox(height: 4), value],
       ],
     );
-    final detail = Text('${r['description']}', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant));
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(_title(r), style: text.titleMedium),
-      subtitle: stacked
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [detail, const SizedBox(height: 8), controls],
-            )
-          : detail,
-      trailing: stacked ? null : controls,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          edit,
+          const SizedBox(width: 12),
+          Expanded(child: words),
+          if (!stacked) ...[const SizedBox(width: 16), value],
+        ],
+      ),
     );
   }
 }

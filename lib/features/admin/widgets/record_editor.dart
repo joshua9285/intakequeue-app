@@ -27,6 +27,9 @@ class FieldSpec {
     this.initial,
     this.lockedWhenEditing = false,
     this.numericChoice = false,
+    this.emptyChoice,
+    this.lockedNote,
+    this.shownWhen,
   });
 
   /// A small heading that groups the fields after it in a long form, like "Booking". Not saved.
@@ -42,7 +45,10 @@ class FieldSpec {
       max = null,
       initial = null,
       lockedWhenEditing = false,
-      numericChoice = false;
+      numericChoice = false,
+      emptyChoice = null,
+      lockedNote = null,
+      shownWhen = null;
 
   /// Column name.
   final String key;
@@ -65,6 +71,17 @@ class FieldSpec {
 
   /// For [FieldKind.choice] whose database column is a number (a weekday, an id).
   final bool numericChoice;
+
+  /// For an optional [FieldKind.choice]: the words for "nothing picked", like "Whole RHU". It is the first
+  /// choice, so a value picked by mistake can be taken back. "None" when not given.
+  final String? emptyChoice;
+
+  /// For a field locked when editing: why, and what to do instead, like "Delete the step and add a new one".
+  final String? lockedNote;
+
+  /// Shown only while another field of the form has this value, like the hours of a Special hours closure.
+  /// A hidden field is saved as empty.
+  final (String field, Object value)? shownWhen;
 }
 
 /// "08:00:00" -> "08:00", so a database time fits a time input.
@@ -250,6 +267,10 @@ class _RecordDialogState extends State<_RecordDialog> {
     final out = <String, dynamic>{};
     for (final f in widget.fields) {
       if (f.kind == FieldKind.heading || (_editing && f.lockedWhenEditing)) continue;
+      if (!_shown(f)) {
+        out[f.key] = null;
+        continue;
+      }
       switch (f.kind) {
         case FieldKind.flag:
           out[f.key] = _picked[f.key] == true;
@@ -344,7 +365,8 @@ class _RecordDialogState extends State<_RecordDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final f in widget.fields) ...[_field(f), const SizedBox(height: 14)],
+                  for (final f in widget.fields)
+                    if (_shown(f)) ...[_field(f), const SizedBox(height: 14)],
                   // As on the patient site: a failed save stays in view, in a box a screen reader reads out.
                   if (_error != null) AppNotice(_error!),
                 ],
@@ -359,6 +381,19 @@ class _RecordDialogState extends State<_RecordDialog> {
       ),
     );
   }
+
+  /// False while the field [FieldSpec.shownWhen] names has another value.
+  bool _shown(FieldSpec f) {
+    final when = f.shownWhen;
+    if (when == null) return true;
+    final (key, value) = when;
+    final now = _picked.containsKey(key) ? _picked[key] : _text[key]?.text;
+    return now == value;
+  }
+
+  /// The line under a field. A locked field says why it cannot change, instead of its "how to fill in" help.
+  String? _helperOf(FieldSpec f, bool locked) =>
+      locked ? (f.lockedNote ?? 'It cannot be changed once saved.') : f.helper;
 
   Widget _field(FieldSpec f) {
     final locked = _editing && f.lockedWhenEditing;
@@ -381,16 +416,20 @@ class _RecordDialogState extends State<_RecordDialog> {
           subtitle: f.helper == null ? null : Text(f.helper!),
         );
       case FieldKind.choice:
-        // The helper wraps in full under the field, as on the patient site.
+        // An optional choice starts with "nothing picked" (''), so a pick can be taken back.
+        final optional = !f.required;
+        // The helper wraps in full under the field, as on the patient site. A locked choice is greyed out
+        // and does not open, like a locked text field, so it never looks changed when it was not.
         return AppDropdown<String>(
           label: f.required ? '${f.label} *' : f.label,
-          value: _picked[f.key] as String?,
-          items: f.choices,
-          helper: f.helper,
-          onChanged: (v) {
-            _picked[f.key] = v;
+          value: (_picked[f.key] as String?) ?? (optional ? '' : null),
+          items: [if (optional) ('', f.emptyChoice ?? 'None'), ...f.choices],
+          helper: _helperOf(f, locked),
+          enabled: !locked,
+          onChanged: (v) => setState(() {
+            _picked[f.key] = v == null || v.isEmpty ? null : v;
             _changed = true;
-          },
+          }),
           validator: (v) => f.required && v == null ? '${f.label}: choose one' : _crossErrors[f.key],
         );
       default:
@@ -409,7 +448,7 @@ class _RecordDialogState extends State<_RecordDialog> {
             // A typed time or date is read back the way the tables show it ("13:30" -> "1:30 PM").
             helperText: [
               ?_readout(f),
-              ?(f.helper ??
+              ?(_helperOf(f, locked) ??
                   switch (f.kind) {
                     FieldKind.time => 'Pick a time, or type it as HH:MM (24-hour)',
                     FieldKind.date => 'Pick a date, or type it as YYYY-MM-DD',
@@ -487,13 +526,17 @@ class SavingLine extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-      const SizedBox(width: 10),
-      Text(label, style: Theme.of(context).textTheme.bodyLarge),
-    ],
+  Widget build(BuildContext context) => Semantics(
+    // Read out when it appears, so a screen-reader user knows the click was taken and is being saved.
+    liveRegion: true,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const ExcludeSemantics(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+        const SizedBox(width: 10),
+        Text(label, style: Theme.of(context).textTheme.bodyLarge),
+      ],
+    ),
   );
 }
 
@@ -535,9 +578,55 @@ Future<bool> confirmAction(
 
 /// One column of a [RecordSection].
 class RecordColumn {
-  const RecordColumn(this.label, this.cell);
+  const RecordColumn(this.label, this.cell, {this.sortBy});
   final String label;
   final String Function(DbRow row) cell;
+
+  /// What the column sorts by when it is not the words shown, like the date behind "25 Dec 2026" or the
+  /// weekday number behind "Monday". Without it the cell is sorted as a number, or else A to Z.
+  final Object? Function(DbRow row)? sortBy;
+
+  /// Orders two rows by this column. Empty values go last.
+  int compare(DbRow a, DbRow b) {
+    Object? key(DbRow r) {
+      if (sortBy != null) return sortBy!(r);
+      final text = cell(r).trim();
+      return num.tryParse(text) ?? (text.isEmpty ? null : text.toLowerCase());
+    }
+
+    final x = key(a), y = key(b);
+    if (x == null || y == null) return x == y ? 0 : (x == null ? 1 : -1);
+    if (x is num && y is num) return x.compareTo(y);
+    if (x is num || y is num) return x is num ? -1 : 1;
+    return '$x'.compareTo('$y');
+  }
+}
+
+/// A "More" button that opens a short menu of row actions, styled like the Edit next to it.
+class RowMenu extends StatelessWidget {
+  const RowMenu({super.key, required this.tooltip, required this.items});
+
+  /// Names the row for screen readers, like "More for General Consultation, Monday 8:00 AM".
+  final String tooltip;
+
+  /// (icon, words, action) for each menu entry.
+  final List<(IconData, String, VoidCallback)> items;
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    menuChildren: [
+      for (final (icon, words, action) in items)
+        MenuItemButton(leadingIcon: Icon(icon), onPressed: action, child: Text(words)),
+    ],
+    builder: (context, menu, _) => Tooltip(
+      message: tooltip,
+      child: TextButton.icon(
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        icon: const Icon(Icons.expand_more, size: 20),
+        label: const Text('More'),
+      ),
+    ),
+  );
 }
 
 /// A titled table of one configuration table with Add, Edit and (optionally) Delete.
@@ -568,6 +657,8 @@ class RecordSection extends StatefulWidget {
     this.warnBeforeSave,
     this.deleteNote,
     this.autoKey,
+    this.sortable = true,
+    this.emptyAction,
   });
 
   final AdminSource source;
@@ -622,6 +713,12 @@ class RecordSection extends StatefulWidget {
   /// and the rows there are. The code field is then optional, so nobody has to invent a database key.
   final String Function(DbRow values, List<DbRow> rows)? autoKey;
 
+  /// False when the order of the rows means something, like the steps of a route: the headers then do not sort.
+  final bool sortable;
+
+  /// Shown under [emptyText] when there are no rows yet, like "Copy the steps of another service".
+  final Widget? emptyAction;
+
   @override
   State<RecordSection> createState() => RecordSectionState();
 }
@@ -642,6 +739,21 @@ class RecordSectionState extends State<RecordSection> {
   /// A list longer than this gets a filter box, like the 24 barangays.
   static const _filterFrom = 10;
 
+  /// The column the admin sorted by (an index into [RecordSection.columns]), or null for the page's own order.
+  int? _sortColumn;
+  bool _ascending = true;
+
+  /// The name of the row being deleted. Every button of the table waits until it is done.
+  String? _deleting;
+
+  /// The rows in the order the admin picked by clicking a column header.
+  List<DbRow> _sorted(List<DbRow> rows) {
+    final i = _sortColumn;
+    if (i == null) return rows;
+    final column = widget.columns[i];
+    return [...rows]..sort((a, b) => _ascending ? column.compare(a, b) : column.compare(b, a));
+  }
+
   @override
   void dispose() {
     _sideways.dispose();
@@ -655,12 +767,22 @@ class RecordSectionState extends State<RecordSection> {
     // Tighter than the default so the Actions column fits in the card on a laptop.
     columnSpacing: 28,
     horizontalMargin: 16,
+    // A click on a column header sorts by it; a second click turns the order around.
+    sortColumnIndex: _sortColumn == null ? null : _sortColumn! + 1,
+    sortAscending: _ascending,
     columns: [
       const DataColumn(label: Text('Actions')),
       for (final (i, c) in widget.columns.indexed)
         DataColumn(
           label: Text(c.label),
+          tooltip: widget.sortable ? 'Sort by ${c.label}' : null,
           columnWidth: i == widget.columns.length - 1 ? const IntrinsicColumnWidth(flex: 1) : null,
+          onSort: widget.sortable
+              ? (_, ascending) => setState(() {
+                  _ascending = _sortColumn == i ? !_ascending : true;
+                  _sortColumn = i;
+                })
+              : null,
         ),
     ],
     rows: [
@@ -675,7 +797,7 @@ class RecordSectionState extends State<RecordSection> {
                   Tooltip(
                     message: 'Edit ${_name(r)}',
                     child: TextButton.icon(
-                      onPressed: () => _edit(r),
+                      onPressed: _deleting == null ? () => _edit(r) : null,
                       icon: const Icon(Icons.edit_outlined, size: 20),
                       label: const Text('Edit'),
                     ),
@@ -685,7 +807,7 @@ class RecordSectionState extends State<RecordSection> {
                       message: 'Delete ${_name(r)}',
                       child: TextButton.icon(
                         style: TextButton.styleFrom(foregroundColor: scheme.error),
-                        onPressed: () => _delete(r),
+                        onPressed: _deleting == null ? () => _delete(r) : null,
                         icon: const Icon(Icons.delete_outline, size: 20),
                         label: const Text('Delete'),
                       ),
@@ -773,8 +895,11 @@ class RecordSectionState extends State<RecordSection> {
       yes: 'Delete',
       danger: true,
     );
-    if (!sure) return;
-    setState(() => _actionError = null);
+    if (!sure || !mounted) return;
+    setState(() {
+      _actionError = null;
+      _deleting = name;
+    });
     try {
       await widget.source.delete(widget.table, _key(row));
       if (!mounted) return;
@@ -786,6 +911,7 @@ class RecordSectionState extends State<RecordSection> {
     } catch (_) {
       if (mounted) setState(() => _actionError = 'Not deleted. Check your internet connection and try again.');
     }
+    if (mounted) setState(() => _deleting = null);
   }
 
   @override
@@ -812,9 +938,20 @@ class RecordSectionState extends State<RecordSection> {
         else if (rows.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(widget.emptyText, style: text.bodyLarge),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.emptyText, style: text.bodyLarge),
+                if (widget.emptyAction != null) ...[const SizedBox(height: 8), widget.emptyAction!],
+              ],
+            ),
           )
         else ...[
+          if (_deleting != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SavingLine(label: 'Deleting $_deleting…'),
+            ),
           if (widget.tracksRhuConfirmation)
             RhuConfirmationLine(
               rows: rows,
@@ -870,7 +1007,7 @@ class RecordSectionState extends State<RecordSection> {
                   padding: const EdgeInsets.only(bottom: 14),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minWidth: box.maxWidth),
-                    child: _table(_matching(rows), scheme),
+                    child: _table(_sorted(_matching(rows)), scheme),
                   ),
                 ),
               ),

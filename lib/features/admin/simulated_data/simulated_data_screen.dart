@@ -233,8 +233,10 @@ class _SimulatedDataScreenState extends State<SimulatedDataScreen> with LookupLo
           title: 'Paste weekly counts',
           children: [
             Text(
-              'Copy the rows from a spreadsheet or CSV file and paste them below. First line: '
-              'barangay,category,year,week,cases. Barangay and category must match the Lists page. Example:',
+              'Copy the rows from a spreadsheet or CSV file and paste them below. Five columns: the barangay, '
+              'the diagnosis category, the year, the week number (1 to 53) and the number of cases. The first line '
+              'names them exactly: barangay,category,year,week,cases. Barangay and category must match the Lists '
+              'page. A row looks like:',
               style: text.bodyLarge,
             ),
             const SizedBox(height: 6),

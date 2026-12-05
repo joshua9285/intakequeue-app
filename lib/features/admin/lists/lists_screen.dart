@@ -215,6 +215,7 @@ class _ListsScreenState extends State<ListsScreen> with LookupLoader {
                 'service_id',
                 'Suggested service',
                 kind: FieldKind.choice,
+                emptyChoice: 'Patient chooses',
                 choices: choicesFrom('services', 'service_id'),
               ),
               const FieldSpec(

@@ -89,7 +89,12 @@ String? rescheduleWarning(List<DbRow> marked) {
 }
 
 /// A [SaveWarning] for a form on [table]: reads the upcoming bookings and says which this save would mark.
-SaveWarning rescheduleWarningFor(AdminSource source, String table) => (values) async {
+SaveWarning rescheduleWarningFor(AdminSource source, String table) =>
+    (values) => rescheduleWarningForAll(source, table, [values]);
+
+/// The same for several rows saved at once, like one day's hours copied to other days. Each booking is
+/// counted once.
+Future<String?> rescheduleWarningForAll(AdminSource source, String table, List<DbRow> rows) async {
   final today = rhuDateText();
   final bookings = [
     for (final b in await source.rows('appointments', equals: const {'status': 'booked'}))
@@ -99,5 +104,8 @@ SaveWarning rescheduleWarningFor(AdminSource source, String table) => (values) a
   final needsSlots = table != 'services' && table != 'rhu_hours';
   final slots = needsSlots ? await source.rows('schedule_slots') : const <DbRow>[];
   final schedules = table == 'service_schedules' ? await source.rows('service_schedules') : const <DbRow>[];
-  return rescheduleWarning(bookingsMarkedBy(table, values, bookings: bookings, slots: slots, schedules: schedules));
-};
+  final marked = <DbRow>{
+    for (final v in rows) ...bookingsMarkedBy(table, v, bookings: bookings, slots: slots, schedules: schedules),
+  };
+  return rescheduleWarning(marked.toList());
+}

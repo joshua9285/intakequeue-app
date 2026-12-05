@@ -37,8 +37,11 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
   String? _error;
   bool _showClosed = false;
 
-  /// The request an erase is saving for; every button waits until it is done.
+  /// The request a save or a read is running for; every button waits until it is done.
   Object? _busy;
+
+  /// What the line beside the buttons says while [_busy]: "Saving…" or "Reading the record…".
+  String _busyLabel = 'Saving…';
 
   static const _types = {
     'withdraw_consent': 'Withdraw consent',
@@ -137,7 +140,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
     await _load();
   }
 
-  /// Completing a request replaces its note, so the identity check is kept in front of the new note.
+  /// Completing or declining a request replaces its note, so the identity check is kept in front of the new note.
   String? _withEarlierNote(DbRow r, Object? note) {
     final parts = [r['notes'], note].where((x) => x != null && '$x'.trim().isNotEmpty).map((x) => '$x'.trim());
     return parts.isEmpty ? null : parts.join(' ');
@@ -190,6 +193,12 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
   /// Gathers what an admin may read about the patient and shows it as a form that can be copied as text (RA 10173 access).
   Future<void> _viewCopy(DbRow r) async {
     final id = r['patient_id'] as Object;
+    // Six reads: the buttons wait and a line says it is reading, so a second click does not start it again.
+    setState(() {
+      _busy = r['id'];
+      _busyLabel = 'Reading the record…';
+      _actionError = null;
+    });
     try {
       // A person registered twice and linked: the copy covers every record of that person.
       final asked = await widget.source.rows('patients', equals: {'id': id}, limit: 1);
@@ -224,6 +233,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
         preparedAt: DateTime.now(),
       );
       if (!mounted) return;
+      setState(() => _busy = null);
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -249,6 +259,9 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
       if (mounted) _failed(e.message);
     } catch (_) {
       if (mounted) _failed('The record could not be read. Check your internet connection.');
+    } finally {
+      // Also after "could not be found", which returns early.
+      if (mounted && _busy == r['id']) setState(() => _busy = null);
     }
   }
 
@@ -266,8 +279,12 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
           helper: 'The patient or guardian is told in person.',
         ),
       ],
-      onSave: (v) =>
-          widget.source.update('data_privacy_requests', {'id': r['id']}, {'status': 'rejected', 'notes': v['note']}),
+      // The reason goes after the identity check, which stays on the card as with Complete.
+      onSave: (v) => widget.source.update(
+        'data_privacy_requests',
+        {'id': r['id']},
+        {'status': 'rejected', 'notes': _withEarlierNote(r, v['note'])},
+      ),
     );
     if (v != null) await _saved('Request declined.');
   }
@@ -276,6 +293,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
   Future<void> _save(DbRow r, Future<void> Function() action, String done) async {
     setState(() {
       _busy = r['id'];
+      _busyLabel = 'Saving…';
       _actionError = null;
     });
     try {
@@ -389,7 +407,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
                   label: const Text('Open patient record'),
                 ),
               OutlinedButton(onPressed: when(() => _decline(r)), child: const Text('Decline with a note')),
-              if (_busy == r['id']) const SavingLine(),
+              if (_busy == r['id']) SavingLine(label: _busyLabel),
             ],
           ),
         ],

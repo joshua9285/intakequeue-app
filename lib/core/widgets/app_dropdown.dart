@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../i18n/language.dart';
 
 /// The one dropdown of the app. Its look is in AppTheme (dropdownMenuTheme).
@@ -11,7 +12,11 @@ class AppDropdown<T> extends StatelessWidget {
     this.value,
     this.validator,
     this.helper,
+    this.enabled = true,
   });
+
+  /// False for a value that cannot change here: the field is greyed out and does not open, like a locked text field.
+  final bool enabled;
 
   final String label;
 
@@ -28,6 +33,7 @@ class AppDropdown<T> extends StatelessWidget {
     final scheme = theme.colorScheme;
     final field = DropdownMenuFormField<T>(
       initialSelection: value,
+      enabled: enabled,
       label: Text(context.tr(label)),
       expandedInsets: EdgeInsets.zero,
       menuHeight: 340,

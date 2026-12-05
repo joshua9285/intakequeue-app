@@ -139,13 +139,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       write: (role, diagnosis, stations) async {
         await _repository.approve(a.id, role, canEnterDiagnosis: diagnosis);
         if (role != StaffRole.healthWorker || src == null) return;
-        for (final id in stations) {
-          await src.insert('staff_station_assignments', {
-            'staff_id': a.id,
-            'station_id': id,
-            'assigned_by': src.userId,
-          });
-        }
+        await _saveStations(src, a, stations);
       },
     );
     if (ok != null) await _saved('${a.name} can now log in as ${ok.label}.');
@@ -154,33 +148,62 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
   /// Changes the role of an approved account, in the same dialog as Approve.
   Future<void> _changeRole(StaffAccount a) async {
     final src = widget.source!;
-    final now = {...?_stationsOf[a.id]};
     final ok = await _roleDialog(
       a,
       title: 'Change role of ${a.name}',
       saveLabel: 'Save role',
       role: a.role,
       diagnosis: _canDiagnose[a.id] ?? false,
-      stations: now,
+      stations: {...?_stationsOf[a.id]},
       write: (role, diagnosis, stations) async {
         await src.update('staff_profiles', {'user_id': a.id}, {'role': role.dbValue, 'can_enter_diagnosis': diagnosis});
         // Stations belong to Health staff; another role keeps its history of them as it is.
         if (role != StaffRole.healthWorker) return;
-        await _saveStations(src, a, now, stations);
+        await _saveStations(src, a, stations);
       },
     );
     if (ok != null) await _saved('Role of ${a.name} saved.');
   }
 
   /// Adds the stations newly picked and ends the ones no longer picked. History is kept.
-  Future<void> _saveStations(AdminSource src, StaffAccount a, Set<String> now, Set<String> picked) async {
+  /// What is assigned now is read first, so a retry after a failure part-way only does what is still missing,
+  /// instead of adding a station twice and failing on it every time.
+  Future<void> _saveStations(AdminSource src, StaffAccount a, Set<String> picked) async {
+    final open = [
+      for (final r in await src.rows('staff_station_assignments', equals: {'staff_id': a.id}))
+        if (r['ended_at'] == null) r,
+    ];
+    final now = {for (final r in open) '${r['station_id']}'};
     for (final id in picked.difference(now)) {
       await src.insert('staff_station_assignments', {'staff_id': a.id, 'station_id': id, 'assigned_by': src.userId});
     }
-    for (final id in now.difference(picked)) {
-      await _endAssignment(src, a.id, id);
+    for (final r in open.where((r) => !picked.contains('${r['station_id']}'))) {
+      await src.update(
+        'staff_station_assignments',
+        {'id': r['id']},
+        {'ended_at': DateTime.now().toUtc().toIso8601String()},
+      );
     }
   }
+
+  /// True when two sets of stations differ, so Esc asks before throwing a swap away, not only a count change.
+  bool _differ(Set<String> a, Set<String> b) => a.length != b.length || !a.containsAll(b);
+
+  /// The station ticks of both station dialogs, with the same rule: Health staff need at least one.
+  List<Widget> _stationPicker(BuildContext c, Set<String> picked, void Function(void Function()) set, bool saving) => [
+    Text('Stations they work at', style: Theme.of(c).textTheme.titleSmall),
+    for (final st in _stations)
+      CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        value: picked.contains('${st['station_id']}'),
+        title: Text('${st['name']}'),
+        onChanged: saving
+            ? null
+            : (v) => set(() => v == true ? picked.add('${st['station_id']}') : picked.remove('${st['station_id']}')),
+      ),
+    if (_stations.isNotEmpty && picked.isEmpty)
+      Text('Pick at least one station, so their queue page is not empty.', style: Theme.of(c).textTheme.bodySmall),
+  ];
 
   /// The one dialog that sets a role, for Approve and Change role. It shows what the chosen role may open;
   /// the diagnosis tick and the stations only for Health staff, who need at least one station. Taking away
@@ -206,12 +229,11 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       context: context,
       barrierDismissible: false,
       builder: (c) => EscapeCloses(
-        hasChanges: () => chosen != role || diag != diagnosis || picked.length != stations.length,
+        hasChanges: () => chosen != role || diag != diagnosis || _differ(picked, stations),
         child: StatefulBuilder(
           builder: (c, set) {
             final health = chosen == StaffRole.healthWorker;
             final missingStation = health && stationsNeeded && picked.isEmpty;
-            final hint = Theme.of(c).textTheme.bodySmall;
             return AlertDialog(
               title: Text(title),
               content: SizedBox(
@@ -238,19 +260,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
                           title: const Text('May enter diagnosis categories'),
                         ),
                         const SizedBox(height: 8),
-                        Text('Stations they work at', style: Theme.of(c).textTheme.titleSmall),
-                        for (final st in _stations)
-                          CheckboxListTile(
-                            contentPadding: EdgeInsets.zero,
-                            value: picked.contains('${st['station_id']}'),
-                            title: Text('${st['name']}'),
-                            onChanged: (v) => set(
-                              () =>
-                                  v == true ? picked.add('${st['station_id']}') : picked.remove('${st['station_id']}'),
-                            ),
-                          ),
-                        if (missingStation)
-                          Text('Pick at least one station, so their queue page is not empty.', style: hint),
+                        ..._stationPicker(c, picked, set, saving),
                       ],
                       if (error != null) ...[const SizedBox(height: 12), AppNotice(error!)],
                     ],
@@ -319,39 +329,36 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
     final src = widget.source!;
     var saving = false;
     String? error;
-    Future<void> write() => _saveStations(src, a, now, picked);
+    Future<void> write() => _saveStations(src, a, picked);
 
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (c) => EscapeCloses(
+        hasChanges: () => _differ(picked, now),
         child: StatefulBuilder(
           builder: (c, set) => AlertDialog(
             title: Text('Stations of ${a.name}'),
             content: SizedBox(
               width: 400,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text('The queues this staff member may see.'),
-                  for (final st in _stations)
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: picked.contains('${st['station_id']}'),
-                      title: Text('${st['name']}'),
-                      onChanged: (v) => set(
-                        () => v == true ? picked.add('${st['station_id']}') : picked.remove('${st['station_id']}'),
-                      ),
-                    ),
-                  if (error != null) ...[const SizedBox(height: 12), AppNotice(error!)],
-                ],
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text('The queues this staff member may see.'),
+                    const SizedBox(height: 12),
+                    ..._stationPicker(c, picked, set, saving),
+                    if (error != null) ...[const SizedBox(height: 12), AppNotice(error!)],
+                  ],
+                ),
               ),
             ),
             actions: [
               TextButton(onPressed: saving ? null : () => Navigator.pop(c, false), child: const Text('Cancel')),
               FilledButton(
-                onPressed: saving
+                // The same rule as Approve and Change role: a health worker keeps at least one station.
+                onPressed: saving || (_stations.isNotEmpty && picked.isEmpty)
                     ? null
                     : () => _saveIn(c, set, (s, e) {
                         saving = s;
@@ -365,18 +372,6 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       ),
     );
     if (ok == true) await _saved('Stations of ${a.name} saved.');
-  }
-
-  /// History is kept: an assignment is ended, not deleted.
-  Future<void> _endAssignment(AdminSource src, String staffId, String stationId) async {
-    final rows = await src.rows('staff_station_assignments', equals: {'staff_id': staffId, 'station_id': stationId});
-    for (final r in rows.where((r) => r['ended_at'] == null)) {
-      await src.update(
-        'staff_station_assignments',
-        {'id': r['id']},
-        {'ended_at': DateTime.now().toUtc().toIso8601String()},
-      );
-    }
   }
 
   Future<void> _setActive(StaffAccount a, bool active) async {

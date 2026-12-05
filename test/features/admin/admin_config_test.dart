@@ -123,11 +123,13 @@ void main() {
     expect(
       t
           .widget<IconButton>(
-            find.ancestor(of: find.byTooltip('Move Assessment up'), matching: find.byType(IconButton)).first,
+            find
+                .ancestor(of: find.byTooltip('Assessment is already the first step'), matching: find.byType(IconButton))
+                .first,
           )
           .onPressed,
       isNull,
-      reason: 'now first',
+      reason: 'now first, and the switched-off arrow says why',
     );
   });
 

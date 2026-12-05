@@ -44,7 +44,7 @@ class StationsScreen extends StatelessWidget {
             'Type',
             (r) => kinds.where((k) => k.$1 == r['station_kind']).firstOrNull?.$2 ?? '${r['station_kind']}',
           ),
-          RecordColumn('Served at once', (r) => '${r['servers']}'),
+          RecordColumn('Patients at a time', (r) => '${r['servers']}'),
           RecordColumn(
             'Usual minutes',
             (r) => r['expected_service_minutes'] == null ? 'Not set' : '${r['expected_service_minutes']}',
