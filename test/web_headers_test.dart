@@ -14,6 +14,12 @@ void main() {
     expect(host, "$page; frame-ancestors 'none'");
   });
 
+  test('search engines are told not to list the site (staff, admin and patient pages)', () {
+    expect(headers, contains('X-Robots-Tag: noindex, nofollow'));
+    expect(html, contains('<meta name="robots" content="noindex, nofollow">'));
+    expect(File('web/robots.txt').readAsStringSync(), contains('Disallow: /'));
+  });
+
   test('every header in docs/security/hosting-headers.md is sent', () {
     for (final name in [
       'Strict-Transport-Security: max-age=31536000; includeSubDomains',
