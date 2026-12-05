@@ -312,3 +312,115 @@ test('a booking still works for a patient whose family has a linked record', asy
     assert.equal(a.status, 'booked');
   });
 });
+
+// Trend reviews --------------------------------------------------------------------------------------
+test('health staff and admin review a possible trend; it is stamped, audited and cannot be edited', async () => {
+  await day(async (run) => {
+    const dataset = (await run('owner', `select id from simulated_datasets limit 1`))[0].id;
+    const add = (who, note = 'Looks like the usual rainy-season rise.') => run(who, `insert into prediction_reviews
+      (dataset_id, barangay, category, method, possible_increase, note, recorded_by)
+      values ($1, null, 'Dengue', 'Moving average', true, $2, $3) returning id, recorded_by`, [dataset, note, users.ana]);
+
+    const [row] = await add('nurse');
+    assert.equal(row.recorded_by, users.nurse, 'the signed-in user is stamped, not the one in the form');
+    await add('admin');
+    for (const who of ['desk', 'ana', 'anon']) await assert.rejects(add(who), denied);
+
+    await assert.rejects(add('nurse', ' a '), (e) => e.code === '23514');
+    await assert.rejects(add('nurse', 'x'.repeat(501)), (e) => e.code === '23514');
+
+    // Append only: nobody can edit or delete a review, not even an admin.
+    await assert.rejects(run('admin', `update prediction_reviews set note = 'Changed'`), denied);
+    await assert.rejects(run('admin', 'delete from prediction_reviews'), denied);
+
+    // Health staff and admin read them; the front desk and patients do not.
+    assert.equal((await run('doctor', 'select id from prediction_reviews')).length, 2);
+    assert.equal((await run('admin', 'select id from prediction_reviews')).length, 2);
+    for (const who of ['desk', 'ana']) assert.equal((await run(who, 'select id from prediction_reviews')).length, 0, who);
+  });
+});
+
+test('a trend review is written to the audit log', async () => {
+  await day(async (run) => {
+    const dataset = (await run('owner', `select id from simulated_datasets limit 1`))[0].id;
+    await run('nurse', `insert into prediction_reviews (dataset_id, category, method, possible_increase, note)
+      values ($1, 'Dengue', 'Moving average', false, 'No action needed.')`, [dataset]);
+    const log = await run('admin', `select action, actor_role, is_clinical from audit_logs where table_name = 'prediction_reviews'`);
+    assert.deepEqual(log, [{ action: 'insert', actor_role: 'health_staff', is_clinical: false }]);
+  });
+});
+
+// Sex and age filter -------------------------------------------------------------------------------------
+test('the reports filter by sex and age group in the database, and a small count stays hidden after filtering', async () => {
+  await day(async (run) => {
+    const visitsOf = async (sex, age) => (await run('nurse', 'select report_visits(private.rhu_today(), private.rhu_today(), $1, $2) as r', [sex, age]))[0].r.length;
+    const cells = (sex, age) => run('desk', `select patients::int n, is_suppressed from barangay_service_counts(private.rhu_today(), private.rhu_today(), $1, $2) where service_id = 'S01'`, [sex, age]);
+
+    // Ana, Ben and Olive are all women born 1990, 1985 and 1980.
+    assert.equal(await visitsOf(null, null), 3);
+    assert.equal(await visitsOf('F', null), 3);
+    assert.equal(await visitsOf('M', null), 0);
+    assert.equal(await visitsOf(null, '20-59'), 3);
+    assert.equal(await visitsOf(null, '60+'), 0);
+
+    await run('owner', `update patients set sex = 'M', birthdate = '1950-01-01' where id = $1`, [patients.ben]);
+    assert.equal(await visitsOf('M', null), 1);
+    assert.equal(await visitsOf('F', null), 2);
+    assert.equal(await visitsOf(null, '60+'), 1);
+    assert.equal(await visitsOf('M', '60+'), 1);
+    assert.equal(await visitsOf('F', '60+'), 0);
+    assert.equal(await visitsOf(null, '20-59'), 2);
+
+    // The map counts after filtering; below the threshold the number is hidden, not shown as 1.
+    await run('owner', `update system_settings set setting_value = '2'::jsonb where setting_key = 'small_count_threshold'`);
+    assert.deepEqual(await cells(null, null), [{ n: 3, is_suppressed: false }]);
+    assert.deepEqual(await cells('M', null), [{ n: null, is_suppressed: true }]);
+    assert.deepEqual(await cells('F', null), [{ n: 2, is_suppressed: false }]);
+    assert.deepEqual(await cells('M', '5-9'), []);
+
+    // The dashboard follows the same limit: a filtered group below it is not sent; everyone always is.
+    assert.equal(await visitsOf(null, null), 3);
+    assert.equal(await visitsOf('F', null), 2);
+    assert.equal(await visitsOf('M', null), 0, 'one man is below the limit of 2');
+    assert.equal(await visitsOf(null, '60+'), 0);
+
+    // The age is the age on the day of the visit, in the five bands of the simulated datasets.
+    const band = async (birth) => (await run('owner', `select private.age_group_of($1::date, '2026-06-15') b`, [birth]))[0].b;
+    assert.deepEqual([await band('2026-06-15'), await band('2022-06-16'), await band('2021-06-15'), await band('2016-06-16'), await band('2016-06-15'),
+      await band('2006-06-16'), await band('2006-06-15'), await band('1966-06-16'), await band('1966-06-15'), await band('1900-01-01')],
+      ['0-4', '0-4', '5-9', '5-9', '10-19', '10-19', '20-59', '20-59', '60+', '60+']);
+
+    // Nothing else changes in what is sent, and a wrong value is refused instead of showing everyone.
+    await assert.rejects(visitsOf('X', null), says('Unknown sex filter'));
+    await assert.rejects(visitsOf(null, 'old'), says('Unknown age group'));
+    assert.deepEqual(Object.keys((await run('nurse', `select report_visits(private.rhu_today(), private.rhu_today(), 'F', null) as r`))[0].r[0]).sort(),
+      ['arrived_at', 'booked', 'date', 'emergency', 'outage', 'service', 'service_id', 'status', 'steps', 'total']);
+  });
+});
+
+test('patients and people not logged in cannot use the filtered reports', async () => {
+  for (const who of ['ana', 'pending', 'rejected']) {
+    assert.deepEqual((await as(who, `select report_visits(private.rhu_today(), private.rhu_today(), 'F', '20-59') as r`))[0].r, [], who);
+    assert.equal((await as(who, `select count(*)::int n from barangay_service_counts(private.rhu_today(), private.rhu_today(), 'F', '20-59')`))[0].n, 0, who);
+  }
+  await assert.rejects(as('anon', `select report_visits(current_date, current_date, 'F', null)`), denied);
+  await assert.rejects(as('anon', `select * from barangay_service_counts(current_date, current_date, null, '60+')`), denied);
+});
+
+test('the simulated dashboard and map filter by sex and age group too', async () => {
+  await day(async (run) => {
+    const [d] = await run('owner', `insert into simulated_datasets (name, kind) values ('Filter', 'visits') returning id`);
+    const add = (no, sex, age, group) => run('owner', `insert into simulated_visits (dataset_id, ticket_no, visit_date, weekday, booking_type, priority_group, sex,
+      age_years, age_group, barangay_psgc10, barangay_name, service_id, service_name, needs_pharmacy, arrival)
+      values ($1, $2, '2026-01-05', 'Mon', 'Walk-in', 'none', $3, $4, $5, '0403412002', 'Zone 1', 'S01', 'S01', false, '08:00')`, [d.id, no, sex, age, group]);
+    await add('A1', 'F', 30, '20-59');
+    await add('A2', 'M', 70, '60+');
+    await add('A3', 'M', 3, '0-4');
+    const dash = async (sex, age) => (await run('nurse', `select simulated_dashboard($1, '2026-01-01', '2026-12-31', null, null, $2, $3) as r`, [d.id, sex, age]))[0].r.patients;
+    const map = async (sex, age) => (await run('nurse', `select simulated_barangay_counts($1, '2026-01-01', '2026-12-31', $2, $3) as r`, [d.id, sex, age]))[0].r;
+    assert.deepEqual([await dash(null, null), await dash('M', null), await dash(null, '60+'), await dash('M', '0-4'), await dash('F', '60+')], [3, 2, 1, 1, 0]);
+    assert.deepEqual(await map(null, null), [['0403412002', 'S01', 3]]);
+    assert.deepEqual(await map('M', null), [['0403412002', 'S01', 2]]);
+    assert.deepEqual(await map('F', '0-4'), []);
+  });
+});

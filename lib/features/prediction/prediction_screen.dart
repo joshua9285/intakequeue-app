@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/constants.dart';
 import '../../core/luisiana_shapes.dart';
 import '../../core/widgets/app_dropdown.dart';
 import '../../core/widgets/simulated_data_label.dart';
@@ -10,9 +9,11 @@ import '../../data/models/forecast.dart';
 import '../../data/models/reports.dart';
 import '../../data/repositories/reports_source.dart';
 import '../reports/widgets/charts.dart';
+import '../reports/widgets/report_document.dart';
+import '../reports/widgets/report_export.dart';
 import '../reports/widgets/report_page.dart';
-import '../reports/widgets/save_csv.dart';
 import 'case_history.dart';
+import 'trend_review.dart';
 import 'trend_chart.dart';
 
 /// Possible disease trends (Fig. 19). Simulated data only, for staff to review.
@@ -72,45 +73,67 @@ class _PredictionScreenState extends State<PredictionScreen> {
 
   List<String> get _categories => {for (final r in _rows ?? const <WeeklyCount>[]) r.category}.toList()..sort();
 
-  Future<void> _export(String category, List<WeekPoint> weeks, Forecast f) async {
+  /// What the CSV and the PDF both say, so the two files always agree.
+  ReportDocument _document(String category, List<WeekPoint> weeks, Forecast f) {
     final test = weeks.length - ForecastRules.testWeeks;
-    final saved = saveCsv('intakequeue-possible-trend.csv', [
-      [AppText.simulatedLabel],
-      ['Dataset', _data!.name],
-      ['Barangay', _barangay ?? 'All barangays'],
-      ['Diagnosis category', category],
-      ['Method used', f.method.label],
-      ['Regression trained on (weeks)', f.model.examples],
-      ['Average cases a week', f.model.average.toStringAsFixed(2)],
-      for (final (i, name) in TrendModel.inputs.indexed) ['Weight: $name', f.model.weights[i].toStringAsFixed(4)],
-      ['MAE, moving average', f.maeBaseline.toStringAsFixed(2)],
-      ['MAE, linear regression', f.maeModel.toStringAsFixed(2)],
-      ['Usual error of the ${ForecastRules.horizon}-week average', f.usualError.toStringAsFixed(2)],
-      ['Possible increase (rise above the usual error)', f.isPossibleIncrease ? 'yes' : 'no'],
-      [],
-      ['Year', 'Week', 'Part', 'Simulated cases', 'Moving average', 'Linear regression'],
-      for (final (i, w) in weeks.indexed)
-        [
-          w.year,
-          w.week,
-          i < test ? 'past' : 'test',
-          w.cases,
-          if (i >= test) ...[f.testBaseline[i - test].toStringAsFixed(2), f.testModel[i - test].toStringAsFixed(2)],
-        ],
-      [],
-      ['Weeks ahead', 'Forecast by ${f.method.label}'],
-      for (final (i, v) in f.next.indexed) [i + 1, v.toStringAsFixed(2)],
-    ]);
-    if (!saved) return;
-    try {
-      await widget.source.logExport('prediction', simulated: true);
-    } on Object {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Downloaded, but the export was not logged.')));
-      }
-    }
+    return ReportDocument(
+      title: 'IntakeQueue possible disease trends',
+      period: 'Weekly counts',
+      dataName: _data!.name,
+      simulated: true,
+      notes: const [
+        'A possible trend for staff to review. It is not a diagnosis and not an outbreak declaration.',
+        'The method with the lower error on the most recent weeks is used. Counts, not rates.',
+      ],
+      facts: [
+        ('Barangay', _barangay ?? 'All barangays'),
+        ('Diagnosis category', category),
+        ('Method used', f.method.label),
+        ('Regression trained on (weeks)', f.model.examples),
+        ('Average cases a week', f.model.average.toStringAsFixed(2)),
+        for (final (i, name) in TrendModel.inputs.indexed) ('Weight: $name', f.model.weights[i].toStringAsFixed(4)),
+        ('MAE, moving average', f.maeBaseline.toStringAsFixed(2)),
+        ('MAE, linear regression', f.maeModel.toStringAsFixed(2)),
+        ('Usual error of the ${ForecastRules.horizon}-week average', f.usualError.toStringAsFixed(2)),
+        ('Possible increase (rise above the usual error)', f.isPossibleIncrease ? 'yes' : 'no'),
+      ],
+      tables: [
+        ExportTable(
+          heading: 'Forecast',
+          columns: ['Weeks ahead', 'Forecast by ${f.method.label}'],
+          rows: [
+            for (final (i, v) in f.next.indexed) [i + 1, v.toStringAsFixed(2)],
+          ],
+        ),
+        ExportTable(
+          heading: 'Weekly simulated cases and the forecasts tested on them',
+          columns: const ['Year', 'Week', 'Part', 'Simulated cases', 'Moving average', 'Linear regression'],
+          rows: [
+            for (final (i, w) in weeks.indexed)
+              [
+                w.year,
+                w.week,
+                i < test ? 'past' : 'test',
+                w.cases,
+                if (i >= test) ...[
+                  f.testBaseline[i - test].toStringAsFixed(2),
+                  f.testModel[i - test].toStringAsFixed(2),
+                ],
+              ],
+          ],
+          pdfLastRows: 26,
+        ),
+      ],
+    );
   }
+
+  Future<void> _export(ExportFormat format, String category, List<WeekPoint> weeks, Forecast f) => exportReport(
+    context,
+    doc: _document(category, weeks, f),
+    fileName: 'intakequeue-possible-trend',
+    format: format,
+    log: (code) => widget.source.logExport('prediction', simulated: true, format: code),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -123,11 +146,7 @@ class _PredictionScreenState extends State<PredictionScreen> {
       title: 'Possible disease trends',
       subtitle: 'Weekly cases by barangay and category, with a forecast for staff to review.',
       actions: [
-        OutlinedButton.icon(
-          onPressed: forecast == null ? null : () => _export(category!, weeks, forecast),
-          icon: const Icon(Icons.download_outlined),
-          label: const Text('Export CSV'),
-        ),
+        ...exportButtons(enabled: forecast != null, onExport: (format) => _export(format, category!, weeks, forecast!)),
       ],
       filters: [
         AppDropdown<String>(
@@ -187,6 +206,14 @@ class _PredictionScreenState extends State<PredictionScreen> {
             _Result(category: category, barangay: _barangay, weeks: weeks, forecast: forecast),
             flex: const (3, 9),
             breakAt: 1000,
+          ),
+          const SizedBox(height: 16),
+          TrendReviewPanel(
+            source: widget.source,
+            data: _data!,
+            category: category,
+            barangay: _barangay,
+            forecast: forecast,
           ),
           const SizedBox(height: 16),
           ReportRow(

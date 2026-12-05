@@ -1353,6 +1353,24 @@ Who exported or printed which report.
 
 Rules: `((date_to >= date_from))`; `((file_format = ANY (ARRAY['pdf', 'xlsx', 'csv', 'print'])))`; `((report_type = ANY (ARRAY['operational', 'barangay_map', 'prediction'])))`
 
+### prediction_reviews
+
+A staff note on one possible trend of a simulated dataset ("Mark as reviewed"). Append only: no edit, no delete. Audited. Never holds patient names.
+
+| Column | Type | Required | Key / default | Notes |
+|---|---|---|---|---|
+| id | bigint | yes | PK, identity |  |
+| dataset_id | bigint | yes | FK → simulated_datasets |  |
+| barangay | text |  |  | Empty means all barangays |
+| category | text | yes |  |  |
+| method | text | yes |  | The method used for the forecast at the time |
+| possible_increase | boolean | yes |  |  |
+| note | text | yes |  | 3 to 500 characters |
+| recorded_by | uuid |  | FK → user_profiles | Stamped from the login |
+| reviewed_at | timestamptz | yes | default `now()` |  |
+
+Read and add: health staff and admin only.
+
 ## Governance and audit
 
 ### data_privacy_requests

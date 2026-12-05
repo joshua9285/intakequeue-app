@@ -10,8 +10,11 @@ import '../../../data/models/staff_role.dart';
 import '../../../data/repositories/reports_source.dart';
 import '../widgets/charts.dart';
 import '../widgets/report_page.dart';
-import '../widgets/save_csv.dart';
+import '../widgets/who_filter.dart';
+import '../widgets/report_document.dart';
+import '../widgets/report_export.dart';
 import 'compare_years.dart';
+import 'pilot_summary.dart';
 import 'station_journey.dart';
 
 /// Dashboard (Fig. 18): patient volume and waiting time, by day, service and station.
@@ -37,6 +40,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Grain? _grain;
   int? _noShows;
   String? _service, _station;
+  ReportWho _who = ReportWho.everyone;
   bool _failed = false;
   int _request = 0;
 
@@ -58,7 +62,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final stations = await widget.source.stations();
       final (choices, visits, simulated, months, noShows) = await (
         widget.source.visitData(),
-        data.isSimulated ? Future.value(const <VisitRecord>[]) : widget.source.visits(_span.from, _span.to, data),
+        data.isSimulated
+            ? Future.value(const <VisitRecord>[])
+            : widget.source.visits(_span.from, _span.to, data, who: _who),
         data.isSimulated
             ? widget.source.simulatedFigures(
                 _span.from,
@@ -70,6 +76,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
                 service: _service,
                 station: _station,
+                who: _who,
               )
             : Future<DashboardFigures?>.value(),
         widget.source.months(data),
@@ -93,6 +100,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _show(DateSpan span) {
     _span = span;
     _grain = null;
+    _load();
+  }
+
+  void _changeWho(ReportWho who) {
+    if (who == _who) return;
+    _who = who;
     _load();
   }
 
@@ -133,41 +146,122 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   String? _serviceName(DashboardFigures f) => f.services.where((s) => s.$1 == _service).firstOrNull?.$2;
 
-  Future<void> _export() async {
+  /// What the CSV and the PDF both say, so the two files always agree.
+  ReportDocument _document() {
     final f = _figures;
-    final saved = saveCsv('intakequeue-dashboard-${_span.from.toIso8601String().substring(0, 10)}.csv', [
-      ['IntakeQueue dashboard', _span.label],
-      ['Data', _data.isSimulated ? 'SIMULATED: ${_data.name}' : _data.name],
-      ['Service', _service == null ? 'All services' : _serviceName(f)],
-      ['Patients', f.patients],
-      ['Booked', f.booked],
-      ['Walk-in', f.walkIns],
-      ['Average queue wait (min)', f.averageWait?.toStringAsFixed(1)],
-      ['Average total time (min)', f.averageTotal?.toStringAsFixed(1)],
-      [],
-      ['Station', 'Served', 'Average wait (min)', 'Average service (min)', 'Skipped or not served'],
-      for (final s in f.stations)
-        [s.station.name, s.served, s.wait?.toStringAsFixed(1), s.service?.toStringAsFixed(1), s.unserved],
-      [],
-      ['Date', 'Patients'],
-      for (final (d, n) in f.byDay) [Fmt.date(d), n],
-      if (_months.isNotEmpty) ...[[], ...yearRows(_months, total: 'All services')],
-      [],
-      ['Service', 'Patients'],
-      for (final (s, n) in f.byService) [s, n],
-      [],
-      ['Reported separately', 'Count'],
-      for (final (name, n) in _separate(f)) [name, n],
-    ]);
-    if (!saved) return;
-    try {
-      await widget.source.logExport('operational', from: _span.from, to: _span.to, simulated: _data.isSimulated);
-    } on Object {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Downloaded, but the export was not logged.')));
-      }
+    final years = _months.isEmpty ? const <List<Object?>>[] : yearRows(_months, total: 'All services');
+    return ReportDocument(
+      title: 'IntakeQueue dashboard',
+      period: _span.label,
+      dataName: _data.name,
+      simulated: _data.isSimulated,
+      notes: [
+        'Wait is from joining the line to being called. Emergencies and outage records are not timed.',
+        if (!_who.isEveryone) 'Only patients counted by the Sex and Age group filters. No-show bookings are left out.',
+      ],
+      facts: [
+        ('Service', _service == null ? 'All services' : _serviceName(f)),
+        ('Station', _station == null ? 'All stations' : _stations.where((s) => s.id == _station).firstOrNull?.name),
+        ('Sex', _who.sex?.label ?? 'All'),
+        ('Age group', _who.ageGroup?.label ?? 'All ages'),
+        ('Patients', f.patients),
+        ('Booked', f.booked),
+        ('Walk-in', f.walkIns),
+        ('Average queue wait (min)', f.averageWait?.toStringAsFixed(1)),
+        ('Average total time (min)', f.averageTotal?.toStringAsFixed(1)),
+      ],
+      tables: [
+        ExportTable(
+          heading: 'Figures by station',
+          columns: const ['Station', 'Served', 'Average wait (min)', 'Average service (min)', 'Skipped or not served'],
+          rows: [
+            for (final s in f.stations)
+              [s.station.name, s.served, s.wait?.toStringAsFixed(1), s.service?.toStringAsFixed(1), s.unserved],
+          ],
+        ),
+        ExportTable(
+          heading: 'Patients per day',
+          columns: const ['Date', 'Patients'],
+          rows: [
+            for (final (d, n) in f.byDay) [Fmt.date(d), n],
+          ],
+          pdfLastRows: 31,
+        ),
+        if (years.isNotEmpty) ExportTable(heading: 'Compare the years', columns: years.first, rows: years.sublist(1)),
+        ExportTable(
+          heading: 'Services availed',
+          columns: const ['Service', 'Patients'],
+          rows: [
+            for (final (s, n) in f.byService) [s, n],
+          ],
+        ),
+        ExportTable(
+          heading: 'Reported separately',
+          columns: const ['Kind', 'Count'],
+          rows: [
+            for (final (name, n) in _separate(f)) [name, n],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _export(ExportFormat format) => exportReport(
+    context,
+    doc: _document(),
+    fileName: 'intakequeue-dashboard-${_span.from.toIso8601String().substring(0, 10)}',
+    format: format,
+    log: (code) => widget.source.logExport(
+      'operational',
+      from: _span.from,
+      to: _span.to,
+      simulated: _data.isSimulated,
+      format: code,
+      filters: _who.isEveryone ? const {} : _who.logged,
+    ),
+  );
+
+  /// The one-page summary for the whole RHU: the service, station, sex and age filters do not apply to it.
+  Future<void> _exportPilotSummary() async {
+    final data = _data;
+    final DashboardFigures figures;
+    if (data.isSimulated) {
+      // The figures on screen may be filtered; the summary asks again for all services and stations.
+      figures = await widget.source.simulatedFigures(_span.from, _span.to, data, _stations);
+    } else {
+      figures = DashboardFigures(
+        _who.isEveryone ? _visits! : await widget.source.visits(_span.from, _span.to, data),
+        _stations,
+        _span.from,
+        _span.to,
+      );
     }
+    final (noShows, outages) = await (
+      widget.source.noShows(_span.from, _span.to, data),
+      widget.source.outages(_span.from, _span.to, data),
+    ).wait;
+    if (!mounted) return;
+    await exportReport(
+      context,
+      doc: pilotSummary(
+        figures: figures,
+        period: _span.label,
+        dataName: data.name,
+        simulated: data.isSimulated,
+        noShows: noShows,
+        outages: outages,
+      ),
+      fileName: 'intakequeue-pilot-summary-${_span.from.toIso8601String().substring(0, 10)}',
+      format: ExportFormat.pdf,
+      log: (code) => widget.source.logExport(
+        'operational',
+        from: _span.from,
+        to: _span.to,
+        simulated: data.isSimulated,
+        format: code,
+        filters: const {'kind': 'pilot_summary'},
+      ),
+    );
   }
 
   List<(String, int)> _separate(DashboardFigures f) => [
@@ -178,7 +272,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ('Emergency', f.emergencies),
     ('Encoded after outage', f.outage),
     // Bookings have no service steps, so the filters cannot apply to them.
-    if (_noShows != null && _service == null && _station == null) ('No-show bookings', _noShows!),
+    if (_noShows != null && _service == null && _station == null && _who.isEveryone) ('No-show bookings', _noShows!),
   ];
 
   @override
@@ -193,10 +287,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       subtitle: 'Patient volume and waiting time, from the queue timestamps.',
       actions: [
         TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Refresh')),
+        ...exportButtons(enabled: visits != null && _figures.patients != 0, onExport: _export),
         OutlinedButton.icon(
-          onPressed: visits == null || _figures.patients == 0 ? null : _export,
-          icon: const Icon(Icons.download_outlined),
-          label: const Text('Export CSV'),
+          onPressed: visits == null || _figures.patients == 0 ? null : _exportPilotSummary,
+          icon: const Icon(Icons.summarize_outlined),
+          label: const Text('Pilot summary (PDF)'),
         ),
       ],
       filters: [
@@ -215,6 +310,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           items: [('', 'All stations'), for (final s in _stations) (s.id, s.name)],
           onChanged: (s) => _filter(() => _station = s == '' ? null : s),
         ),
+        ...whoFilters(value: _who, onChanged: _changeWho),
         DataFilter(
           choices: _choices,
           value: _data,
@@ -254,7 +350,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ReportMessage(
           icon: Icons.event_busy_outlined,
           title: 'No records for this period',
-          message: '${_span.label}. Change the filters, or look further back.',
+          message: _who.isEveryone || _data.isSimulated
+              ? '${_span.label}. Change the filters, or look further back.'
+              : '${_span.label}. There may be no such patients, or too few to show without identifying anyone. Try a longer period or All ages.',
           action: _span.period == Period.quarter || _data.isSimulated
               ? null
               : FilledButton(

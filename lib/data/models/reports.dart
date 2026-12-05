@@ -16,6 +16,64 @@ class ReportData {
   int get hashCode => id.hashCode;
 }
 
+/// Age bands of the reports: the age on the day of the visit. The same five bands as the simulated datasets.
+enum AgeGroup {
+  baby('0-4', '0 to 4 years'),
+  child('5-9', '5 to 9 years'),
+  adolescent('10-19', '10 to 19 years'),
+  adult('20-59', '20 to 59 years'),
+  senior('60+', '60 years and over');
+
+  const AgeGroup(this.code, this.label);
+
+  /// The word the database uses.
+  final String code;
+  final String label;
+}
+
+enum PatientSex {
+  female('F', 'Female'),
+  male('M', 'Male');
+
+  const PatientSex(this.code, this.label);
+  final String code;
+  final String label;
+}
+
+/// Which patients a report counts: everyone, or one sex and/or one age group. The database applies it
+/// before counting, so a small count stays hidden after filtering and no screen ever receives an age or a sex.
+class ReportWho {
+  const ReportWho({this.sex, this.ageGroup});
+
+  final PatientSex? sex;
+  final AgeGroup? ageGroup;
+
+  static const everyone = ReportWho();
+
+  bool get isEveryone => sex == null && ageGroup == null;
+
+  /// "Everyone", "Female", "60 years and over" or "Female, 60 years and over".
+  String get label => isEveryone ? 'Everyone' : [?sex?.label, ?ageGroup?.label].join(', ');
+
+  /// The arguments of the database functions, only for what is chosen.
+  Map<String, Object> get params => {'p_sex': ?sex?.code, 'p_age_group': ?ageGroup?.code};
+
+  /// For the export log.
+  Map<String, Object?> get logged => {'sex': sex?.code, 'age_group': ageGroup?.code};
+
+  ReportWho copyWith({Object? sex = _keep, Object? ageGroup = _keep}) => ReportWho(
+    sex: identical(sex, _keep) ? this.sex : sex as PatientSex?,
+    ageGroup: identical(ageGroup, _keep) ? this.ageGroup : ageGroup as AgeGroup?,
+  );
+
+  static const _keep = Object();
+
+  @override
+  bool operator ==(Object other) => other is ReportWho && other.sex == sex && other.ageGroup == ageGroup;
+  @override
+  int get hashCode => Object.hash(sex, ageGroup);
+}
+
 /// One station step of a visit.
 class StepRecord {
   const StepRecord({required this.stationId, required this.status, this.waitMin, this.serviceMin});
@@ -269,6 +327,32 @@ enum Grain {
 DateTime mondayOf(int year, int week) {
   final jan4 = DateTime(year, 1, 4);
   return DateTime(year, 1, 4 - (jan4.weekday - 1) + (week - 1) * 7);
+}
+
+/// The times the system was down and the RHU worked on paper (the outage page of the front desk).
+/// [minutes] counts an outage that is still open up to now.
+class OutageSummary {
+  const OutageSummary({required this.count, required this.minutes, this.stillOpen = false});
+
+  final int count, minutes;
+  final bool stillOpen;
+}
+
+/// A staff note on one possible trend ("Mark as reviewed"). It never holds a patient name.
+class TrendReview {
+  const TrendReview({
+    required this.reviewedAt,
+    required this.note,
+    required this.method,
+    required this.possibleIncrease,
+  });
+
+  /// Philippine time.
+  final DateTime reviewedAt;
+  final String note, method;
+  final bool possibleIncrease;
+
+  static const minNote = 3, maxNote = 500;
 }
 
 /// Patients of one barangay who availed one service. [patients] is null when the count is too small to show.

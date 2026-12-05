@@ -35,6 +35,7 @@ const _tables = {
   'ref_data_source': 'Data source',
   'ref_facility': 'Facility',
   'ref_morbidity_fhsis42': 'Diagnosis category',
+  'prediction_reviews': 'Trend review',
   'report_exports': 'Report export',
   'rhu_hours': 'RHU hours of a day',
   'schedule_slots': 'Online time slot',
@@ -150,7 +151,7 @@ const auditAreas = <(String, List<String>)>[
   ('Lists', ['priority_groups', 'ref_morbidity_fhsis42', 'ref_barangay', 'visit_purposes']),
   ('Settings', ['system_settings', 'consent_notices']),
   ('Simulated datasets', ['simulated_datasets', 'simulation_parameters']),
-  ('Reports and reference figures', ['report_exports', 'fhsis_2024_luisiana', 'ref_data_source', 'ref_facility']),
+  ('Reports and reference figures', ['report_exports', 'prediction_reviews', 'fhsis_2024_luisiana', 'ref_data_source', 'ref_facility']),
 ];
 
 /// "#2" for a numbered record, the words of a code, nothing for an account's long id.

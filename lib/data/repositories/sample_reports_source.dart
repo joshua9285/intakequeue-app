@@ -41,8 +41,23 @@ class SampleReportsSource implements ReportsSource {
   ];
   static const _wait = [3.0, 6.0, 12.0, 4.0], _service = [3.0, 5.0, 8.0, 2.0];
 
+  static AgeGroup _ageOf(double r) => r < 0.12
+      ? AgeGroup.baby
+      : r < 0.2
+      ? AgeGroup.child
+      : r < 0.3
+      ? AgeGroup.adolescent
+      : r < 0.8
+      ? AgeGroup.adult
+      : AgeGroup.senior;
+
   @override
-  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data) async {
+  Future<List<VisitRecord>> visits(
+    DateTime from,
+    DateTime to,
+    ReportData data, {
+    ReportWho who = ReportWho.everyone,
+  }) async {
     final out = <VisitRecord>[];
     for (var d = from; !d.isAfter(to); d = DateTime(d.year, d.month, d.day + 1)) {
       if (d.weekday > 5) continue;
@@ -53,6 +68,9 @@ class SampleReportsSource implements ReportsSource {
         final service = _services.firstWhere((s) => r(2) <= s.$3);
         final pharmacy = r(3) < 0.6;
         final left = r(15) < 0.03;
+        // Made-up sex and age, only so that the filter can be tried. They are never sent out.
+        if (who.sex != null && who.sex != (r(17) < 0.55 ? PatientSex.female : PatientSex.male)) continue;
+        if (who.ageGroup != null && who.ageGroup != _ageOf(r(18))) continue;
         final steps = [
           for (var k = 0; k < 4; k++)
             k == 3 && !pharmacy
@@ -91,12 +109,13 @@ class SampleReportsSource implements ReportsSource {
     List<StationInfo> stations, {
     String? service,
     String? station,
+    ReportWho who = ReportWho.everyone,
   }) async {
     final start = DateTime(to.year, to.month, to.day - 119);
     final first = from.isBefore(start) ? start : from;
     return DashboardFigures(
       [
-        for (final v in await visits(first, to, data))
+        for (final v in await visits(first, to, data, who: who))
           if (service == null || v.serviceId == service) v,
       ],
       [
@@ -125,8 +144,17 @@ class SampleReportsSource implements ReportsSource {
   Future<int?> noShows(DateTime from, DateTime to, ReportData data) async => data.isSimulated ? null : 3;
 
   @override
-  Future<List<BarangayCount>> barangayCounts(DateTime from, DateTime to, ReportData data) async {
-    final n = (await visits(from, to, data)).length;
+  Future<OutageSummary?> outages(DateTime from, DateTime to, ReportData data) async =>
+      data.isSimulated ? null : const OutageSummary(count: 1, minutes: 45);
+
+  @override
+  Future<List<BarangayCount>> barangayCounts(
+    DateTime from,
+    DateTime to,
+    ReportData data, {
+    ReportWho who = ReportWho.everyone,
+  }) async {
+    final n = (await visits(from, to, data, who: who)).length;
     return [
       if (n > 0)
         for (final (s, service) in _services.indexed) ...[
@@ -165,6 +193,37 @@ class SampleReportsSource implements ReportsSource {
           ),
   ];
 
+  /// Kept in memory only, shared by every sample source. A test calls [forgetReviews] to start clean.
+  static final _reviews = <(int?, String, String?), List<TrendReview>>{};
+
+  static void forgetReviews() => _reviews.clear();
+
   @override
-  Future<void> logExport(String reportType, {DateTime? from, DateTime? to, required bool simulated}) async {}
+  Future<List<TrendReview>> trendReviews(ReportData data, {required String category, String? barangay}) async =>
+      List.of(_reviews[(data.id, category, barangay)] ?? const []);
+
+  @override
+  Future<void> addTrendReview(
+    ReportData data, {
+    required String category,
+    String? barangay,
+    required String method,
+    required bool possibleIncrease,
+    required String note,
+  }) async {
+    (_reviews[(data.id, category, barangay)] ??= []).insert(
+      0,
+      TrendReview(reviewedAt: DateTime.now(), note: note.trim(), method: method, possibleIncrease: possibleIncrease),
+    );
+  }
+
+  @override
+  Future<void> logExport(
+    String reportType, {
+    DateTime? from,
+    DateTime? to,
+    required bool simulated,
+    String format = 'csv',
+    Map<String, Object?> filters = const {},
+  }) async {}
 }
