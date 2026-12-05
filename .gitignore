@@ -25,3 +25,7 @@ env.json
 
 # Local Netlify folder
 .netlify
+
+# Made-up audit logins (docs/audit/live-run-setup.md). Never commit.
+audit-accounts.local.json
+backups/

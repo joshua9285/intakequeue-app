@@ -1,0 +1,9 @@
+{
+  "_note": "Copy to audit-accounts.local.json (gitignored) and fill in. Made-up people only. Every name starts with AUDIT-.",
+  "admin":        { "login": "", "password": "" },
+  "desk":         { "login": "", "password": "" },
+  "health_staff": [ { "login": "", "password": "" }, { "login": "", "password": "" } ],
+  "patient_adult":{ "login": "", "password": "", "mobile": "09000000001" },
+  "patient_minor":{ "login": "", "password": "", "mobile": "09000000002", "guardian": "AUDIT-Guardian" },
+  "window":       { "date": "2026-12-__", "from": "__:__", "to": "__:__", "note": "outside RHU clinic hours" }
+}
