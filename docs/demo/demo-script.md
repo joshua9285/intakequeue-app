@@ -31,12 +31,12 @@ Say: web application for RHU Luisiana with a patient door and a staff door, one 
 **2. Patient registers and books (4 min)** `/register`, then `/patient/book`
 - Registration shows the privacy notice and needs consent (Data Privacy Act); guardian is asked for minors; basic information only, no medical history.
 - Log in, open **Book**, choose a service, date and time, confirm. A reference number appears; **My appointments** lists it, and it can be cancelled or rescheduled.
-- Show **Privacy requests** and **Past visits** briefly: patients can ask to withdraw, delete, correct or copy their data.
+- Under **Account**, show **Privacy requests** and **Past visits** briefly: patients can ask to withdraw, delete, correct or copy their data.
 *Objectives 1 and 3.*
 
 **3. Front desk checks the patient in (3 min)** `/staff/login`, then `/staff/desk` and `/staff/desk/check-in`
 - Log in as front desk. Find the booking by its reference, confirm identity and card, check in. The patient joins the queue and keeps one queue number for the whole visit.
-- Then **Walk-in**: register someone without a booking, with the priority check (senior, PWD, pregnant). *Objective 1.*
+- Then **Walk-in** (a button on Front desk): register someone without a booking, with the priority check (senior, PWD, pregnant). *Objective 1.*
 
 **4. The patient follows the queue (2 min)** `/patient/queue`
 Say: the patient's own page updates live with their number and station. *Check: Realtime under the patient's login.*

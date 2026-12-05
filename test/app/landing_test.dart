@@ -87,6 +87,16 @@ void main() {
     expect(find.text('For patients'), findsOneWidget);
   });
 
+  testWidgets('on a phone the bar has Help itself, not a menu holding only Help', (t) async {
+    await openLanding(t, const Size(390, 760));
+    Finder inBar(String label) => find.descendant(of: find.byType(PublicBar), matching: find.text(label));
+    expect(inBar('Menu'), findsNothing);
+    await t.tap(inBar('Help'));
+    await t.pumpAndSettle();
+    // Away from the landing page there is more than one way to go, so the menu is back.
+    expect(inBar('Menu'), findsOneWidget);
+  });
+
   testWidgets('the footer has the ways in and the privacy line', (t) async {
     await openLanding(t, const Size(1366, 900));
     await t.ensureVisible(find.text('At the RHU'));
