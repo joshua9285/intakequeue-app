@@ -168,7 +168,7 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
       final retry = message == QueueActionException.offline || message == QueueActionException.unknown;
       note = _Note(
         switch (message) {
-          QueueActionException.offline => 'Could not $what: no connection to the server. Check it, then try again.',
+          QueueActionException.offline => 'Could not $what: no connection to the server.',
           QueueActionException.unknown => 'Could not $what. Something went wrong.',
           _ => 'Could not $what. $message',
         },
@@ -569,13 +569,6 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
             ),
           ],
           children: [
-            if (!canAct) ...[
-              const _Banner(
-                icon: Icons.visibility_outlined,
-                text: 'View only. You are not assigned to this station, so you cannot call or change numbers here.',
-              ),
-              const SizedBox(height: 16),
-            ],
             LayoutBuilder(
               builder: (context, size) {
                 final left = _NowServing(
@@ -687,35 +680,47 @@ class _NoteLine extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final color = note.error ? scheme.error : scheme.onSurface;
-    return Wrap(
-      spacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Semantics(
-          liveRegion: true,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ExcludeSemantics(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 1),
-                  child: Icon(note.error ? Icons.error_outline : Icons.check_circle_outline, color: color, size: 22),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: _NumberText(
-                  note.text,
-                  style: text.bodyLarge?.copyWith(color: color, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
+    final words = Semantics(
+      liveRegion: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(note.error ? Icons.error_outline : Icons.check_circle_outline, color: color, size: 22),
+            ),
           ),
-        ),
-        if (note.onAction != null)
-          TextButton(onPressed: enabled ? note.onAction : null, child: Text(note.actionLabel ?? 'Undo')),
-      ],
+          const SizedBox(width: 8),
+          Expanded(
+            child: _NumberText(
+              note.text,
+              style: text.bodyLarge?.copyWith(color: color, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (note.onAction == null) return words;
+    final button = TextButton(onPressed: enabled ? note.onAction : null, child: Text(note.actionLabel ?? 'Undo'));
+    // The button on the same line as the words when there is room, so the note stays short;
+    // under them on a narrow line, so the words are never squeezed.
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth >= 400 * MediaQuery.textScalerOf(context).scale(16) / 16
+          ? Row(
+              children: [
+                Expanded(child: words),
+                const SizedBox(width: 8),
+                button,
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                words,
+                Padding(padding: const EdgeInsets.only(left: 22), child: button),
+              ],
+            ),
     );
   }
 }
@@ -797,13 +802,20 @@ class _StationPicker extends StatelessWidget {
                   key: ValueKey('station-$selectedId'),
                   initialValue: selectedId,
                   isExpanded: true,
+                  // Items as tall as their words, so the open list never cuts a station off.
+                  itemHeight: null,
                   decoration: const InputDecoration(labelText: 'Station', isDense: true),
+                  selectedItemBuilder: (context) => [
+                    for (final s in stations)
+                      Text(
+                        '${s.stepOrder}. ${s.name} · ${s.waitingCount} waiting',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
                   items: [
                     for (final s in stations)
-                      DropdownMenuItem(
-                        value: s.stationId,
-                        child: Text(summary(s, long: false), overflow: TextOverflow.ellipsis),
-                      ),
+                      DropdownMenuItem(value: s.stationId, child: Text(summary(s, long: false))),
                   ],
                   onChanged: (id) {
                     if (id != null && id != selectedId) onPick(id);
@@ -1032,6 +1044,18 @@ class _NowServing extends StatelessWidget {
   final Widget? note;
   final ValueChanged<QueueEntry> onShow, onStart, onRecall, onSkip, onComplete, onTransfer, onOpenRecord;
 
+  /// Said where the buttons would be, so a person who may only look knows why there are none.
+  static const _viewOnly = 'View only. You are not assigned to this station.';
+
+  Widget _viewOnlyLine(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const ExcludeSemantics(child: Icon(Icons.visibility_outlined)),
+      const SizedBox(width: 10),
+      Expanded(child: Text(_viewOnly, style: Theme.of(context).textTheme.bodyMedium)),
+    ],
+  );
+
   /// The note under a thin line, so "what just happened" stays apart from the buttons.
   List<Widget> _noteBelow(BuildContext context) => [
     if (note != null) ...[
@@ -1064,6 +1088,7 @@ class _NowServing extends StatelessWidget {
                   _NumberText('Next in line: ${next.queueLabel} · ${next.serviceName}', style: text.bodyLarge),
                   if (!viewOnly) ...[const SizedBox(height: 16), callNext],
                 ],
+                if (viewOnly) ...[const SizedBox(height: 16), _viewOnlyLine(context)],
                 if (blocked != null) ...[const SizedBox(height: 8), _NumberText(blocked!, style: text.bodyMedium)],
                 ..._noteBelow(context),
               ],
@@ -1074,6 +1099,10 @@ class _NowServing extends StatelessWidget {
     }
     final text = Theme.of(context).textTheme;
     final c = Theme.of(context).extension<QueueStatusColors>()!;
+    // With large text the chips show the number only (the dot's colour and each panel say the
+    // status), so they stay on one line; a screen reader still hears the status.
+    final short = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    String status(QueueEntry e) => e.status == 'called' ? 'Now calling' : 'In service';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1089,15 +1118,20 @@ class _NowServing extends StatelessWidget {
                 for (final e in active)
                   ActionChip(
                     avatar: Icon(Icons.circle, size: 12, color: c.forStatus(e.status)),
-                    label: Text.rich(
-                      TextSpan(
-                        children: [
+                    label: Semantics(
+                      label: '${e.queueLabel} · ${status(e)}',
+                      child: ExcludeSemantics(
+                        child: Text.rich(
                           TextSpan(
-                            text: e.queueLabel,
-                            style: _numberStyle.copyWith(fontWeight: FontWeight.w700),
+                            children: [
+                              TextSpan(
+                                text: e.queueLabel,
+                                style: _numberStyle.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              if (!short) TextSpan(text: ' · ${status(e)}'),
+                            ],
                           ),
-                          TextSpan(text: ' · ${e.status == 'called' ? 'Now calling' : 'In service'}'),
-                        ],
+                        ),
                       ),
                     ),
                     onPressed: () => onShow(e),
@@ -1152,8 +1186,11 @@ class _NowServing extends StatelessWidget {
     final record = OutlinedButton.icon(
       onPressed: () => onOpenRecord(e),
       icon: const Icon(Icons.assignment_outlined),
-      label: Text(viewOnly ? 'View service record' : 'Open service record'),
+      label: Text(viewOnly ? 'View record' : 'Open record'),
     );
+    // Very large already; at large text sizes a little smaller, so the buttons stay on the first screen.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final privacy = Text('Check the number and name privately. Never call out the name.', style: text.bodyMedium);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1208,7 +1245,7 @@ class _NowServing extends StatelessWidget {
             // Already very large; it does not grow with the text size, so the buttons stay on the first screen.
             textScaler: TextScaler.noScaling,
             style: text.displayLarge?.copyWith(
-              fontSize: 80,
+              fontSize: large ? 64 : 80,
               height: 1.1,
               letterSpacing: -1.5,
               fontFeatures: const [FontFeature.tabularFigures()],
@@ -1230,13 +1267,14 @@ class _NowServing extends StatelessWidget {
             _ServiceChip(e.serviceLetter, e.serviceName),
           ],
         ),
-        // Said once, on the first panel; staff read it all day.
-        if (first) ...[
-          const SizedBox(height: 4),
-          Text('Check the number and name privately. Never call out the name.', style: text.bodyMedium),
-        ],
+        // Said once, on the first panel; staff read it all day. Under the name, or, with large text,
+        // under the buttons, so the buttons stay on the first screen.
+        if (first && !large) ...[const SizedBox(height: 4), privacy],
         if (viewOnly) ...[
+          // The one thing to do first, then why there is nothing else.
           if (!calling) ...[const SizedBox(height: 16), record],
+          const SizedBox(height: 16),
+          _viewOnlyLine(context),
         ] else if (calling && atLimit) ...[
           // The patient did not come after every recall: Skip is the next step, so it leads. Calm amber
           // words, not an alarm; both buttons on one row so neither drops below the fold.
@@ -1270,15 +1308,21 @@ class _NowServing extends StatelessWidget {
           _Pair(recall, skip),
         ] else ...[
           const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: canAct ? () => onComplete(e) : null,
-            icon: icon('complete', Icons.check),
-            label: _Label('Complete this step', 'C', keysHere),
+          // Side by side when there is room: the step that moves the patient on is the wider one.
+          _Pair(
+            FilledButton.icon(
+              onPressed: canAct ? () => onComplete(e) : null,
+              icon: icon('complete', Icons.check),
+              label: _Label('Complete this step', 'C', keysHere),
+            ),
+            record,
+            minWidth: 440,
+            firstFlex: 3,
+            secondFlex: 2,
           ),
-          const SizedBox(height: 12),
-          record,
         ],
         if (first) ..._noteBelow(context),
+        if (first && large) ...[const SizedBox(height: 12), privacy],
       ],
     );
   }
@@ -1415,15 +1459,18 @@ class _WaitingList extends StatelessWidget {
                   key: ValueKey('filter-${queue.station.stationId}-$filter'),
                   initialValue: filter,
                   isExpanded: true,
+                  itemHeight: null,
                   // Dense: a light control over a short list, not a form field that outweighs it.
                   decoration: const InputDecoration(labelText: 'Show', isDense: true),
+                  selectedItemBuilder: (context) => [
+                    Text('All services (${all.length})', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    for (final l in letters)
+                      Text('$l · ${counts[l]!.name} (${counts[l]!.n})', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ],
                   items: [
                     DropdownMenuItem(child: Text('All services (${all.length})')),
                     for (final l in letters)
-                      DropdownMenuItem(
-                        value: l,
-                        child: Text('$l · ${counts[l]!.name} (${counts[l]!.n})', overflow: TextOverflow.ellipsis),
-                      ),
+                      DropdownMenuItem(value: l, child: Text('$l · ${counts[l]!.name} (${counts[l]!.n})')),
                   ],
                   onChanged: onFilter,
                 ),
@@ -1470,18 +1517,24 @@ class _WaitingList extends StatelessWidget {
 
 /// Two buttons sharing a row, or one above the other when there is no room.
 class _Pair extends StatelessWidget {
-  const _Pair(this.first, this.second);
+  const _Pair(this.first, this.second, {this.minWidth = 340, this.firstFlex = 1, this.secondFlex = 1});
 
   final Widget first, second;
 
+  /// The width both need side by side, at normal text size.
+  final double minWidth;
+
+  /// How the width is shared between the two.
+  final int firstFlex, secondFlex;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => box.maxWidth >= 340 * MediaQuery.textScalerOf(context).scale(16) / 16
+    builder: (context, box) => box.maxWidth >= minWidth * MediaQuery.textScalerOf(context).scale(16) / 16
         ? Row(
             children: [
-              Expanded(child: first),
+              Expanded(flex: firstFlex, child: first),
               const SizedBox(width: 12),
-              Expanded(child: second),
+              Expanded(flex: secondFlex, child: second),
             ],
           )
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [first, const SizedBox(height: 12), second]),
@@ -1575,7 +1628,7 @@ class _ServiceChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(4, 3, 12, 3),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: scheme.outline),
       ),
       child: Row(
@@ -1588,9 +1641,8 @@ class _ServiceChip extends StatelessWidget {
             child: Text(letter, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: 8),
-          Flexible(
-            child: Text(name, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium),
-          ),
+          // A long name wraps instead of being cut, so the whole service is always readable.
+          Flexible(child: Text(name, style: Theme.of(context).textTheme.bodyMedium)),
         ],
       ),
     );
@@ -1619,29 +1671,6 @@ class _Tag extends StatelessWidget {
       style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 15),
     ),
   );
-}
-
-class _Banner extends StatelessWidget {
-  const _Banner({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(color: scheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(12)),
-      child: Row(
-        children: [
-          Icon(icon, color: scheme.secondary),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text)),
-        ],
-      ),
-    );
-  }
 }
 
 class _Centered extends StatelessWidget {
@@ -1700,8 +1729,8 @@ class _EntryRow extends StatelessWidget {
         ),
       ],
     );
-    // The letter is already in the number, so the row needs only the name (two lines at most).
-    final chip = Text(entry.serviceName, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.bodyMedium);
+    // The letter is already in the number, so the row needs only the name, never cut.
+    final chip = Text(entry.serviceName, style: text.bodyMedium);
     return LayoutBuilder(
       builder: (context, size) {
         if (size.maxWidth >= _tableWidth * scale) {

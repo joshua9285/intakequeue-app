@@ -349,7 +349,7 @@ void main() {
       // No action buttons drawn at all, only the record to read.
       expect(_button('Complete this step'), findsNothing);
       expect(_button('Transfer'), findsNothing);
-      expect(_button('View service record'), findsOneWidget);
+      expect(_button('View record'), findsOneWidget);
     });
 
     testWidgets('fits a phone without overflow', (tester) async {
