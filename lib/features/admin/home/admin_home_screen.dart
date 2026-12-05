@@ -10,6 +10,7 @@ import '../../../data/repositories/admin_repository.dart';
 import '../schedules/schedules_screen.dart';
 import '../widgets/admin_page.dart';
 import 'today_glance.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Admin home (Fig. 16, 17). Owner: Jane Arianne A. Gaela.
 /// What needs the admin's attention now, and a link to every admin page.
@@ -219,7 +220,7 @@ class _Figure extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(value, style: text.headlineSmall),
-            Text(label, style: text.bodyMedium),
+            Paragraph(label, style: text.bodyMedium),
           ],
         ),
       ),
@@ -353,7 +354,7 @@ class _SetupCard extends StatelessWidget {
     return SectionCard(
       title: 'Setting up',
       children: [
-        Text(
+        Paragraph(
           'In this order: each step needs the one before it. This card goes away when all are done.',
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
@@ -364,7 +365,7 @@ class _SetupCard extends StatelessWidget {
             children: [
               ExcludeSemantics(child: Icon(Icons.check_circle, color: scheme.primary, size: 20)),
               const SizedBox(width: 8),
-              Expanded(child: Text('Done: ${done.join(', ')}.', style: text.bodyMedium)),
+              Expanded(child: Paragraph('Done: ${done.join(', ')}.', style: text.bodyMedium)),
             ],
           ),
         ],
@@ -425,7 +426,7 @@ class _Group extends StatelessWidget {
     title: title,
     children: [
       if (note != null) ...[
-        Text(
+        Paragraph(
           note!,
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -490,7 +491,7 @@ class _Tile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(title, style: text.titleMedium),
-                Text(subtitle, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                Paragraph(subtitle, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
               ],
             ),
           ),

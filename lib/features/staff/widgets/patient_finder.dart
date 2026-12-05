@@ -6,6 +6,7 @@ import '../../../core/widgets/app_notice.dart';
 import '../../../data/models/desk.dart';
 import '../../../data/models/station_queue.dart';
 import '../../../data/repositories/desk_source.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Search first, register only when not found: name (any part) and, to narrow it, the birthdate.
 /// "New patient" appears only after a search, so the desk does not make duplicates.
@@ -99,7 +100,7 @@ class _PatientFinderState extends State<PatientFinder> {
         if (_error != null) ...[const SizedBox(height: 12), AppNotice(_error!)],
         if (found != null) ...[
           const SizedBox(height: 16),
-          Text(
+          Paragraph(
             found.isEmpty ? 'No patient found. Check the spelling, or register them as new.' : 'Tap the patient',
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           ),

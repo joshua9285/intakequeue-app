@@ -8,6 +8,7 @@ import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/auth_page.dart';
 import '../../../core/widgets/confirm_log_out.dart';
 import '../../../data/repositories/own_password_source.dart';
+import '../../../core/widgets/paragraph.dart';
 import '../../../data/repositories/password_reset_source.dart' show PasswordResetException;
 
 /// Set your password (Fig. 7). Owner: Mark Joshua B. Cajayon.
@@ -165,7 +166,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         color: c.met ? scheme.primary : (_tried ? scheme.error : scheme.onSurfaceVariant),
                       ),
                       const SizedBox(width: 8),
-                      Expanded(child: Text('${c.label}${c.met ? ' (done)' : ''}', style: text.bodyMedium)),
+                      Expanded(child: Paragraph('${c.label}${c.met ? ' (done)' : ''}', style: text.bodyMedium)),
                     ],
                   ),
                 ),
@@ -181,7 +182,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               : const Text('Save and continue'),
         ),
         const SizedBox(height: 8),
-        Text(
+        Paragraph(
           'You stay logged in here. Any other device logged in with the temporary password is logged out.',
           style: text.bodySmall,
         ),

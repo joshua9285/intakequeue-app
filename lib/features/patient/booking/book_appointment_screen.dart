@@ -11,6 +11,7 @@ import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/patient_portal_repository.dart';
 import '../widgets/slot_picker.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Book an appointment (Fig. 3, roadmap J5). Owner: Jane Arianne A. Gaela.
 ///
@@ -215,7 +216,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
         children: [
           ..._summary(),
           const SizedBox(height: 12),
-          Text(
+          Paragraph(
             context.tr(
               'Please come before your time slot and bring your reference number. Running late? Tell the front desk '
               'when you arrive. If nobody comes, the booking is marked as missed.',
@@ -253,7 +254,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                     value: p.id,
                     contentPadding: EdgeInsets.zero,
                     title: Text(p.fullName, style: text.titleMedium),
-                    subtitle: Text(
+                    subtitle: Paragraph(
                       [p.relationshipLabel, p.ageGroupOn(today)].where((e) => e.isNotEmpty).join(' · '),
                       style: text.bodyMedium,
                     ),
@@ -277,7 +278,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
               ),
             ],
           ),
-          Text(context.tr('Check that the profile is up to date. It is used on every visit.'), style: text.bodyMedium),
+          Paragraph(context.tr('Check that the profile is up to date. It is used on every visit.'), style: text.bodyMedium),
         ],
       ),
     ];
@@ -323,9 +324,9 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
             ),
             if (service != null) ...[
               const SizedBox(height: 8),
-              if (service.description != null) Text(service.description!, style: text.bodyLarge),
+              if (service.description != null) Paragraph(service.description!, style: text.bodyLarge),
               if (service.scheduleNote != null)
-                Text(
+                Paragraph(
                   context.tr('Schedule: {scheduleNote}', {'scheduleNote': service.scheduleNote}),
                   style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                 ),
@@ -416,7 +417,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                Paragraph(
                   context.tr('Show it at the front desk. Take a screenshot or write it down.'),
                   style: text.bodyLarge?.copyWith(color: scheme.onSecondaryContainer),
                 ),
@@ -426,7 +427,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
           const SizedBox(height: 16),
           if (booked.queueLabel != null) ...[
             InfoRow('Queue number', booked.queueLabel!),
-            Text(
+            Paragraph(
               context.tr('This is the number called on the day. You do not need to remember it: My queue shows it.'),
               style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
@@ -434,7 +435,7 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
           ],
           ..._summary(),
           const SizedBox(height: 12),
-          Text(
+          Paragraph(
             context.tr('1. Arrive at the RHU on your day.\n'
             '2. Staff check your reference number and identity, then check you in.\n'
             '3. Follow your number on My queue. The estimated turn can move.'),

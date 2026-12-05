@@ -9,6 +9,7 @@ import '../../../data/models/new_account.dart' show cleanNumber;
 import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/patient_repository.dart';
 import 'person_fields.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Basic information of one person: the account holder (Account page) or a family member (Family pages).
 /// Same fields and checks as registration (Fig. 2). Basic information only: no medical questions.
@@ -162,7 +163,7 @@ class _PersonFormState extends State<PersonForm> {
           _pad(BirthdateField(initial: _birthdate, onChanged: (d) => setState(() => _birthdate = d))),
           _pad(SexChoice(value: _sex, onChanged: (v) => setState(() => _sex = v))),
           if (widget.verifyNote != null)
-            _pad(Text(context.tr(widget.verifyNote!), style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))),
+            _pad(Paragraph(context.tr(widget.verifyNote!), style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))),
           FieldPair(
             _field('contact_number', 'Contact number', validator: Validators.contactNumber),
             _pad(
@@ -178,7 +179,7 @@ class _PersonFormState extends State<PersonForm> {
           if (_outside) _field('outside_address', 'Town or city', required: true),
           _field('street_purok', 'Street or purok (optional)'),
           if (_minor) ...[
-            _pad(Text(context.tr('A parent or guardian is required below 18.'), style: text.bodyLarge)),
+            _pad(Paragraph(context.tr('A parent or guardian is required below 18.'), style: text.bodyLarge)),
             _field('guardian_name', 'Guardian name', required: true),
             _field('guardian_contact_number', 'Guardian contact number', validator: Validators.contactNumber),
             _field('guardian_relationship', 'Guardian relationship (optional)'),

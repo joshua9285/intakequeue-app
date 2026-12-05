@@ -6,6 +6,7 @@ import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/patient_portal_repository.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Privacy requests (Fig. 17). Owner: Jane Arianne A. Gaela.
 ///
@@ -151,7 +152,7 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
                       onChanged: (v) => setState(() => _type = v),
                       validator: (v) => v == null ? translate('Choose a request') : null,
                     ),
-                    if (_type != null) ...[const SizedBox(height: 8), Text(context.tr(_explain[_type]!), style: text.bodyLarge)],
+                    if (_type != null) ...[const SizedBox(height: 8), Paragraph(context.tr(_explain[_type]!), style: text.bodyLarge)],
                     const SizedBox(height: 14),
                     TextField(
                       controller: _note,
@@ -163,7 +164,7 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
+                    Paragraph(
                       context.tr('The RHU checks your identity at the front desk before doing anything. Bring a valid ID.'),
                       style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                     ),
@@ -188,13 +189,13 @@ class _PrivacyRequestsScreenState extends State<PrivacyRequestsScreen> {
             title: context.tr('Your requests'),
             children: [
               if (_requests!.isEmpty)
-                Text(context.tr('You have not made a request.'), style: text.bodyLarge)
+                Paragraph(context.tr('You have not made a request.'), style: text.bodyLarge)
               else
                 for (final r in _requests!)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text('${context.tr(r.typeLabel)} · ${r.personName}', style: text.titleMedium),
-                    subtitle: Text(
+                    subtitle: Paragraph(
                       context.tr('Sent ${Fmt.date(r.requestedAt)}${r.notes == null ? '' : '\n${r.notes}'}'),
                       style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                     ),

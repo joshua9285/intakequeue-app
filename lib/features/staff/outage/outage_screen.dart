@@ -15,6 +15,7 @@ import '../widgets/patient_finder.dart';
 import '../widgets/patient_form.dart';
 import '../widgets/staff_columns.dart';
 import '../widgets/staff_page.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Outage log (Fig. 21): when the server cannot be reached, the desk writes each patient on paper
 /// (the 5 columns in the band). When it is back, the desk records the outage and types every
@@ -227,7 +228,7 @@ class _OutageScreenState extends State<OutageScreen> {
       intro: 'When the internet is down, write patients on paper. When it is back, type them in here.',
       bandChildren: const [PaperColumns()],
       children: [
-        Text(
+        Paragraph(
           'Only time in and time done are saved. A line without time done is saved as Incomplete.',
           style: text.bodyLarge,
         ),
@@ -317,7 +318,7 @@ class _OutageScreenState extends State<OutageScreen> {
         if (outages == null)
           const Align(alignment: Alignment.centerLeft, child: CircularProgressIndicator())
         else if (outages.isEmpty)
-          Text('No outage recorded yet.', style: text.bodyLarge)
+          Paragraph('No outage recorded yet.', style: text.bodyLarge)
         else
           for (final o in outages)
             Card(
@@ -341,7 +342,7 @@ class _OutageScreenState extends State<OutageScreen> {
     return SectionCard(
       title: 'Type in the paper log',
       children: [
-        Text(_span(outage), style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+        Paragraph(_span(outage), style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
         const SizedBox(height: 16),
         if (patient != null)
           Row(
@@ -476,7 +477,7 @@ class _LineRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(line.patientName, style: text.titleMedium),
-                      Text(
+                      Paragraph(
                         [
                           line.serviceName,
                           'in ${Fmt.time(line.arrivedAt)}',

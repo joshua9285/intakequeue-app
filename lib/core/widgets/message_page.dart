@@ -2,7 +2,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n/language.dart';
-import 'language_bar.dart';
 import 'public_bar.dart';
 
 /// A full-page message with one action: not found, not allowed, account disabled.
@@ -29,14 +28,7 @@ class MessagePage extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: const PublicBar(),
-      // The language and text size strip, like every other public page (the phone menu does not repeat it).
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const LanguageBar(),
-          Expanded(child: _body(context, text)),
-        ],
-      ),
+      body: _body(context, text),
     );
   }
 

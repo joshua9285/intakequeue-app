@@ -10,6 +10,7 @@ import '../../../data/repositories/admin_repository.dart';
 import '../../../data/repositories/staff_repository.dart';
 import '../widgets/escape_closes.dart';
 import '../widgets/record_editor.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Staff accounts (Fig. 16). Owner: Jane Arianne A. Gaela.
 /// List, approve with a role, decline; and, when [source] is given, change role, assign stations,
@@ -235,7 +236,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
             : (v) => set(() => v == true ? picked.add('${st['station_id']}') : picked.remove('${st['station_id']}')),
       ),
     if (_stations.isNotEmpty && picked.isEmpty)
-      Text('Pick at least one station, so their queue page is not empty.', style: Theme.of(c).textTheme.bodySmall),
+      Paragraph('Pick at least one station, so their queue page is not empty.', style: Theme.of(c).textTheme.bodySmall),
   ];
 
   /// The one dialog that sets a role, for Approve and Change role. It shows what the chosen role may open;
@@ -492,7 +493,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
         if (list.isEmpty && empty != null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(empty, style: text.bodyLarge),
+            child: Paragraph(empty, style: text.bodyLarge),
           ),
         for (final (i, a) in list.indexed) ...[if (i > 0) const Divider(height: 24), _account(a)],
       ],
@@ -537,8 +538,8 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
         Text(_isMe(a) ? '${a.name} (you)' : a.name, style: text.titleMedium),
         Text([if (a.username.isNotEmpty) a.username, if (a.position.isNotEmpty) a.position].join(' · '), style: muted),
         const SizedBox(height: 4),
-        Text(_statusOf(a), style: text.bodyLarge),
-        if (canManage && a.role == StaffRole.healthWorker) Text('Stations: ${_stationNames(a)}', style: text.bodyLarge),
+        Paragraph(_statusOf(a), style: text.bodyLarge),
+        if (canManage && a.role == StaffRole.healthWorker) Paragraph('Stations: ${_stationNames(a)}', style: text.bodyLarge),
         if (actions.isNotEmpty) ...[const SizedBox(height: 12), Wrap(spacing: 12, runSpacing: 12, children: actions)],
         // Under the buttons that were clicked, not at the top of a long page.
         if (_actionError != null && _errorAt == a.id) ...[const SizedBox(height: 12), AppNotice(_actionError!)],

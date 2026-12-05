@@ -11,7 +11,7 @@ import 'language_bar.dart';
 import 'menu_sheet.dart';
 
 /// Top bar of every public page: the logo on the left; the pages, display settings and log in on the right.
-/// On a phone the pages are behind one button that says Menu.
+/// Narrower, the pages are behind one button that says Menu, with Display settings beside it.
 class PublicBar extends StatelessWidget implements PreferredSizeWidget {
   const PublicBar({super.key, this.logIn = true, this.onLanding = false, this.onDisplay = false});
 
@@ -32,8 +32,7 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     // Lines up with the page below.
     final double edge = MediaQuery.sizeOf(context).width >= 700 ? 24 : 20;
-    // Larger words need more room before the bar can show them all. Narrower, the language switch is in the strip
-    // under the bar (LanguageBar).
+    // Larger words need more room before the bar can show them all.
     final wide = publicBarIsWide(context);
     final scheme = Theme.of(context).colorScheme;
     final session = SessionScope.maybeOf(context)?.snapshot;
@@ -60,17 +59,16 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
       title: const AppLogo(),
       actions: [
         if (wide) ...[
-          if (showHome) item('Home', home),
-          if (showDisplay) item('Queue Display', () => context.go(Routes.display)),
-          item('Help', () => context.go(Routes.help)),
-          // The pages, then the settings for this screen.
+          // The settings for this screen first, where a visitor who cannot read this language finds them,
+          // then the pages.
+          const DisplaySettingsButton(),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: SizedBox(height: 28, child: VerticalDivider(width: 1, color: scheme.outline)),
           ),
-          const LanguageToggle(),
-          const SizedBox(width: 8),
-          const SettingsButton(),
+          if (showHome) item('Home', home),
+          if (showDisplay) item('Queue Display', () => context.go(Routes.display)),
+          item('Help', () => context.go(Routes.help)),
           if (showEnter) ...[
             const SizedBox(width: 8),
             OutlinedButton(
@@ -83,19 +81,19 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
               child: Text(context.tr(enter.$1)),
             ),
           ],
-        ] else
+        ] else ...[
+          // In view on a phone too, beside Menu: language, text size and light or dark are often the first thing
+          // a visitor needs. Words and icon where they fit, the icon alone on a small phone.
+          const DisplaySettingsButton(),
           MenuButton(
             entries: [
               if (showHome) MenuEntry('Home', Icons.home_outlined, home),
               if (showDisplay) MenuEntry('Queue Display', Icons.tv_outlined, () => context.go(Routes.display)),
               MenuEntry('Help', Icons.help_outline, () => context.go(Routes.help)),
               if (showEnter) MenuEntry(enter.$1, enter.$2, () => context.go(enter.$3)),
-              // The strip under the bar (LanguageBar) already has the language and Text size; only where it is
-              // hidden (the English-only staff pages) does the menu need the settings.
-              if (!languageChoiceShown(context))
-                MenuEntry('Display settings', Icons.text_fields, () => showDisplaySettings(context), apart: true),
             ],
           ),
+        ],
         SizedBox(width: wide ? edge : edge - 12),
       ],
     );

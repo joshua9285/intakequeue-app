@@ -106,19 +106,16 @@ class _LiveDisplayState extends State<LiveDisplay> {
 /// Title on the left, clock and connection line on the right. On a narrow screen the clock moves
 /// under the title so the title keeps its width.
 class DisplayHeader extends StatelessWidget {
-  const DisplayHeader({super.key, required this.title, required this.status, this.onLongPressTitle});
+  const DisplayHeader({super.key, required this.title, required this.status});
 
   final String title;
   final LiveStatus status;
 
-  /// Hidden action for whoever sets up the TV (long-press the title).
-  final VoidCallback? onLongPressTitle;
-
   @override
   Widget build(BuildContext context) {
-    final heading = GestureDetector(
-      onLongPress: onLongPressTitle,
-      child: Text(context.tr(title), style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w800)),
+    final heading = Text(
+      context.tr(title),
+      style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w800),
     );
     return LayoutBuilder(
       builder: (context, size) => size.maxWidth >= 700

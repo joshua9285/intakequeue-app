@@ -6,6 +6,7 @@ import '../../../core/utils/formatting.dart';
 import '../../../data/models/reports.dart';
 import '../widgets/charts.dart';
 import '../widgets/report_page.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// A table of services by year: one row a service, then the total.
 List<List<Object?>> yearRows(List<MonthCount> months, {required String total}) {
@@ -68,7 +69,7 @@ class _CompareYearsState extends State<CompareYears> {
       children: [
         Semantics(header: true, child: Text('Compare the years', style: text.headlineSmall)),
         const SizedBox(height: 4),
-        Text('Every year of the dataset, whatever the period above.', style: text.bodyMedium),
+        Paragraph('Every year of the dataset, whatever the period above.', style: text.bodyMedium),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,

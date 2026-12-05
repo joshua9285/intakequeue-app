@@ -11,6 +11,7 @@ import '../patients/patient_records_screen.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/escape_closes.dart';
 import '../widgets/record_editor.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Possible duplicates (Fig. 16, step "Review flagged duplicates"). Owner: Jane Arianne A. Gaela.
 ///
@@ -132,7 +133,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
           title: const Text('Link under one patient ID'),
           content: SizedBox(
             width: 480,
-            child: Text(
+            child: Paragraph(
               'Choose the record to keep. ${suggested['patient_no']} has ${visits(suggested)} and '
               '${other['patient_no']} has ${visits(other)}, so keeping ${suggested['patient_no']} is suggested.\n\n'
               'The other record is linked to it, its history moves with it, and the change is written to the audit log. '

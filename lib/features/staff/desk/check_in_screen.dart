@@ -15,6 +15,7 @@ import '../widgets/issued_number_panel.dart';
 import '../widgets/priority_picker.dart';
 import '../widgets/staff_columns.dart';
 import '../widgets/staff_page.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Check in (Fig. 8, 10): the patient shows a reference number; the desk confirms who they are,
 /// checks their PhilHealth or PWD card, confirms the priority lane, and gives today's queue number.
@@ -192,7 +193,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
               else if (_error != null)
                 AppNotice(_error!)
               else if (_searched != null)
-                Text(
+                Paragraph(
                   'No booking with $_searched. Check the number with the patient, or serve them under Walk-in.',
                   style: text.bodyLarge,
                 ),
@@ -311,7 +312,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
       if (!_identity)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text(
+          child: Paragraph(
             'Tick Identity checked first.',
             style: Theme.of(context).textTheme.bodyMedium
                 ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -400,7 +401,7 @@ class _BookingCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                    Paragraph(label, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
                     Text(value, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                   ],
                 ),

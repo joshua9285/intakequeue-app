@@ -11,6 +11,7 @@ import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/record_editor.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Patient records (Fig. 16, "Search or correct intake records"). Owner: Jane Arianne A. Gaela.
 /// The admin searches a patient, sees basic information and visit history, and corrects basic information.
@@ -384,11 +385,11 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
                 ? 'The first $_shown found'
                 : '${results.length} found',
             children: [
-              if (results.isEmpty) Text('Try another spelling, or a shorter part of the name.', style: text.bodyLarge),
+              if (results.isEmpty) Paragraph('Try another spelling, or a shorter part of the name.', style: text.bodyLarge),
               if (results.length >= _shown)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
+                  child: Paragraph(
                     'There may be more. Type more of the name, or the patient number, to find the right one.',
                     style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                   ),
@@ -448,7 +449,7 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
           const Divider(height: 28),
           Text('Login help', style: text.titleMedium),
           const SizedBox(height: 4),
-          Text(
+          Paragraph(
             'For a patient who forgot their password and has no email to reset it. Check a valid ID first.',
             style: text.bodyMedium,
           ),
@@ -473,12 +474,12 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
         else if (_visits == null)
           const PageLoading()
         else if (_visits!.isEmpty)
-          Text('No visits yet.', style: text.bodyLarge)
+          Paragraph('No visits yet.', style: text.bodyLarge)
         else ...[
           for (final v in _allVisits ? _visits! : _visits!.take(_firstVisits))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text(
+              child: Paragraph(
                 '${Fmt.date(DateTime.parse('${v['visit_date']}'))} · ${nameIn(_services, 'service_id', v['initial_service_id'])} · ${_visitStatus(v['status'])}',
                 style: text.bodyLarge,
               ),
@@ -490,7 +491,7 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
               spacing: 12,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('The latest $_firstVisits visits are shown.', style: text.bodyMedium),
+                Paragraph('The latest $_firstVisits visits are shown.', style: text.bodyMedium),
                 TextButton(onPressed: () => _select(p, allVisits: true), child: const Text('Show all visits')),
               ],
             ),

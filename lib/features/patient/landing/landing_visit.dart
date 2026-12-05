@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/i18n/language.dart';
 import '../../../core/widgets/queue_ticket.dart';
+import '../../../core/widgets/paragraph.dart';
 
 const _stations = [
   ('Vital Signs', 'Your blood pressure, temperature and other vital signs are checked.'),
@@ -36,7 +37,7 @@ class _LandingVisitState extends State<LandingVisit> {
         children: [
           Text(context.tr('One number for the whole visit'), style: text.headlineLarge),
           const SizedBox(height: 12),
-          Text(
+          Paragraph(
             context.tr(
               'You keep the same queue number from station to station. Choose a station to see the ticket move. '
               'Your stations may differ by service.',

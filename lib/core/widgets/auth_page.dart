@@ -8,8 +8,8 @@ import '../../app/routes.dart';
 import '../../app/theme.dart';
 import '../constants.dart';
 import '../luisiana_shapes.dart';
-import 'language_bar.dart';
 import 'public_bar.dart';
+import 'paragraph.dart';
 
 /// The two sites, in the colours of their doors on the landing page.
 enum AuthSide {
@@ -89,7 +89,7 @@ class AuthPage extends StatelessWidget {
           children: [
             Semantics(header: true, child: Text(context.tr(title), style: text.headlineLarge)),
             const SizedBox(height: 8),
-            Text(context.tr(subtitle), style: text.bodyLarge),
+            Paragraph(context.tr(subtitle), style: text.bodyLarge),
             const SizedBox(height: 24),
             ...children,
             // On a phone the way to the other site is here, after this site's own buttons.
@@ -110,22 +110,13 @@ class AuthPage extends StatelessWidget {
       // This page is already a way in, so the bar has no log in button of its own.
       appBar: const PublicBar(logIn: false),
       body: wide
-          ? Column(
+          ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Only between this layout's width and the top bar's: there the bar still shows Menu.
-                const LanguageBar(),
+                Expanded(flex: 5, child: panel),
                 Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(flex: 5, child: panel),
-                      Expanded(
-                        flex: 6,
-                        child: _Fill(padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 28), child: form),
-                      ),
-                    ],
-                  ),
+                  flex: 6,
+                  child: _Fill(padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 28), child: form),
                 ),
               ],
             )
@@ -133,7 +124,6 @@ class AuthPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const LanguageBar(),
                   panel,
                   Padding(padding: const EdgeInsets.fromLTRB(20, 24, 20, 40), child: form),
                 ],
@@ -188,7 +178,7 @@ class _Panel extends StatelessWidget {
           painter: _LandPainter(side),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-            child: Text(line, style: text.bodyLarge?.copyWith(color: white, fontWeight: FontWeight.w700)),
+            child: Paragraph(line, style: text.bodyLarge?.copyWith(color: white, fontWeight: FontWeight.w700)),
           ),
         ),
       );

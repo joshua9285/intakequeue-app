@@ -16,6 +16,7 @@ import '../widgets/reason_dialog.dart';
 import '../widgets/staff_columns.dart';
 import '../widgets/staff_page.dart';
 import 'station_forms.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Serving a patient (Fig. 12). Owner: Mark Joshua B. Cajayon.
 ///
@@ -341,7 +342,7 @@ class _PatientHeader extends StatelessWidget {
                   visit.patientName ?? 'Name not available',
                   style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                 ),
-                if (facts.isNotEmpty) Text(facts.join(' · '), style: text.bodyLarge),
+                if (facts.isNotEmpty) Paragraph(facts.join(' · '), style: text.bodyLarge),
               ],
             ),
             if (visit.priorityLabel != null) StatusPill('Priority: ${visit.priorityLabel}', c.priority),
@@ -353,7 +354,7 @@ class _PatientHeader extends StatelessWidget {
           style: text.titleMedium,
         ),
         const SizedBox(height: 4),
-        Text('Check the number and name privately. Never call out the name.', style: text.bodySmall),
+        Paragraph('Check the number and name privately. Never call out the name.', style: text.bodySmall),
         const SizedBox(height: 12),
         TextButton.icon(
           // Flush with the text above it.
@@ -411,9 +412,9 @@ class _RouteCard extends StatelessWidget {
                         ),
                       ),
                       if (step.stationId == visit.stationId)
-                        Text('This station', style: text.bodySmall)
+                        Paragraph('This station', style: text.bodySmall)
                       else if (step.statusReason != null && step.status != 'completed')
-                        Text(step.statusReason!, style: text.bodySmall),
+                        Paragraph(step.statusReason!, style: text.bodySmall),
                     ],
                   ),
                 ),
@@ -422,7 +423,7 @@ class _RouteCard extends StatelessWidget {
               ],
             ),
           ),
-        if (visit.route.isEmpty) Text('No stations yet.', style: text.bodyLarge),
+        if (visit.route.isEmpty) Paragraph('No stations yet.', style: text.bodyLarge),
       ],
     );
   }
@@ -473,7 +474,7 @@ class _ActionsCard extends StatelessWidget {
     return SectionCard(
       title: 'When you are done',
       children: [
-        Text(note, style: text.bodyLarge),
+        Paragraph(note, style: text.bodyLarge),
         const SizedBox(height: 16),
         Wrap(
           spacing: 8,

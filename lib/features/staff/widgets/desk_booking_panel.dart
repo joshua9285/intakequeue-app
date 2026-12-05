@@ -11,6 +11,7 @@ import '../../../data/repositories/desk_source.dart';
 import 'door_panel.dart';
 import 'patient_finder.dart';
 import 'patient_form.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// A desk booking (Fig. 13): for a patient without a phone, or one whose booking must move.
 /// Patient, purpose, date and slot, the same choices as the patient's own booking page.
@@ -193,7 +194,7 @@ class _DeskBookingPanelState extends State<DeskBookingPanel> {
                 ),
               ),
               const SizedBox(height: 8),
-              Text(
+              Paragraph(
                 [b.patientName, b.serviceName, if (_date != null) Fmt.date(_date!), Fmt.clock(b.startsAt)].join(' · '),
                 style: text.bodyLarge,
               ),
@@ -232,7 +233,7 @@ class _DeskBookingPanelState extends State<DeskBookingPanel> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('${patient.lastName}, ${patient.firstName}', style: text.titleMedium),
-                  Text(
+                  Paragraph(
                     [
                       if (patient.birthdate != null) Fmt.date(patient.birthdate!),
                       ?patient.barangay,
@@ -323,7 +324,7 @@ class _DeskBookingPanelState extends State<DeskBookingPanel> {
       ),
       if (service != null && !service.fitsAge(patient.age)) ...[
         const SizedBox(height: 8),
-        Text(
+        Paragraph(
           'Check the service: it is usually for another age group.',
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
@@ -356,7 +357,7 @@ class _DeskBookingPanelState extends State<DeskBookingPanel> {
       if (slots == null) {
         out.add(const Align(alignment: Alignment.centerLeft, child: CircularProgressIndicator()));
       } else if (slots.isEmpty) {
-        out.add(Text('No time slots on this date. Choose another date.', style: text.bodyLarge));
+        out.add(Paragraph('No time slots on this date. Choose another date.', style: text.bodyLarge));
       } else {
         out.add(
           Wrap(

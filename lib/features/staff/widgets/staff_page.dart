@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme.dart';
 import '../../../data/repositories/connection_watch.dart';
 import 'paper_columns.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// The frame of every Queue page: a tinted band at the top with the title, a status chip and a
 /// short intro (same band and side space as the landing page), then the page's content.
@@ -65,7 +66,7 @@ class StaffPage extends StatelessWidget {
                     const SizedBox(height: 6),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 820),
-                      child: Text(intro!, style: text.bodyLarge),
+                      child: Paragraph(intro!, style: text.bodyLarge),
                     ),
                   ],
                   if (bandChildren.isNotEmpty) ...[const SizedBox(height: 20), ...bandChildren],
@@ -113,7 +114,7 @@ class OfflineBanner extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(
+            Paragraph(
               'For 5 minutes now. Switch to the paper log: write these 5 columns for each patient, '
               'then type them in under Outage log when the internet is back.',
               style: text.bodyMedium,

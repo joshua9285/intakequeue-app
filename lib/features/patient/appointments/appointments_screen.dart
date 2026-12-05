@@ -10,6 +10,7 @@ import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/patient_portal_repository.dart';
 import '../widgets/slot_picker.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// My appointments (Fig. 4, roadmap J5). Owner: Jane Arianne A. Gaela.
 ///
@@ -109,7 +110,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  Paragraph(
                     context.tr('${a.serviceName} for ${a.personName}. The reference number stays the same. '
                     'A new day gives a new queue number.'),
                     style: Theme.of(c).textTheme.bodyLarge,
@@ -182,7 +183,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             title: context.tr('Upcoming'),
             children: [
               if (upcoming.isEmpty)
-                Text(context.tr('Nothing upcoming.'), style: Theme.of(context).textTheme.bodyLarge)
+                Paragraph(context.tr('Nothing upcoming.'), style: Theme.of(context).textTheme.bodyLarge)
               else
                 for (final a in upcoming)
                   _AppointmentTile(a: a, busy: _busy, onReschedule: () => _reschedule(a), onCancel: () => _cancel(a)),
@@ -235,8 +236,8 @@ class _AppointmentTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text('${a.personName} · ${dayLabel(a.date)}, ${Fmt.clock(a.startsAt)}', style: text.bodyLarge),
-          Text(
+          Paragraph('${a.personName} · ${dayLabel(a.date)}, ${Fmt.clock(a.startsAt)}', style: text.bodyLarge),
+          Paragraph(
             context.tr('Reference {number}', {'number': a.referenceNo}) +
                 (a.queueLabel == null ? '' : ' · ${context.tr('Queue number {number}', {'number': a.queueLabel})}'),
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),

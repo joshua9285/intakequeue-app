@@ -4,6 +4,7 @@ import '../../../core/i18n/language.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/patient_portal_repository.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Pick a day and an open time slot for one service. Used by Book and by Reschedule.
 /// The next open days are shown as large buttons, so most people never need a calendar; "Another day" opens the
@@ -117,7 +118,7 @@ class _SlotPickerState extends State<SlotPicker> {
       children: [
         Semantics(header: true, child: Text(context.tr('Choose a day'), style: text.titleMedium)),
         const SizedBox(height: 4),
-        Text(
+        Paragraph(
           context.tr('Only days the RHU is open are shown.'),
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
@@ -144,13 +145,13 @@ class _SlotPickerState extends State<SlotPicker> {
         ),
         const SizedBox(height: 16),
         if (date == null)
-          Text(context.tr('Choose a day to see the time slots.'), style: text.bodyLarge)
+          Paragraph(context.tr('Choose a day to see the time slots.'), style: text.bodyLarge)
         else if (_error != null)
-          Text(context.tr(_error!), style: text.bodyLarge?.copyWith(color: scheme.error))
+          Paragraph(context.tr(_error!), style: text.bodyLarge?.copyWith(color: scheme.error))
         else if (_slots == null)
           const Center(child: CircularProgressIndicator())
         else if (_slots!.isEmpty || open == 0)
-          Text(
+          Paragraph(
             _slots!.isEmpty
                 ? context.tr('No time slots on this day. Please choose another day.')
                 : context.tr('All time slots are full on this day. Please choose another day.'),
@@ -179,7 +180,7 @@ class _SlotPickerState extends State<SlotPicker> {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
+          Paragraph(
             // A turn to the minute is only honest for today.
             _slot?.estimatedTime == null || date != rhuToday()
                 ? context.tr('Full slots cannot be chosen.')

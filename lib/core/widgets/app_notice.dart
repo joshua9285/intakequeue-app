@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../i18n/language.dart';
+import 'paragraph.dart';
 
 /// An error message inside a page, read aloud by screen readers when it appears.
 class AppNotice extends StatelessWidget {
@@ -25,7 +26,7 @@ class AppNotice extends StatelessWidget {
             ExcludeSemantics(child: Icon(Icons.error_outline, color: scheme.onErrorContainer)),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
+              child: Paragraph(
                 context.tr(message),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onErrorContainer),
               ),

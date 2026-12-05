@@ -6,7 +6,6 @@ import '../../../app/routes.dart';
 import '../../../app/theme.dart';
 import '../../../core/constants.dart';
 import '../../../core/widgets/app_logo.dart';
-import '../../../core/widgets/language_bar.dart';
 import '../../../core/widgets/public_bar.dart';
 import '../../../data/repositories/help_source.dart';
 import '../../display/display_board.dart';
@@ -14,6 +13,7 @@ import 'landing_live.dart';
 import 'landing_map.dart';
 import 'landing_reveal.dart';
 import 'landing_visit.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Public landing page (Fig. 1). Owner: Jane Arianne A. Gaela.
 /// First screen: the way in for patients and for staff, beside the numbers being served right now.
@@ -94,7 +94,6 @@ class _LandingScreenState extends State<LandingScreen> {
           // What a patient needs first (the way in, how a visit goes, their questions, their barangay), then how
           // the system works for patients and staff.
           children: [
-            const LanguageBar(),
             _Band(
               color: hero,
               padding: const EdgeInsets.only(top: 32, bottom: 40),
@@ -186,7 +185,7 @@ class _Hero extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 4,
       children: [
-        Text(context.tr('For RHU staff'), style: text.bodyLarge),
+        Paragraph(context.tr('For RHU staff'), style: text.bodyLarge),
         TextButton.icon(
           style: TextButton.styleFrom(
             foregroundColor: scheme.onSurface,
@@ -222,7 +221,7 @@ class _Hero extends StatelessWidget {
         const SizedBox(height: 16),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
-          child: Text(
+          child: Paragraph(
             context.tr(
               'Book a visit and follow your queue number online. '
               'No phone? Register at the RHU desk and watch the queue display.',
@@ -294,7 +293,7 @@ class _Door extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(context.tr(detail), style: text.bodyMedium),
+        Paragraph(context.tr(detail), style: text.bodyMedium),
         const SizedBox(height: 12),
         if (stack)
           Column(
@@ -379,7 +378,7 @@ class _TwoSides extends StatelessWidget {
       children: [
         Text(context.tr('One system, two sides'), style: text.headlineLarge),
         const SizedBox(height: 12),
-        Text(context.tr('Patients and staff work from the same records, so both sides agree.'), style: text.bodyLarge),
+        Paragraph(context.tr('Patients and staff work from the same records, so both sides agree.'), style: text.bodyLarge),
         const SizedBox(height: 24),
         if (wide) ...[
           // A table: the modules down the side, one column per site.
@@ -395,8 +394,8 @@ class _TwoSides extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 20),
               child: columns(
                 Text(context.tr(name), style: text.titleLarge),
-                Text(context.tr(patient), style: text.bodyLarge),
-                Text(context.tr(staff), style: text.bodyLarge),
+                Paragraph(context.tr(patient), style: text.bodyLarge),
+                Paragraph(context.tr(staff), style: text.bodyLarge),
               ),
             ),
           ],
@@ -411,7 +410,7 @@ class _TwoSides extends StatelessWidget {
               const SizedBox(height: 14),
               Text(context.tr(row.$1), style: text.titleMedium),
               const SizedBox(height: 2),
-              Text(context.tr(i == 0 ? row.$2 : row.$3), style: text.bodyLarge),
+              Paragraph(context.tr(i == 0 ? row.$2 : row.$3), style: text.bodyLarge),
             ],
           ],
       ],
@@ -460,7 +459,7 @@ class _Help extends StatelessWidget {
             expandedAlignment: Alignment.centerLeft,
             shape: const Border(),
             title: Text(context.tr(question), style: text.titleLarge),
-            children: [Text(context.tr(answer), style: text.bodyLarge)],
+            children: [Paragraph(context.tr(answer), style: text.bodyLarge)],
           ),
       ],
     );
@@ -553,7 +552,7 @@ class _Footer extends StatelessWidget {
                 for (final line in notes)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(context.tr(line), style: text.bodySmall?.copyWith(color: Palette.mist)),
+                    child: Paragraph(context.tr(line), style: text.bodySmall?.copyWith(color: Palette.mist)),
                   ),
               ],
             ),

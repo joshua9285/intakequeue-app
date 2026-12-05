@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/i18n/language.dart';
 import '../../app/routes.dart';
 import '../../app/theme.dart';
+import '../../core/widgets/display_settings.dart';
+import 'board_display_screen.dart';
 import 'chime.dart';
 import 'display_board.dart';
 import 'display_widgets.dart';
@@ -11,8 +13,8 @@ import 'display_widgets.dart';
 /// Public queue display for ONE station (Fig. 15): for a TV beside a station's room.
 /// Owner: Jane Arianne A. Gaela. The main display is BoardDisplayScreen (all stations).
 ///
-/// Queue numbers only, never names. No login; the only button turns the chime on. Long-press the station name
-/// to go back to the all-stations board.
+/// Queue numbers only, never names. No login. On a TV the footer has small buttons for whoever sets it up:
+/// display settings, the chime, and back to the all-stations board. On a phone the site's bar is the way back.
 class StationDisplayScreen extends StatelessWidget {
   const StationDisplayScreen({super.key, required this.stationId, required this.source});
 
@@ -36,7 +38,9 @@ class StationDisplayScreen extends StatelessWidget {
               ...snapshot.noticesFor(stationId),
             ]),
           ];
-          // The sound switch is the only button: small, for whoever sets up the TV.
+          // Small buttons for whoever sets up the TV. On a phone the site's bar has the settings and the way back.
+          final quiet = Theme.of(context).colorScheme.onSurfaceVariant;
+          final onTv = BoardDisplayScreen.fullScreen(context);
           final footer = Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -45,10 +49,17 @@ class StationDisplayScreen extends StatelessWidget {
               Text(
                 context.tr('Please wait for your number. Keep your queue slip with you.'),
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge
-                    ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: quiet),
               ),
+              if (onTv) DisplaySettingsButton(foregroundColor: quiet),
               const ChimeButton(),
+              if (onTv)
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: quiet),
+                  onPressed: () => context.go(Routes.display),
+                  icon: const Icon(Icons.arrow_back),
+                  label: Text(context.tr('Show all stations')),
+                ),
             ],
           );
           return LayoutBuilder(
@@ -104,12 +115,7 @@ class _TopBar extends StatelessWidget {
   final LiveStatus status;
 
   @override
-  Widget build(BuildContext context) => DisplayHeader(
-    title: stationName,
-    status: status,
-    // Hidden way back to the all-stations board for whoever sets up the TV.
-    onLongPressTitle: () => context.go(Routes.display),
-  );
+  Widget build(BuildContext context) => DisplayHeader(title: stationName, status: status);
 }
 
 class _UnknownStation extends StatelessWidget {

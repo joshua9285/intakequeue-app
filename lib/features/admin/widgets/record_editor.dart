@@ -6,6 +6,7 @@ import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import 'escape_closes.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// The kinds of input an admin form can ask for.
 enum FieldKind { text, multiline, integer, decimal, flag, choice, time, date, heading, phone }
@@ -413,7 +414,7 @@ class _RecordDialogState extends State<_RecordDialog> {
                   for (final f in widget.fields)
                     if (_shown(f)) ...[_field(f), const SizedBox(height: 14)],
                   if (_previewText() case final words?) ...[
-                    Semantics(liveRegion: true, child: Text(words, style: Theme.of(context).textTheme.bodyLarge)),
+                    Semantics(liveRegion: true, child: Paragraph(words, style: Theme.of(context).textTheme.bodyLarge)),
                     const SizedBox(height: 14),
                   ],
                   // As on the patient site: a failed save stays in view, in a box a screen reader reads out.
@@ -600,7 +601,7 @@ class SavingLine extends StatelessWidget {
       children: [
         const ExcludeSemantics(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))),
         const SizedBox(width: 10),
-        Text(label, style: Theme.of(context).textTheme.bodyLarge),
+        Paragraph(label, style: Theme.of(context).textTheme.bodyLarge),
       ],
     ),
   );
@@ -1016,7 +1017,7 @@ class RecordSectionState extends State<RecordSection> {
       children: [
         if (widget.lead != null) ...[widget.lead!, const SizedBox(height: 12)],
         if (widget.note != null) ...[
-          Text(widget.note!, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+          Paragraph(widget.note!, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(height: 8),
         ],
         if (_actionError != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_actionError!)),
@@ -1032,7 +1033,7 @@ class RecordSectionState extends State<RecordSection> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(widget.emptyText, style: text.bodyLarge),
+                Paragraph(widget.emptyText, style: text.bodyLarge),
                 if (widget.emptyAction != null) ...[const SizedBox(height: 8), widget.emptyAction!],
               ],
             ),
@@ -1042,7 +1043,7 @@ class RecordSectionState extends State<RecordSection> {
             spacing: 12,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('${rows.length} ${widget.foldsAs}, folded to keep this page short.', style: text.bodyLarge),
+              Paragraph('${rows.length} ${widget.foldsAs}, folded to keep this page short.', style: text.bodyLarge),
               TextButton.icon(
                 onPressed: () => setState(() => _folded = false),
                 icon: const Icon(Icons.expand_more),
@@ -1105,7 +1106,7 @@ class RecordSectionState extends State<RecordSection> {
           if (_matching(rows).isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text('Nothing in this list matches "${_filter.text.trim()}".', style: text.bodyLarge),
+              child: Paragraph('Nothing in this list matches "${_filter.text.trim()}".', style: text.bodyLarge),
             )
           else
             // At least as wide as the card, so a short table does not stop part-way across it.
@@ -1211,7 +1212,7 @@ class _RhuConfirmationLineState extends State<RhuConfirmationLine> {
               ),
             ),
             const SizedBox(width: 8),
-            Flexible(child: Text(message, style: text.bodyMedium)),
+            Flexible(child: Paragraph(message, style: text.bodyMedium)),
           ],
         ),
         if (open.isNotEmpty)

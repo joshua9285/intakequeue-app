@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/i18n/language.dart';
 import '../core/widgets/confirm_log_out.dart';
-import '../core/widgets/language_bar.dart';
 import '../core/widgets/message_page.dart';
 import '../core/widgets/public_bar.dart';
 import '../data/repositories/admin_repository.dart';
@@ -143,7 +142,10 @@ GoRouter buildRouter(
         builder: (context, state) => Builder(
           builder: (context) => Theme(
             data: AppTheme.displayFor(Theme.of(context).brightness),
+            // Like the board: no bar on a TV; on a phone the site's bar stays, with Queue Display as the way back.
             child: _Plain(
+              bar: !BoardDisplayScreen.fullScreen(context),
+              logIn: false,
               child: StationDisplayScreen(stationId: state.pathParameters['stationId']!, source: display),
             ),
           ),
@@ -272,12 +274,7 @@ class _Plain extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: bar ? PublicBar(logIn: logIn, onDisplay: onDisplay) : null,
     body: SafeArea(
-      child: bar
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [const LanguageBar(), Expanded(child: child)],
-            )
-          : child,
+      child: child,
     ),
   );
 }

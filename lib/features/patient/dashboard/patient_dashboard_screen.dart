@@ -14,6 +14,7 @@ import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/my_queue_repository.dart';
 import '../../../data/repositories/patient_portal_repository.dart';
 import '../widgets/my_queue_words.dart';
+import '../../../core/widgets/paragraph.dart';
 import '../widgets/slot_picker.dart' show dayLabel;
 
 /// Patient home (Fig. 3, 4, 5). Owner: Jane Arianne A. Gaela.
@@ -155,7 +156,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
             upcoming,
           ],
           const SizedBox(height: 40),
-          Text(
+          Paragraph(
             context.tr('No text messages are sent. Everything shows on this page and on My queue.'),
             style: Theme.of(context).textTheme.bodyMedium
                 ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -231,7 +232,7 @@ class _Today extends StatelessWidget {
         children: [
           ExcludeSemantics(child: Icon(icon, size: 32, color: Theme.of(context).colorScheme.secondary)),
           const SizedBox(width: 16),
-          Expanded(child: Text(context.tr(words), style: text.bodyLarge)),
+          Expanded(child: Paragraph(context.tr(words), style: text.bodyLarge)),
         ],
       ),
     );
@@ -345,7 +346,7 @@ class _Upcoming extends StatelessWidget {
         const _PartTitle('Upcoming appointments'),
         ...filter,
         if (items.isEmpty)
-          Text(
+          Paragraph(
             empty ? context.tr('No appointments yet.') : context.tr('No upcoming appointments.'),
             style: text.bodyLarge,
           )
@@ -416,8 +417,8 @@ class _AppointmentRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(a.serviceName, style: text.titleMedium),
-                  Text('${a.personName} · ${dayLabel(a.date)}, ${Fmt.clock(a.startsAt)}', style: text.bodyLarge),
-                  Text(
+                  Paragraph('${a.personName} · ${dayLabel(a.date)}, ${Fmt.clock(a.startsAt)}', style: text.bodyLarge),
+                  Paragraph(
                     context.tr('Reference {number}', {'number': a.referenceNo}),
                     style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                   ),

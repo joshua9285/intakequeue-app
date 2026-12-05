@@ -16,6 +16,7 @@ import '../reports/widgets/report_page.dart';
 import 'case_history.dart';
 import 'trend_review.dart';
 import 'trend_chart.dart';
+import '../../core/widgets/paragraph.dart';
 
 /// Possible disease trends (Fig. 19). Simulated data only, for staff to review.
 /// No outbreak declaration, no alert, no patient prioritization.
@@ -432,14 +433,14 @@ class _Result extends StatelessWidget {
                       ),
                       // Cases are whole people: forecasts in whole numbers. The error keeps one decimal so a
                       // rise and the error it is compared with never look the same when they are not.
-                      Text(
+                      Paragraph(
                         'Next ${ForecastRules.horizon} weeks: about ${plural(f.nextAverage.round(), 'case')} a week, '
                         '${f.next.fold<double>(0, (a, b) => a + b).round()} in all. '
                         'Last ${ForecastRules.averageWeeks} weeks: about ${f.recentAverage.round()} a week.',
                         style: text.bodyLarge,
                       ),
                       if (f.rise > 1e-9)
-                        Text(
+                        Paragraph(
                           'That is about ${_cases(f.rise)} more a week. In the test, a ${ForecastRules.horizon}-week '
                           'average was usually off by ${_cases(f.usualError)}, so this rise '
                           '${up ? 'is more than that.' : 'is within that and may be chance.'}',
@@ -482,7 +483,7 @@ class _Result extends StatelessWidget {
         if (dashed && i < 2) const SizedBox(width: 3),
       ],
       const SizedBox(width: 8),
-      Flexible(child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
+      Flexible(child: Paragraph(label, style: Theme.of(context).textTheme.bodySmall)),
     ],
   );
 }
@@ -518,7 +519,7 @@ class _Comparison extends StatelessWidget {
           const SizedBox(height: 4),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
+            child: Paragraph(
               f.method == ForecastMethod.linearRegression
                   ? 'Linear regression was closer, so it makes the forecast.'
                   : 'Linear regression was not closer, so the simpler moving average makes the forecast.',
@@ -564,7 +565,7 @@ class _Learned extends StatelessWidget {
           const SizedBox(height: 4),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
+            child: Paragraph(
               'It starts from the average of about ${model.average.round()} cases a week, then adds these. '
               'The time of year raises or lowers it by up to ${model.seasonWeight.abs().toStringAsFixed(1)}, '
               'depending on the season.',
@@ -611,10 +612,10 @@ class _Steps extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: scheme.primary, width: 2),
                     ),
-                    child: Text('${i + 1}', style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700, height: 1)),
+                    child: Paragraph('${i + 1}', style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700, height: 1)),
                   ),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(s, style: text.bodyMedium)),
+                  Expanded(child: Paragraph(s, style: text.bodyMedium)),
                 ],
               ),
             ),

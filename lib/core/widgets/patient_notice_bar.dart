@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../i18n/language.dart';
 import '../../app/theme.dart';
 import '../../data/repositories/connection_watch.dart';
+import 'paragraph.dart';
 
 /// What a patient is told when the system is not working normally (flowchart: system outage).
 /// Two cases, shown above every patient page:
@@ -114,7 +115,7 @@ class _Notice extends StatelessWidget {
                 children: [
                   Text(context.tr(title), style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 4),
-                  Text(context.tr(message), style: text.bodyMedium),
+                  Paragraph(context.tr(message), style: text.bodyMedium),
                 ],
               ),
             ),

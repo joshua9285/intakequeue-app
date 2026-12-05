@@ -5,6 +5,7 @@ import '../../../core/i18n/language.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../data/repositories/help_source.dart';
 import '../../../data/repositories/sample_help_source.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Help for patients: how the site works and what to expect at the RHU. Public (no login), plain text, no outside service.
 /// It describes only what this app does. Anything the RHU decides (service list, schedules, priority rules, fees,
@@ -260,7 +261,7 @@ class _HelpScreenState extends State<HelpScreen> {
         _heading(context, 'Opening hours and services'),
         const SizedBox(height: 8),
         if (hours.isEmpty && info.services.isEmpty)
-          Text(context.tr('Ask the front desk for the opening hours and the list of services.'), style: text.bodyLarge),
+          Paragraph(context.tr('Ask the front desk for the opening hours and the list of services.'), style: text.bodyLarge),
         if (hours.isNotEmpty) ...[
           Text(context.tr('Opening hours'), style: text.titleMedium),
           const SizedBox(height: 4),
@@ -281,7 +282,7 @@ class _HelpScreenState extends State<HelpScreen> {
               ),
             ),
           const SizedBox(height: 4),
-          Text(
+          Paragraph(
             context.tr('These are the hours set by the RHU. Book shows the days and times that can be booked.'),
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           ),
@@ -296,9 +297,9 @@ class _HelpScreenState extends State<HelpScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(service.name, style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  Paragraph(service.name, style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700)),
                   for (final line in [service.description, service.who, service.scheduleNote])
-                    if (line != null && line.trim().isNotEmpty) Text(line, style: text.bodyMedium),
+                    if (line != null && line.trim().isNotEmpty) Paragraph(line, style: text.bodyMedium),
                 ],
               ),
             ),
@@ -319,7 +320,7 @@ class _HelpScreenState extends State<HelpScreen> {
       children: [
         Semantics(header: true, child: Text(context.tr('Help'), style: text.headlineLarge)),
         const SizedBox(height: 8),
-        Text(
+        Paragraph(
           context.tr('How to book, what to expect at the RHU, and how your information is used.'),
           style: text.bodyLarge,
         ),
@@ -342,7 +343,7 @@ class _HelpScreenState extends State<HelpScreen> {
               shape: const Border(),
               collapsedShape: const Border(),
               title: Text(context.tr(question), style: text.titleMedium),
-              children: [Text(context.tr(answer), style: text.bodyLarge)],
+              children: [Paragraph(context.tr(answer), style: text.bodyLarge)],
             ),
         ],
       ],
@@ -353,7 +354,7 @@ class _HelpScreenState extends State<HelpScreen> {
         _hoursAndServices(context, text),
         const SizedBox(height: 24),
         // No buttons here: Home and the queue display are in the bar above every public page.
-        Text(context.tr(AppText.helpDisclaimer), style: text.bodyMedium),
+        Paragraph(context.tr(AppText.helpDisclaimer), style: text.bodyMedium),
       ],
     );
 

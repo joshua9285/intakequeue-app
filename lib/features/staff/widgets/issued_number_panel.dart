@@ -4,6 +4,7 @@ import '../../../app/theme.dart';
 import '../../../core/widgets/page_parts.dart' show StatusPill;
 import '../../../data/models/desk.dart';
 import 'door_panel.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// The queue number to tell the patient, large, with where to go first (Check in, Walk-in).
 /// [onNext] clears the page for the next patient.
@@ -44,7 +45,7 @@ class IssuedNumberPanel extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 10),
-              Text('Tell the patient this number. It stays the same for the whole visit.', style: text.bodyLarge),
+              Paragraph('Tell the patient this number. It stays the same for the whole visit.', style: text.bodyLarge),
             ],
             const SizedBox(height: 20),
             Align(

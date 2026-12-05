@@ -10,6 +10,7 @@ import '../../../core/utils/opening_hours.dart';
 import '../../../data/repositories/help_source.dart';
 import '../../display/display_board.dart';
 import '../../display/display_widgets.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// The numbers being served right now, the first thing a patient looks for. The same data as the queue display:
 /// queue numbers, stations and their status only, never names.
@@ -99,9 +100,9 @@ class _ClosedRow extends StatelessWidget {
                     style: text.titleMedium?.copyWith(color: Palette.mist, height: 1.3),
                   ),
                   const SizedBox(height: 2),
-                  Text(when, style: text.bodyLarge?.copyWith(color: Palette.line, height: 1.4)),
+                  Paragraph(when, style: text.bodyLarge?.copyWith(color: Palette.line, height: 1.4)),
                   const SizedBox(height: 8),
-                  Text(
+                  Paragraph(
                     context.tr('You can still book a visit for another day.'),
                     style: text.bodyMedium?.copyWith(color: Palette.line, height: 1.4),
                   ),
@@ -147,7 +148,7 @@ class _Panel extends StatelessWidget {
                   header: true,
                   child: Text(context.tr('Now serving'), style: text.headlineSmall?.copyWith(color: Palette.mist)),
                 ),
-                Text(context.tr(AppText.siteName), style: text.bodyMedium?.copyWith(color: Palette.line)),
+                Paragraph(context.tr(AppText.siteName), style: text.bodyMedium?.copyWith(color: Palette.line)),
               ],
             ),
           ),
@@ -160,7 +161,7 @@ class _Panel extends StatelessWidget {
                   Icon(Icons.info_outline, color: QueueStatusColors.dark.called),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
+                    child: Paragraph(
                       n,
                       style: text.bodyMedium?.copyWith(
                         color: QueueStatusColors.dark.called,
@@ -180,7 +181,7 @@ class _Panel extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 12,
               children: [
-                Text(
+                Paragraph(
                   status,
                   style: text.bodySmall?.copyWith(
                     color: alert ? QueueStatusColors.dark.called : Palette.line,
@@ -242,9 +243,9 @@ class _StationRow extends StatelessWidget {
                       context.tr(board.stationName),
                       style: text.titleMedium?.copyWith(color: Palette.mist, height: 1.25),
                     ),
-                    Text(context.tr(word), style: text.bodyMedium?.copyWith(color: color, height: 1.35)),
+                    Paragraph(context.tr(word), style: text.bodyMedium?.copyWith(color: color, height: 1.35)),
                     if (next.isNotEmpty)
-                      Text(
+                      Paragraph(
                         context.tr('Next: {numbers}', {'numbers': next}),
                         style: text.bodySmall?.copyWith(color: Palette.line, height: 1.35),
                       ),

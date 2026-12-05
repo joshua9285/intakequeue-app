@@ -10,6 +10,7 @@ import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/auth_page.dart';
 import '../../../data/repositories/password_reset_source.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Forgot password (patients and staff). Owner: Jane Arianne A. Gaela.
 ///
@@ -189,7 +190,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 color: Theme.of(context).colorScheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(
+              child: Paragraph(
                 context.tr('If an account exists for $sentTo, a link to reset the password is on its way. '
                 'It works once and expires soon. Check your spam folder too.'),
                 style: text.bodyMedium,
@@ -198,14 +199,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
         ],
         const SizedBox(height: 8),
-        Text(
+        Paragraph(
           context.tr('Never share the link. RHU staff will never ask for your password.'),
           style: text.bodySmall,
         ),
         const SizedBox(height: 16),
         Text(context.tr('No email on your account?'), style: text.titleSmall),
         const SizedBox(height: 4),
-        Text(
+        Paragraph(
           context.tr('Go to the RHU front desk with a valid ID. Staff can give you a temporary password, '
               'which you then change on the Account page.'),
           style: text.bodyMedium,

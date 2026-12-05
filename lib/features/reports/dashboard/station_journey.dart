@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../data/models/reports.dart';
 import '../widgets/charts.dart';
 import '../widgets/report_page.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// The answer first: how many patients, how they came, and how long they waited. One row, no boxes.
 class StationJourney extends StatelessWidget {
@@ -79,7 +80,7 @@ class _Figure extends StatelessWidget {
             style: text.displaySmall?.copyWith(height: 1.15, fontFeatures: const [FontFeature.tabularFigures()]),
           ),
           Text(label, style: text.titleMedium),
-          Text(note, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+          Paragraph(note, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
         ],
       ),
     );
@@ -105,7 +106,7 @@ class _Times extends StatelessWidget {
       children: [
         Container(width: 24, height: 14, decoration: _look(scheme, filled)),
         const SizedBox(width: 8),
-        Flexible(child: Text(label, style: text.bodyMedium)),
+        Flexible(child: Paragraph(label, style: text.bodyMedium)),
       ],
     );
     return Column(
@@ -114,7 +115,7 @@ class _Times extends StatelessWidget {
         if (longest == 0)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text('No station step has been timed yet in this period.', style: text.bodyLarge),
+            child: Paragraph('No station step has been timed yet in this period.', style: text.bodyLarge),
           )
         else ...[
           Wrap(spacing: 24, runSpacing: 4, children: [key(false, 'Waiting'), key(true, 'Being served')]),

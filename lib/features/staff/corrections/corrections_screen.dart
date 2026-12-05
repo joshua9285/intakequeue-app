@@ -16,6 +16,7 @@ import '../widgets/live_chip.dart';
 import '../widgets/reason_dialog.dart';
 import '../widgets/staff_columns.dart';
 import '../widgets/staff_page.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Corrections (Fig. 14): fix a queue mistake on one visit. A skipped or called patient is put
 /// back in their original place; a finished step is reopened. Every fix needs a reason and is
@@ -190,7 +191,7 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               children: [
-                Text(
+                Paragraph(
                   _date == null ? "Today's visits" : 'Visits of ${Fmt.date(_date!)}',
                   style: text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
@@ -205,7 +206,7 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
             const SizedBox(height: 16),
             if (_error != null) ...[AppNotice(_error!), const SizedBox(height: 16)],
             if (visit == null && _searched != null && !_busy && _error == null)
-              Text(
+              Paragraph(
                 'No visit $_searched ${_date == null ? 'today' : 'on ${Fmt.date(_date!)}'}. Check the number on the slip.',
                 style: text.bodyLarge,
               ),
@@ -224,7 +225,7 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
       title: '${v.queueLabel ?? 'Emergency'} · ${v.patientName}',
       action: StatusPill(v.shownStatus, v.isOpen ? c.inService : c.completed),
       children: [
-        Text(v.serviceName, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+        Paragraph(v.serviceName, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
         const SizedBox(height: 8),
         for (final s in v.steps)
           Container(
@@ -249,7 +250,7 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
                         style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       if (s.queuedAt != null || s.calledAt != null || s.completedAt != null)
-                        Text(
+                        Paragraph(
                           [
                             if (s.queuedAt != null) 'in ${Fmt.time(s.queuedAt!)}',
                             if (s.calledAt != null) 'called ${Fmt.time(s.calledAt!)}',
@@ -284,7 +285,7 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
         if (!v.isOpen)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text('This visit is closed; its steps can no longer be changed.', style: text.bodyMedium),
+            child: Paragraph('This visit is closed; its steps can no longer be changed.', style: text.bodyMedium),
           ),
       ],
     );
@@ -296,7 +297,7 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
     return SectionCard(
       title: 'History',
       children: [
-        if (_history.isEmpty) Text('Nothing changed yet.', style: text.bodyLarge),
+        if (_history.isEmpty) Paragraph('Nothing changed yet.', style: text.bodyLarge),
         for (final (i, e) in _history.indexed)
           Container(
             margin: const EdgeInsets.only(bottom: 4),
@@ -310,7 +311,7 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
               children: [
                 SizedBox(
                   width: 84,
-                  child: Text(
+                  child: Paragraph(
                     Fmt.time(e.at),
                     style: text.bodyMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                   ),
@@ -319,16 +320,16 @@ class _CorrectionsScreenState extends State<CorrectionsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      Paragraph(
                         [
                           ?e.stationName,
                           '${_stepLabel(e.toStatus)}${e.fromStatus == null ? '' : ' (was ${_stepLabel(e.fromStatus!).toLowerCase()})'}',
                         ].join(' · '),
                         style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
                       ),
-                      if (e.reason != null && e.reason!.isNotEmpty) Text(e.reason!, style: text.bodyLarge),
+                      if (e.reason != null && e.reason!.isNotEmpty) Paragraph(e.reason!, style: text.bodyLarge),
                       if (e.actorName != null && e.actorName!.isNotEmpty)
-                        Text(e.actorName!, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                        Paragraph(e.actorName!, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
                     ],
                   ),
                 ),

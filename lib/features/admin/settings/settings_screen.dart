@@ -7,6 +7,7 @@ import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/record_editor.dart';
 import 'setting_rules.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Settings (Fig. 16). Owner: Jane Arianne A. Gaela.
 ///
@@ -208,7 +209,7 @@ extension on _SettingsScreenState {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(_title(r), style: text.titleMedium),
-        Text('${r['description']}', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+        Paragraph('${r['description']}', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
         if (stacked) ...[const SizedBox(height: 4), value],
       ],
     );

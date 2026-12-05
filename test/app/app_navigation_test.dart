@@ -168,10 +168,30 @@ void main() {
     expect(find.text('Now calling'), findsOneWidget);
   });
 
+  testWidgets('one station on a TV has a way back to all stations; on a phone the site bar is the way back', (tester) async {
+    await open(tester, FakeSession(), Routes.displayFor('ST1'));
+    expect(find.byType(AppBar), findsNothing, reason: 'no menu bar on a TV');
+    expect(find.text('Display settings'), findsOneWidget);
+    await tester.tap(find.text('Show all stations'));
+    await tester.pumpAndSettle();
+    expect(find.text('RHU Luisiana queue'), findsOneWidget);
+
+    GoRouter.of(tester.element(find.byType(Scaffold).first)).go(Routes.displayFor('ST1'));
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.text('Show all stations'), findsNothing, reason: 'the bar has Queue Display');
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Queue Display'));
+    await tester.pumpAndSettle();
+    expect(find.text('RHU Luisiana queue'), findsOneWidget);
+  });
+
   testWidgets('on a TV the board fills the screen; on a phone the site bar stays', (tester) async {
     await open(tester, FakeSession(), Routes.display);
     expect(find.text('Help'), findsNothing, reason: 'no menu bar on a TV');
-    expect(find.text('Filipino'), findsOneWidget, reason: 'the language switch moves to the footer');
+    expect(find.text('Display settings'), findsOneWidget, reason: 'the display settings move to the footer');
     expect(find.text('Exit display'), findsOneWidget);
 
     tester.view.physicalSize = const Size(390, 844);
