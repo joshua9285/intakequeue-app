@@ -126,7 +126,12 @@ GoRouter buildRouter(
         builder: (context, state) => Builder(
           builder: (context) => Theme(
             data: AppTheme.displayFor(Theme.of(context).brightness),
-            child: _Plain(bar: true, logIn: false, child: BoardDisplayScreen(source: display)),
+            // On a TV the board fills the screen; on a phone the site's bar stays.
+            child: _Plain(
+              bar: !BoardDisplayScreen.fullScreen(context),
+              logIn: false,
+              child: BoardDisplayScreen(source: display),
+            ),
           ),
         ),
       ),

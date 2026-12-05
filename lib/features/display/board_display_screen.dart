@@ -2,8 +2,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/i18n/language.dart';
+import '../../core/widgets/language_bar.dart';
 import '../../app/routes.dart';
 import '../../app/theme.dart';
+import 'chime.dart';
 import 'display_board.dart';
 import 'display_widgets.dart';
 
@@ -13,11 +15,15 @@ import 'display_widgets.dart';
 /// The waiting-area TV: each station's number now serving and the next numbers. Queue numbers only,
 /// never names. No login. For a TV at one station, use "One station" (StationDisplayScreen).
 ///
-/// Still to do: J10 plugs in the live source (Daniel's D6); a chime on a new number (needs a sound file).
+/// A chime on a new number once "Turn on sound" is tapped (DisplayChime).
 class BoardDisplayScreen extends StatelessWidget {
   const BoardDisplayScreen({super.key, required this.source});
 
   final DisplaySource source;
+
+  /// A TV or computer screen, where the stations sit side by side: the board fills the screen with no menu
+  /// bar. On a phone (a patient checking the board) the site's bar stays, to find the way back.
+  static bool fullScreen(BuildContext context) => MediaQuery.sizeOf(context).width >= 900;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +41,7 @@ class BoardDisplayScreen extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DisplayHeader(title: context.tr('RHU Luisiana: Now serving'), status: status),
+              DisplayHeader(title: context.tr('RHU Luisiana queue'), status: status),
               const SizedBox(height: 16),
               NoticeBanner(snapshot.noticesFor()),
               Expanded(
@@ -103,7 +109,7 @@ class _ScrollingBoard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView(
     children: [
-      DisplayHeader(title: context.tr('RHU Luisiana: Now serving'), status: status),
+      DisplayHeader(title: context.tr('RHU Luisiana queue'), status: status),
       const SizedBox(height: 16),
       NoticeBanner(snapshot.noticesFor()),
       if (snapshot.boards.isEmpty)
@@ -125,13 +131,16 @@ class _StationCard extends StatelessWidget {
   /// True when the card fills the height it is given (TV or grid).
   final bool tall;
 
-  /// True on a TV, where the number can be very large.
+  /// True on a TV, where the numbers can be very large.
   final bool big;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) => _card(context, box.maxWidth));
+
+  Widget _card(BuildContext context, double width) {
     final text = Theme.of(context).textTheme;
     final colors = Theme.of(context).extension<QueueStatusColors>()!;
+    final ink = Theme.of(context).colorScheme.onSurface;
     // Grid on a medium window: less text around the number so the number stays big.
     final compact = tall && !big;
     // The number being called; when none is, the one being served, as on the first page's live box.
@@ -141,33 +150,37 @@ class _StationCard extends StatelessWidget {
     final next = board.next.take(3).toList();
     final more = board.waitingCount - next.length;
 
+    // On a TV the next numbers grow with the card: people look for their own number there, from across the room.
+    final nextSize = big ? (width / 10).clamp(28.0, 48.0) : (text.headlineSmall?.fontSize ?? 24);
+    final nameStyle = text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, fontSize: big ? 30 : null);
+    final nextStyle = text.headlineSmall?.copyWith(fontWeight: FontWeight.w700, fontSize: nextSize, color: ink);
+    final moreStyle = text.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    final labelStyle = text.titleLarge?.copyWith(fontWeight: FontWeight.w700, fontSize: big ? 26 : null);
+
     // On a TV or grid every card keeps the same room for the name and for the next numbers,
     // so the big numbers line up across the screen even when one station name takes two lines.
     Widget lines(int count, TextStyle? style, Widget child) {
       if (!tall) return child;
-      final height = MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 16) * 1.25 * count;
+      final height = MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 16) * 1.3 * count;
       return SizedBox(height: height, child: Center(child: child));
     }
 
-    final nameStyle = text.headlineSmall?.copyWith(fontWeight: FontWeight.w800);
-    final nextStyle = text.headlineSmall?.copyWith(fontWeight: FontWeight.w700);
-    final moreStyle = text.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
-
-    final number = FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(
-        current?.label ?? '—',
-        style: text.displayLarge?.copyWith(color: Theme.of(context).colorScheme.onSurface, fontSize: big ? 120 : 80),
-      ),
+    final numberText = Text(
+      current?.label ?? '—',
+      style: text.displayLarge?.copyWith(color: ink, fontSize: big ? 200 : 80),
     );
+    // On a TV or grid the number grows to fill its card; a dash for "nothing yet" stays its own size.
+    final number = tall && current != null
+        ? FractionallySizedBox(widthFactor: .92, heightFactor: .85, child: FittedBox(child: numberText))
+        : FittedBox(fit: BoxFit.scaleDown, child: numberText);
 
     return FlashOnChange(
-      // Flash only for a new call, not when a called number moves on to being served.
+      // Flash (and chime) only for a new call, not when a called number moves on to being served.
       value: calling?.label,
       builder: (context, flash) => AnimatedContainer(
         duration: const Duration(milliseconds: 400),
         padding: EdgeInsets.all(compact ? 12 : 20),
-        decoration: displayPanel(flash: flash, flashColor: colors.called, ink: Theme.of(context).colorScheme.onSurface),
+        decoration: displayPanel(flash: flash, flashColor: colors.called, ink: ink),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -185,12 +198,9 @@ class _StationCard extends StatelessWidget {
             if (!compact) ...[
               const SizedBox(height: 8),
               Text(
-                context.tr(serving ? 'In service' : 'Now serving'),
+                context.tr(serving ? 'In service' : 'Now calling'),
                 textAlign: TextAlign.center,
-                style: text.titleLarge?.copyWith(
-                  color: serving ? colors.inService : colors.called,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: labelStyle?.copyWith(color: serving ? colors.inService : colors.called),
               ),
             ],
             if (tall) Expanded(child: Center(child: number)) else Center(child: number),
@@ -204,32 +214,31 @@ class _StationCard extends StatelessWidget {
             ],
             SizedBox(height: compact ? 4 : 12),
             if (compact)
-              Text(
-                next.isEmpty
-                    ? context.tr('No one waiting')
-                    : '${context.tr('Next')}: ${next.map((n) => n.isPriority ? '${n.label} (P)' : n.label).join('  ')}${more > 0 ? '  +$more' : ''}',
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-              )
+              next.isEmpty
+                  ? Text(
+                      context.tr('No one waiting'),
+                      textAlign: TextAlign.center,
+                      style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    )
+                  : _NextNumbers(
+                      next,
+                      style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: ink),
+                      lead: '${context.tr('Next')}: ',
+                      more: more,
+                      maxLines: 1,
+                    )
             else ...[
               Text(
                 context.tr('Next'),
                 textAlign: TextAlign.center,
-                style: text.titleLarge?.copyWith(color: colors.waiting),
+                style: labelStyle?.copyWith(color: colors.waiting, fontWeight: FontWeight.w600),
               ),
               lines(
                 2,
                 nextStyle,
-                Text(
-                  next.isEmpty
-                      ? context.tr('No one waiting')
-                      : next.map((n) => n.isPriority ? '${n.label} (P)' : n.label).join('   '),
-                  textAlign: TextAlign.center,
-                  maxLines: tall ? 2 : null,
-                  style: nextStyle,
-                ),
+                next.isEmpty
+                    ? Text(context.tr('No one waiting'), textAlign: TextAlign.center, style: nextStyle)
+                    : _NextNumbers(next, style: nextStyle, maxLines: tall ? 2 : null),
               ),
               if (more > 0)
                 Text(context.tr('+ {more} more', {'more': more}), textAlign: TextAlign.center, style: moreStyle)
@@ -244,6 +253,50 @@ class _StationCard extends StatelessWidget {
   }
 }
 
+/// The waiting numbers in a line, a small purple "P" beside each one in the priority lane.
+class _NextNumbers extends StatelessWidget {
+  const _NextNumbers(this.numbers, {required this.style, this.lead, this.more = 0, this.maxLines});
+
+  final List<BoardNumber> numbers;
+  final TextStyle? style;
+
+  /// Words before the numbers, such as "Next: ".
+  final String? lead;
+
+  /// Numbers not shown, added as "+3" at the end.
+  final int more;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = style?.fontSize ?? 24;
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (lead != null) TextSpan(text: lead),
+          for (final (i, n) in numbers.indexed) ...[
+            if (i > 0) const TextSpan(text: '   '),
+            TextSpan(text: n.label),
+            if (n.isPriority)
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Padding(
+                  padding: EdgeInsets.only(left: size * .2),
+                  child: PriorityMark(size: size),
+                ),
+              ),
+          ],
+          if (more > 0) TextSpan(text: '   +$more'),
+        ],
+      ),
+      textAlign: TextAlign.center,
+      maxLines: maxLines,
+      overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      style: style,
+    );
+  }
+}
+
 class _Footer extends StatelessWidget {
   const _Footer({required this.stations});
 
@@ -252,16 +305,27 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final note = Text(
-      context.tr('Queue numbers only. Names are never shown. (P) = priority lane.'),
-      style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 16),
+    final noteStyle = TextStyle(color: scheme.onSurfaceVariant, fontSize: 16);
+    final note = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: '${context.tr('Queue numbers only. Names are never shown.')}  '),
+          const WidgetSpan(alignment: PlaceholderAlignment.middle, child: PriorityMark(size: 16)),
+          TextSpan(text: ' ${context.tr('= priority lane')}'),
+        ],
+      ),
+      style: noteStyle,
     );
     final quiet = TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant);
     // For whoever set up the screen: small and at the edge, but still buttons that look like buttons.
+    // On a TV there is no menu bar, so the language switch is here too.
     final buttons = Wrap(
       spacing: 8,
+      runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        if (BoardDisplayScreen.fullScreen(context)) const LanguageToggle(),
+        const ChimeButton(),
         PopupMenuButton<String>(
           tooltip: context.tr('Show one station on this screen'),
           onSelected: (id) => context.go(Routes.displayFor(id)),
@@ -286,7 +350,7 @@ class _Footer extends StatelessWidget {
       ],
     );
     return LayoutBuilder(
-      builder: (context, size) => size.maxWidth >= 700
+      builder: (context, size) => size.maxWidth >= 1000
           ? Row(
               children: [
                 Expanded(child: note),
