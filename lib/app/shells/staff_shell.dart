@@ -28,6 +28,8 @@ const staffNavItems = [
   NavItem('Dashboard', Icons.insights_outlined, Routes.reports, group: 'Reports'),
   NavItem('Barangay map', Icons.map_outlined, Routes.reportsMap, group: 'Reports'),
   NavItem('Possible trends', Icons.trending_up, Routes.reportsPrediction, group: 'Reports'),
+  NavItem('Leading diagnoses', Icons.format_list_numbered, Routes.reportsDiagnoses, group: 'Reports'),
+  NavItem('Privacy summary', Icons.shield_outlined, Routes.reportsPrivacy, group: 'Reports'),
   NavItem('Patient records', Icons.folder_shared_outlined, Routes.adminPatients, group: 'Records'),
   NavItem('Possible duplicates', Icons.content_copy_outlined, Routes.adminDuplicates, group: 'Records'),
   NavItem('Data privacy requests', Icons.privacy_tip_outlined, Routes.adminDataRequests, group: 'Records'),

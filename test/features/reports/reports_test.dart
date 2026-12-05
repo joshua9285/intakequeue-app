@@ -275,7 +275,7 @@ void main() {
       await t.tap(find.text('Show the last 90 days'));
       await t.pumpAndSettle();
     }
-    final table = find.byType(DataTable);
+    final table = find.widgetWithText(DataTable, 'Not served');
     await t.ensureVisible(table);
     final panel = t.getRect(find.ancestor(of: table, matching: find.byType(SingleChildScrollView)).first);
     expect(t.getRect(find.text('Not served')).right, lessThanOrEqualTo(panel.right), reason: 'not cut off');

@@ -99,6 +99,8 @@ void main() {
         Routes.station('ASSESS'),
         Routes.reports,
         Routes.reportsPrediction,
+        Routes.reportsDiagnoses,
+        Routes.reportsPrivacy,
         Routes.adminAuditLog,
       ]) {
         expect(go(r, admin), isNull, reason: r);
@@ -110,12 +112,16 @@ void main() {
       expect(go(Routes.exceptions, desk), isNull);
       expect(go(Routes.reports, desk), isNull);
       expect(go(Routes.reportsPrediction, desk), Routes.forbidden);
+      expect(go(Routes.reportsDiagnoses, desk), Routes.forbidden);
+      expect(go(Routes.reportsPrivacy, desk), Routes.forbidden);
       expect(go(Routes.adminSettings, desk), Routes.forbidden);
     });
     test('health worker: stations, reports and prediction; not the desk or admin', () {
       expect(go(Routes.station('CONSULT'), nurse), isNull);
       expect(go(Routes.stationVisit('CONSULT', '101'), nurse), isNull);
       expect(go(Routes.reportsPrediction, nurse), isNull);
+      expect(go(Routes.reportsDiagnoses, nurse), isNull);
+      expect(go(Routes.reportsPrivacy, nurse), Routes.forbidden);
       expect(go(Routes.deskWalkIn, nurse), Routes.forbidden);
       expect(go(Routes.admin, nurse), Routes.forbidden);
     });
@@ -144,6 +150,8 @@ void main() {
       expect(ruleFor(Routes.staffLogin)!.access, Access.guestOnly);
       expect(ruleFor(Routes.staff)!.access, Access.staff);
       expect(ruleFor(Routes.reportsPrediction)!.roles, {StaffRole.admin, StaffRole.healthWorker});
+      expect(ruleFor(Routes.reportsDiagnoses)!.roles, {StaffRole.admin, StaffRole.healthWorker});
+      expect(ruleFor(Routes.reportsPrivacy)!.roles, {StaffRole.admin});
       expect(ruleFor('/patients'), isNull, reason: 'a prefix must end at a slash');
     });
   });

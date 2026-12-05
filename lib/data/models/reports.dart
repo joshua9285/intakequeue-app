@@ -169,6 +169,28 @@ class DashboardFigures {
   int get outage => visits.where((v) => v.isOutage).length;
   int get unservedSteps => stations.fold(0, (n, s) => n + s.unserved);
 
+  /// Patients on each day of the week (Monday first), with the average on the days that had patients.
+  /// A day with no patients (a Sunday, a holiday) is left out of the average, so it does not drag it down.
+  List<WeekdayFigure> get byWeekday {
+    final totals = List.filled(7, 0), days = List.filled(7, 0);
+    for (final (d, n) in byDay) {
+      totals[d.weekday - 1] += n;
+      if (n > 0) days[d.weekday - 1]++;
+    }
+    return [
+      for (var i = 0; i < 7; i++)
+        WeekdayFigure(weekdayNames[i], totals[i], days[i] == 0 ? null : totals[i] / days[i]),
+    ];
+  }
+
+  /// Finished visits that took at most [minutes] from arrival to completed, and all finished visits with a time.
+  /// Emergencies and visits typed in after an outage have no time that counts. A simulated dataset comes already
+  /// added up, so it has no visits to count and this is (0, 0).
+  (int, int) withinTarget(int minutes) {
+    final timed = [for (final v in visits) if (v.isTimed && v.totalMin != null) v.totalMin!];
+    return (timed.where((m) => m <= minutes).length, timed.length);
+  }
+
   /// Arrival to completed, of finished visits.
   double? get averageTotal => averageOf(visits.where((v) => v.isTimed).map((v) => v.totalMin));
 
@@ -272,6 +294,17 @@ class SimulatedFigures extends DashboardFigures {
   late final List<(String, String)> _servicesRows = [
     for (final r in _rows('services')) (r[0] as String, r[1] as String),
   ];
+}
+
+const weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+class WeekdayFigure {
+  const WeekdayFigure(this.name, this.patients, this.average);
+  final String name;
+  final int patients;
+
+  /// Patients on an average day of this name that had patients; null when there was none.
+  final double? average;
 }
 
 /// Patients of one service in one month. [lastDay] is the last day with a visit.
@@ -387,6 +420,88 @@ class BarangayTotal {
     }
     return out;
   }
+}
+
+/// Primary diagnosis category counts of one sex and age group. [cases] is null when the count is below the privacy limit.
+class DiagnosisCount {
+  const DiagnosisCount(this.category, this.sex, this.ageGroup, this.cases);
+  final String category, sex, ageGroup;
+  final int? cases;
+}
+
+/// A sum of counts of which some may be hidden: "12", "12+" (at least), or "few" when all of them are hidden.
+class CountTotal {
+  const CountTotal({this.cases = 0, this.hidden = false});
+
+  final int cases;
+  final bool hidden;
+
+  bool get isEmpty => cases == 0 && !hidden;
+  String get label => !hidden ? '$cases' : (cases == 0 ? 'few' : '$cases+');
+
+  static CountTotal of(Iterable<int?> counts) {
+    var sum = 0, hidden = false;
+    for (final c in counts) {
+      if (c == null) {
+        hidden = true;
+      } else {
+        sum += c;
+      }
+    }
+    return CountTotal(cases: sum, hidden: hidden);
+  }
+}
+
+/// One diagnosis category with its total and the totals by sex and by age group.
+class DiagnosisRow {
+  const DiagnosisRow(this.category, this.total, this.bySex, this.byAge);
+  final String category;
+  final CountTotal total;
+  final Map<String, CountTotal> bySex, byAge;
+}
+
+/// The rows of the leading diagnoses table: the biggest total first; a category whose counts are all hidden comes last.
+List<DiagnosisRow> diagnosisRows(Iterable<DiagnosisCount> counts) {
+  final byCategory = <String, List<DiagnosisCount>>{};
+  for (final c in counts) {
+    (byCategory[c.category] ??= []).add(c);
+  }
+  CountTotal sum(Iterable<DiagnosisCount> rows) => CountTotal.of(rows.map((r) => r.cases));
+  final rows = [
+    for (final MapEntry(key: category, value: cells) in byCategory.entries)
+      DiagnosisRow(
+        category,
+        sum(cells),
+        {for (final s in PatientSex.values) s.code: sum(cells.where((c) => c.sex == s.code))},
+        {for (final a in AgeGroup.values) a.code: sum(cells.where((c) => c.ageGroup == a.code))},
+      ),
+  ];
+  return rows..sort((a, b) {
+    final byTotal = b.total.cases.compareTo(a.total.cases);
+    return byTotal != 0 ? byTotal : a.category.compareTo(b.category);
+  });
+}
+
+/// What is missing from the records of a period. The two diagnosis items are null for staff who may not see them.
+class DataQuality {
+  const DataQuality({
+    required this.visits,
+    required this.noBarangay,
+    required this.stepsMissingTimes,
+    this.consultations,
+    this.withoutDiagnosis,
+  });
+
+  final int visits, noBarangay, stepsMissingTimes;
+  final int? consultations, withoutDiagnosis;
+
+  factory DataQuality.fromJson(Map<String, dynamic> j) => DataQuality(
+    visits: (j['visits'] as num).toInt(),
+    noBarangay: (j['no_barangay'] as num).toInt(),
+    stepsMissingTimes: (j['steps_missing_times'] as num).toInt(),
+    consultations: (j['consultations'] as num?)?.toInt(),
+    withoutDiagnosis: (j['consultations_without_diagnosis'] as num?)?.toInt(),
+  );
 }
 
 /// Cases of one diagnosis category in one barangay in one ISO week: simulated, or from the pilot records.

@@ -50,6 +50,7 @@ class ReportDocument {
     this.notes = const [],
     this.charts = const [],
     this.banner,
+    this.signatures = const [],
   });
 
   /// "IntakeQueue dashboard".
@@ -73,6 +74,9 @@ class ReportDocument {
 
   /// A warning shown on every page of a report that is not simulated, like "Pilot records · … not a diagnosis".
   final String? banner;
+
+  /// Lines to sign at the end of the PDF, like "Prepared by" and "Noted by". Not in the CSV.
+  final List<String> signatures;
 
   /// The line at the top of every page: the simulated label, or [banner].
   String? get bannerText => simulated ? AppText.simulatedLabel : banner;

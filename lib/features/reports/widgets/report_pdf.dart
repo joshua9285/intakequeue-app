@@ -58,6 +58,7 @@ Future<Uint8List> buildReportPdf(
         if (doc.facts.isNotEmpty) ...[pw.SizedBox(height: 6), _facts(doc.facts)],
         for (final c in doc.charts) ..._chart(c),
         for (final t in doc.tables) ..._table(t),
+        if (doc.signatures.isNotEmpty) _signatures(doc.signatures),
       ],
     ),
   );
@@ -295,3 +296,28 @@ double _niceStep(double raw) {
   }
   return 10 * mag;
 }
+
+/// Lines for a name, a position and a date to be written by hand. The block moves to the next page as a whole.
+pw.Widget _signatures(List<String> labels) => pw.Padding(
+  padding: const pw.EdgeInsets.only(top: 36),
+  child: pw.Row(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      for (final label in labels)
+        pw.Expanded(
+          child: pw.Padding(
+            padding: const pw.EdgeInsets.only(right: 24),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Container(height: 0.7, color: _ink),
+                pw.SizedBox(height: 4),
+                pw.Text(label, style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _ink)),
+                pw.Text('Name, position and date', style: const pw.TextStyle(fontSize: 8, color: _muted)),
+              ],
+            ),
+          ),
+        ),
+    ],
+  ),
+);

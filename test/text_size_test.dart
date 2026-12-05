@@ -57,6 +57,8 @@ void main() {
       Routes.reports,
       Routes.reportsMap,
       Routes.reportsPrediction,
+      Routes.reportsDiagnoses,
+      Routes.reportsPrivacy,
       Routes.outage,
       Routes.staffChangePassword,
     ])

@@ -203,6 +203,47 @@ class SupabaseReportsSource implements ReportsSource {
     ];
   }
 
+  Future<Map<String, String>> _categoryNames() async => {
+    for (final r in await _client.from('ref_morbidity_fhsis42').select('morbidity_id, disease_condition'))
+      r['morbidity_id'] as String: r['disease_condition'] as String,
+  };
+
+  @override
+  Future<List<DiagnosisCount>> diagnosisCounts(
+    DateTime from,
+    DateTime to,
+    ReportData data, {
+    ReportWho who = ReportWho.everyone,
+  }) async {
+    final categories = await _categoryNames();
+    String name(Object? id) => categories[id] ?? '$id';
+    if (data.isSimulated) {
+      final rows = await _client.rpc<List<dynamic>>(
+        'simulated_diagnosis_counts',
+        params: {'p_dataset': data.id, 'p_from': _day(from), 'p_to': _day(to), ...who.params},
+      );
+      return [for (final r in rows) DiagnosisCount(name(r[0]), r[1] as String, r[2] as String, (r[3] as num).toInt())];
+    }
+    final rows = await _client.rpc<List<dynamic>>(
+      'diagnosis_counts',
+      params: {'p_from': _day(from), 'p_to': _day(to), ...who.params},
+    );
+    return [
+      for (final r in rows)
+        DiagnosisCount(name(r['morbidity_id']), r['sex'] as String, '${r['age_group']}', (r['cases'] as num?)?.toInt()),
+    ];
+  }
+
+  @override
+  Future<DataQuality?> dataQuality(DateTime from, DateTime to, ReportData data) async {
+    if (data.isSimulated) return null;
+    final json = await _client.rpc<Map<String, dynamic>?>(
+      'report_data_quality',
+      params: {'p_from': _day(from), 'p_to': _day(to)},
+    );
+    return json == null ? null : DataQuality.fromJson(json);
+  }
+
   @override
   Future<List<WeeklyCount>> weeklyCounts(ReportData data) async {
     if (data == SampleReportsSource.builtIn) return const SampleReportsSource().weeklyCounts(data);

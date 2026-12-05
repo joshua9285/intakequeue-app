@@ -52,12 +52,11 @@ class SampleReportsSource implements ReportsSource {
       : AgeGroup.senior;
 
   @override
-  Future<List<VisitRecord>> visits(
-    DateTime from,
-    DateTime to,
-    ReportData data, {
-    ReportWho who = ReportWho.everyone,
-  }) async {
+  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data, {ReportWho who = ReportWho.everyone}) =>
+      _visits(from, to, who);
+
+  /// The made-up visits. The counts below use this one, so a test that watches [visits] sees only what a screen asked.
+  Future<List<VisitRecord>> _visits(DateTime from, DateTime to, ReportWho who) async {
     final out = <VisitRecord>[];
     for (var d = from; !d.isAfter(to); d = DateTime(d.year, d.month, d.day + 1)) {
       if (d.weekday > 5) continue;
@@ -164,6 +163,41 @@ class SampleReportsSource implements ReportsSource {
           BarangayCount(outsideLuisiana, service.$2, (n / 90).ceil()),
         ],
     ];
+  }
+
+  /// Made-up counts for the sample: every category, sex and age group, from the number of visits of the period.
+  /// A few small cells are hidden, as the database would hide them.
+  @override
+  Future<List<DiagnosisCount>> diagnosisCounts(
+    DateTime from,
+    DateTime to,
+    ReportData data, {
+    ReportWho who = ReportWho.everyone,
+  }) async {
+    final n = (await _visits(from, to, ReportWho.everyone)).length;
+    return [
+      if (n > 0)
+        for (final (c, category) in _categories.indexed)
+          for (final (s, sex) in PatientSex.values.indexed)
+            if (who.sex == null || who.sex == sex)
+              for (final (a, age) in AgeGroup.values.indexed)
+                if (who.ageGroup == null || who.ageGroup == age)
+                  if ((n * category.$2 * _noise(c * 10 + s, a + 5) / 14).round() case final count)
+                    DiagnosisCount(category.$1, sex.code, age.code, count < 3 ? null : count),
+    ];
+  }
+
+  @override
+  Future<DataQuality?> dataQuality(DateTime from, DateTime to, ReportData data) async {
+    if (data.isSimulated) return null;
+    final n = (await _visits(from, to, ReportWho.everyone)).length;
+    return DataQuality(
+      visits: n,
+      noBarangay: n ~/ 40,
+      stepsMissingTimes: n ~/ 60,
+      consultations: n ~/ 2,
+      withoutDiagnosis: n ~/ 25,
+    );
   }
 
   /// Category, size, and where its yearly wave starts.

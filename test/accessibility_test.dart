@@ -109,6 +109,8 @@ void main() {
     Routes.reports,
     Routes.reportsMap,
     Routes.reportsPrediction,
+    Routes.reportsDiagnoses,
+    Routes.reportsPrivacy,
   ]) {
     testWidgets('staff page $path fits a phone', (t) async {
       SharedPreferences.setMockInitialValues({});
