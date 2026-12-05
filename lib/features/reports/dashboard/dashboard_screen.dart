@@ -15,6 +15,7 @@ import '../widgets/report_export.dart';
 import 'compare_years.dart';
 import 'pilot_summary.dart';
 import 'station_journey.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Dashboard (Fig. 18): patient volume and waiting time, by day, service and station.
 class DashboardScreen extends StatefulWidget {
@@ -483,7 +484,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       ),
       child: finished == 0
-          ? Text(
+          ? Paragraph(
               _data.isSimulated
                   ? 'A simulated dataset comes already added up, so this is counted for the pilot records only.'
                   : 'No finished visit with a time in this period yet.',
@@ -496,7 +497,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   '${(100 * within / finished).round()}% finished within $_target minutes',
                   style: text.headlineSmall,
                 ),
-                Text('$within of ${plural(finished, 'finished visit')} with a time.', style: text.bodyLarge),
+                Paragraph('$within of ${plural(finished, 'finished visit')} with a time.', style: text.bodyLarge),
                 const SizedBox(height: 12),
                 BarRow(name: 'Within $_target minutes', value: '$within', share: within / finished),
                 BarRow(name: 'Longer', value: '${finished - within}', share: (finished - within) / finished),
@@ -680,7 +681,7 @@ class _Separate extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Flexible(
-                      child: Text(name, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                      child: Paragraph(name, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
                     ),
                   ],
                 ),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/i18n/language.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_dropdown.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Birthdate as month, day and year: the way people in the Philippines say it ("Enero 5, 1958"), so nobody has
 /// to type a computer date format or scroll a calendar back many years. Owner: Jane Arianne A. Gaela.
@@ -129,7 +130,7 @@ class _BirthdateFieldState extends State<BirthdateField> {
               ),
               if (field.hasError) ...[
                 const SizedBox(height: 6),
-                Text(field.errorText!, style: text.bodyMedium?.copyWith(color: scheme.error)),
+                Paragraph(field.errorText!, style: text.bodyMedium?.copyWith(color: scheme.error)),
               ],
             ],
           ),
@@ -171,7 +172,7 @@ class SexChoice extends StatelessWidget {
                     RadioListTile<String>(
                       value: code,
                       contentPadding: EdgeInsets.zero,
-                      title: Text(context.tr(label), style: text.bodyLarge),
+                      title: Paragraph(context.tr(label), style: text.bodyLarge),
                     ),
                 ];
                 return box.maxWidth >= 300 * MediaQuery.textScalerOf(context).scale(16) / 16
@@ -180,7 +181,7 @@ class SexChoice extends StatelessWidget {
               },
             ),
           ),
-          if (field.hasError) Text(field.errorText!, style: text.bodyMedium?.copyWith(color: scheme.error)),
+          if (field.hasError) Paragraph(field.errorText!, style: text.bodyMedium?.copyWith(color: scheme.error)),
         ],
       ),
     );

@@ -13,6 +13,7 @@ import '../../../data/models/my_queue.dart';
 import '../../../data/repositories/my_queue_repository.dart';
 import '../../display/display_widgets.dart' show LiveStatus;
 import '../widgets/my_queue_words.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// My queue (Fig. 5, roadmap J6). Owner: Jane Arianne A. Gaela.
 ///
@@ -98,7 +99,7 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
+                child: Paragraph(
                   snapshot == null ? context.tr('Connecting to your queue…') : status.line,
                   style: text.bodyLarge?.copyWith(
                     color: _reconnecting ? colors.skipped : scheme.onSurfaceVariant,
@@ -124,7 +125,7 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> {
             _PersonCard(card: card),
           ],
         const SizedBox(height: 24),
-        Text(
+        Paragraph(
           context.tr('Updates by itself. Estimates can change.'),
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
@@ -150,7 +151,7 @@ class _NoVisit extends StatelessWidget {
           const SizedBox(height: 16),
           Text(context.tr('No visit today'), style: text.headlineSmall),
           const SizedBox(height: 4),
-          Text(context.tr('You have no appointment or visit at the RHU today.'), style: text.bodyLarge),
+          Paragraph(context.tr('You have no appointment or visit at the RHU today.'), style: text.bodyLarge),
           const SizedBox(height: 20),
           FilledButton.icon(
             onPressed: () => context.go(Routes.patientBook),
@@ -308,7 +309,7 @@ class _Fact extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(context.tr(label), style: text.bodyLarge?.copyWith(color: on)),
+        Paragraph(context.tr(label), style: text.bodyLarge?.copyWith(color: on)),
         Text(
           context.tr(value),
           style: text.headlineSmall?.copyWith(

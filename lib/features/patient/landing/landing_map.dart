@@ -6,6 +6,7 @@ import '../../../core/i18n/language.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/luisiana_shapes.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// The 23 barangays of Luisiana. Choose one, by map or by list, to zoom to it and draw its way to the town center.
 /// The zoom stays inside the map. There is no dragging or wheel zoom, so the page still scrolls over the map.
@@ -171,7 +172,7 @@ class _LandingMapState extends State<LandingMap> with TickerProviderStateMixin {
         const SizedBox(height: 8),
         Semantics(
           liveRegion: true,
-          child: Text(
+          child: Paragraph(
             switch (chosen) {
               null => context.tr('Choose a barangay on the map or in the list.'),
               BarangayShape(inTown: true) => context.tr('{name} is in the town center.', {'name': chosen.name}),
@@ -187,7 +188,7 @@ class _LandingMapState extends State<LandingMap> with TickerProviderStateMixin {
       children: [
         Text(context.tr('One health unit, 23 barangays'), style: text.headlineLarge),
         const SizedBox(height: 12),
-        Text(
+        Paragraph(
           context.tr(
             'Find your barangay and its way to the RHU in the town center. The map here shows places only. '
             'Patient counts are seen only by authorized RHU staff.',

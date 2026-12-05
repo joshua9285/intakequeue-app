@@ -6,6 +6,7 @@ import '../i18n/language.dart';
 import '../utils/reset_throttle.dart';
 import '../utils/validators.dart';
 import 'app_notice.dart';
+import 'paragraph.dart';
 
 /// "Send the link again" for an account whose email is not confirmed yet: the email was lost, or its link
 /// is older than an hour. Used after sign-up and when log in is refused for this reason (both sites).
@@ -72,7 +73,7 @@ class _ResendConfirmationState extends State<ResendConfirmation> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          Paragraph(
             context.tr('No email? Look in the spam folder first. The link works for one hour.'),
             style: text.bodyMedium,
           ),
@@ -92,7 +93,7 @@ class _ResendConfirmationState extends State<ResendConfirmation> {
           if (_sent != null) ...[
             Semantics(
               liveRegion: true,
-              child: Text(context.tr(_sent!), style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+              child: Paragraph(context.tr(_sent!), style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
             ),
             const SizedBox(height: 10),
           ],

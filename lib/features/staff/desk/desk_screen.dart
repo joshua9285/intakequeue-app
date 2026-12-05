@@ -14,6 +14,7 @@ import '../../../data/repositories/desk_source.dart';
 import '../widgets/desk_booking_panel.dart';
 import '../widgets/live_chip.dart';
 import '../widgets/staff_page.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Front desk (Fig. 8, 9, 13): today's bookings by time slot, the day's counters, and the way
 /// into Check in, Walk-in and a desk booking. Updates live as other desks work.
@@ -201,7 +202,7 @@ class _Counters extends StatelessWidget {
             value == null ? '–' : '$value',
             style: text.headlineMedium?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
           ),
-          Text(label, style: text.bodyMedium),
+          Paragraph(label, style: text.bodyMedium),
         ],
       ),
     );
@@ -276,7 +277,7 @@ class _BookingRow extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(b.patientName, style: text.titleMedium),
-                        Text(details, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                        Paragraph(details, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
                       ],
                     ),
                   ),

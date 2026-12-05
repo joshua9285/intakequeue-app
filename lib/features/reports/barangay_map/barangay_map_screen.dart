@@ -12,6 +12,7 @@ import '../widgets/report_export.dart';
 import '../widgets/report_page.dart';
 import '../widgets/who_filter.dart';
 import 'heat_map.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Barangay health service map (Fig. 18, Objective 2). Descriptive only: where patients come from and
 /// which service they availed. Counts, not rates; no prediction here.
@@ -332,7 +333,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
                       child: Row(
                         children: [
-                          Expanded(child: Text(place, style: text.bodyMedium)),
+                          Expanded(child: Paragraph(place, style: text.bodyMedium)),
                           Text(
                             (totals[place] ?? const BarangayTotal()).label,
                             style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),

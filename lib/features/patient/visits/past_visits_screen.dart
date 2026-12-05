@@ -8,6 +8,7 @@ import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/patient_portal_repository.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Past visits (Fig. 2, roadmap J7). Owner: Jane Arianne A. Gaela.
 ///
@@ -74,7 +75,7 @@ class _PastVisitsScreenState extends State<PastVisitsScreen> {
             children: [
               for (final v in visits) _visitTile(context, v, text, scheme),
               const Divider(),
-              Text(
+              Paragraph(
                 context.tr('Clinical details are kept by RHU health workers and are not shown here.'),
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
@@ -91,7 +92,7 @@ class _PastVisitsScreenState extends State<PastVisitsScreen> {
     final colors = Theme.of(context).extension<QueueStatusColors>()!;
     final pill = StatusPill(v.statusLabel, v.status == 'active' ? colors.inService : colors.completed);
     final stacked = MediaQuery.sizeOf(context).width < 600 || MediaQuery.textScalerOf(context).scale(16) > 20;
-    final detail = Text(
+    final detail = Paragraph(
       '${v.personName}${v.queueLabel == null ? '' : ' · ${context.tr('Queue {number}', {'number': v.queueLabel})}'}',
       style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
     );

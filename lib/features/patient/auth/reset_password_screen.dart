@@ -8,6 +8,7 @@ import '../../../core/utils/password_rules.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/auth_page.dart';
 import '../../../data/repositories/password_reset_source.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Where the link in the reset email lands: choose a new password. Owner: Jane Arianne A. Gaela.
 ///
@@ -150,7 +151,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                             : (_tried && password.isNotEmpty ? scheme.error : scheme.onSurfaceVariant),
                       ),
                       const SizedBox(width: 8),
-                      Expanded(child: Text(context.tr('${c.label}${c.met ? ' (done)' : ''}'), style: text.bodyMedium)),
+                      Expanded(child: Paragraph(context.tr('${c.label}${c.met ? ' (done)' : ''}'), style: text.bodyMedium)),
                     ],
                   ),
                 ),
@@ -166,7 +167,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               : Text(context.tr('Change password')),
         ),
         const SizedBox(height: 8),
-        Text(
+        Paragraph(
           context.tr('You will be logged out of every device and asked to log in with the new password.'),
           style: text.bodySmall,
         ),

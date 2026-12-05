@@ -14,6 +14,7 @@ import '../widgets/escape_closes.dart';
 import '../widgets/record_editor.dart';
 import 'copy_of_record.dart';
 import 'copy_of_record_form.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Data privacy requests (Fig. 17, RA 10173). Owner: Jane Arianne A. Gaela.
 ///
@@ -400,7 +401,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
         if (r['notes'] != null) InfoRow('Note', '${r['notes']}'),
         if (open) ...[
           const SizedBox(height: 8),
-          Text(_effect(r['request_type']), style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+          Paragraph(_effect(r['request_type']), style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(height: 12),
           Wrap(
             spacing: 12,
@@ -478,7 +479,7 @@ class _EraseDialogState extends State<_EraseDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(heading, style: text.titleSmall),
-          for (final i in items) Text('•  $i', style: text.bodyMedium),
+          for (final i in items) Paragraph('•  $i', style: text.bodyMedium),
         ],
       ),
     );

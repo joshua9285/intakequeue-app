@@ -7,6 +7,7 @@ import '../../../core/widgets/page_parts.dart' show SectionCard;
 import '../../../data/models/service_record.dart';
 import '../../../data/models/station_queue.dart' show QueueActionException;
 import '../widgets/reason_dialog.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Saves one station's record. [reason] is set when a saved record is changed (database rule).
 typedef SaveRecord<T> = Future<void> Function(T value, String? reason);
@@ -114,7 +115,7 @@ class SavedNote extends StatelessWidget {
         children: [
           ExcludeSemantics(child: Icon(Icons.check_circle_outline, color: c.completed)),
           const SizedBox(width: 10),
-          Expanded(child: Text(message, style: Theme.of(context).textTheme.bodyLarge)),
+          Expanded(child: Paragraph(message, style: Theme.of(context).textTheme.bodyLarge)),
         ],
       ),
     );
@@ -122,7 +123,7 @@ class SavedNote extends StatelessWidget {
 }
 
 /// A short line under a form's title.
-Widget _lead(BuildContext context, String text) => Text(
+Widget _lead(BuildContext context, String text) => Paragraph(
   text,
   style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
 );
@@ -172,7 +173,7 @@ class _Choice<T> extends StatelessWidget {
         ),
         if (errorText != null) ...[
           const SizedBox(height: 6),
-          Text(errorText!, style: text.bodySmall?.copyWith(color: scheme.error)),
+          Paragraph(errorText!, style: text.bodySmall?.copyWith(color: scheme.error)),
         ],
       ],
     );
@@ -523,7 +524,7 @@ class _ConsultationFormState extends State<ConsultationForm> with _RecordForm<Co
                 },
               ),
               const SizedBox(height: 8),
-              Text(
+              Paragraph(
                 _medicine == false
                     ? 'Pharmacy is skipped when you finish this station (Not needed: no medicine prescribed).'
                     : 'The prescription stays on paper. With No, Pharmacy is skipped.',

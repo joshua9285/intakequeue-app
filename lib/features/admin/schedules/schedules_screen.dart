@@ -11,6 +11,7 @@ import '../widgets/admin_page.dart';
 import '../widgets/escape_closes.dart';
 import '../widgets/record_editor.dart';
 import 'booking_impact.dart';
+import '../../../core/widgets/paragraph.dart';
 
 const _weekdays = [
   ('1', 'Monday'),
@@ -190,7 +191,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
           spacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Semantics(liveRegion: true, child: Text(last.done, style: Theme.of(context).textTheme.bodyLarge)),
+            Semantics(liveRegion: true, child: Paragraph(last.done, style: Theme.of(context).textTheme.bodyLarge)),
             if (_undoing)
               const SavingLine(label: 'Undoing…')
             else ...[
@@ -329,7 +330,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
                       const SizedBox(height: 8),
                       Semantics(
                         liveRegion: true,
-                        child: Text(
+                        child: Paragraph(
                           'Adds ${picked.length} weekly ${picked.length == 1 ? 'schedule' : 'schedules'}'
                           '${slots.isEmpty ? '' : ' and ${picked.length * slots.length} slots'}: '
                           '${nameIn(lookups!['services']!, 'service_id', service)} on ${_dayList(picked)}, '
@@ -1099,7 +1100,7 @@ class _JumpLinks extends StatelessWidget {
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text('Go to:', style: Theme.of(context).textTheme.bodyLarge),
+        Paragraph('Go to:', style: Theme.of(context).textTheme.bodyLarge),
         for (final name in names) TextButton(onPressed: () => onPick(name), child: Text(name)),
       ],
     ),

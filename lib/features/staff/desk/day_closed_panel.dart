@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/theme.dart';
 import '../../../core/luisiana_shapes.dart';
 import '../../../core/utils/formatting.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// After the day is closed: the result in large numbers, over a night view of Luisiana with a small moon.
 /// Always in the dark look of the staff door, in light mode too.
@@ -128,7 +129,7 @@ class _Result extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('$count', style: text.displaySmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-            Text(label, style: text.bodyLarge),
+            Paragraph(label, style: text.bodyLarge),
           ],
         ),
       ),

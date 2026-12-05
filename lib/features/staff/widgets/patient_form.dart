@@ -12,6 +12,7 @@ import '../../../data/models/station_queue.dart';
 import '../../../data/repositories/desk_source.dart';
 import '../../../data/repositories/patient_repository.dart' show Barangay;
 import 'card_check.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Registers a new patient at the desk (walk-in, emergency, outage encoding): the privacy
 /// notice read aloud and agreed first, then basic information, a guardian for minors, and the
@@ -244,7 +245,7 @@ class _PatientFormState extends State<PatientForm> {
                       style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 8),
-                    Text(AppText.consentNotice, style: text.bodyMedium),
+                    Paragraph(AppText.consentNotice, style: text.bodyMedium),
                     CheckboxListTile(
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
@@ -253,7 +254,7 @@ class _PatientFormState extends State<PatientForm> {
                       title: const Text('The patient (or guardian) agrees'),
                     ),
                     if (_tried && !_agreed)
-                      Text(
+                      Paragraph(
                         'Read the notice and tick the box first',
                         style: text.bodySmall?.copyWith(color: scheme.error),
                       ),
@@ -301,7 +302,7 @@ class _PatientFormState extends State<PatientForm> {
                       ),
                       if (_tried && _sex == null) ...[
                         const SizedBox(height: 6),
-                        Text('Sex is required', style: text.bodySmall?.copyWith(color: scheme.error)),
+                        Paragraph('Sex is required', style: text.bodySmall?.copyWith(color: scheme.error)),
                       ],
                     ],
                   ),
@@ -336,7 +337,7 @@ class _PatientFormState extends State<PatientForm> {
               if (_outside) _field('outside_address', 'Town or city', required: true),
               _field('street_purok', 'Street or purok (optional)'),
               if (_minor) ...[
-                _pad(Text('A parent or guardian is required below 18.', style: text.bodyLarge)),
+                _pad(Paragraph('A parent or guardian is required below 18.', style: text.bodyLarge)),
                 _field('guardian_name', 'Guardian name', required: true),
                 _field('guardian_contact_number', 'Guardian contact number', validator: Validators.contactNumber),
                 _field('guardian_relationship', 'Guardian relationship (optional)'),
@@ -389,7 +390,7 @@ class _ExistingRecordDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
+              Paragraph(
                 one
                     ? 'A patient with the same name and birthdate is already registered. '
                           'If this is the same person, use their record so all their visits stay together.'
@@ -424,7 +425,7 @@ class _ExistingRecordDialog extends StatelessWidget {
                             style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 2),
-                          Text(
+                          Paragraph(
                             [
                               p.patientNo,
                               if (p.birthdate != null) 'Born ${Fmt.date(p.birthdate!)}',
@@ -433,7 +434,7 @@ class _ExistingRecordDialog extends StatelessWidget {
                             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                           if (p.contactNumber != null || p.guardianName != null)
-                            Text(
+                            Paragraph(
                               [
                                 if (p.contactNumber case final c?) 'Phone $c',
                                 if (p.guardianName case final g?) 'Guardian $g',
@@ -451,7 +452,7 @@ class _ExistingRecordDialog extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 6),
-              Text(
+              Paragraph(
                 'A different person with the same name and birthdate? Save them as a new patient. '
                 'The admin checks the two records later.',
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),

@@ -9,6 +9,7 @@ import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/patient_portal_repository.dart';
 import '../../../data/repositories/patient_repository.dart';
 import '../widgets/person_form.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Add a family member, or edit one (Fig. 6, roadmap J7). Owner: Jane Arianne A. Gaela.
 ///
@@ -135,9 +136,9 @@ class _FamilyMemberScreenState extends State<FamilyMemberScreen> {
   Widget _consent(BuildContext context) => SectionCard(
     title: context.tr('Privacy notice'),
     children: [
-      Text(context.tr(AppText.consentNotice), style: Theme.of(context).textTheme.bodyLarge),
+      Paragraph(context.tr(AppText.consentNotice), style: Theme.of(context).textTheme.bodyLarge),
       const SizedBox(height: 8),
-      Text(
+      Paragraph(
         context.tr('You are agreeing on their behalf, as their parent or guardian.'),
         style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
       ),

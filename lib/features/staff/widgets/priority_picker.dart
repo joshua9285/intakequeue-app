@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/models/desk.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// The priority lane, confirmed by staff (patients cannot choose it themselves).
 /// Senior citizen is suggested from its age and PWD once the PWD card is checked;
@@ -82,7 +83,7 @@ class _PriorityPickerState extends State<PriorityPicker> {
       children: [
         Text('Priority lane', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
-        Text('Confirm by seeing an ID or asking. Pregnant is asked, never assumed.', style: text.bodyMedium),
+        Paragraph('Confirm by seeing an ID or asking. Pregnant is asked, never assumed.', style: text.bodyMedium),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,

@@ -7,6 +7,7 @@ import '../../../core/widgets/simulated_data_label.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/record_editor.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Simulated datasets (Fig. 17). Owner: Jane Arianne A. Gaela.
 ///
@@ -257,7 +258,7 @@ class _SimulatedDataScreenState extends State<SimulatedDataScreen> with LookupLo
         SectionCard(
           title: 'Paste weekly counts',
           children: [
-            Text(
+            Paragraph(
               'Copy the rows from a spreadsheet, with its heading row, or from a CSV file, and paste them below. '
               'Five columns: the barangay, the diagnosis category, the year, the week number (1 to 53) and the '
               'number of cases. The heading row names them: barangay, category, year, week, cases. Barangay and '
@@ -265,7 +266,7 @@ class _SimulatedDataScreenState extends State<SimulatedDataScreen> with LookupLo
               style: text.bodyLarge,
             ),
             const SizedBox(height: 6),
-            Text('Zone 1,Dengue,2026,12,3', style: text.bodyMedium?.copyWith(fontFamily: 'monospace')),
+            Paragraph('Zone 1,Dengue,2026,12,3', style: text.bodyMedium?.copyWith(fontFamily: 'monospace')),
             const SizedBox(height: 12),
             if (lookupError != null)
               PageError(lookupError!, onRetry: loadLookups)
@@ -301,7 +302,7 @@ class _SimulatedDataScreenState extends State<SimulatedDataScreen> with LookupLo
               // Why Save is off, so a greyed-out button is not a mystery.
               if (check == null) ...[
                 const SizedBox(height: 8),
-                Text(
+                Paragraph(
                   'Save turns on after Check the rows finds every row valid.',
                   style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                 ),
@@ -318,9 +319,9 @@ class _SimulatedDataScreenState extends State<SimulatedDataScreen> with LookupLo
                   color: scheme.error,
                 ),
                 const SizedBox(height: 8),
-                for (final p in check.problems.take(20)) Text(p, style: text.bodyMedium),
+                for (final p in check.problems.take(20)) Paragraph(p, style: text.bodyMedium),
                 if (check.problems.length > 20)
-                  Text('…and ${check.problems.length - 20} more.', style: text.bodyMedium),
+                  Paragraph('…and ${check.problems.length - 20} more.', style: text.bodyMedium),
               ],
             ],
             // A failure looks like every other failure in the admin pages, and is read out; a success is calm.

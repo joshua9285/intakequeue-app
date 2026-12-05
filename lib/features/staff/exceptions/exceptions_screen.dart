@@ -23,6 +23,7 @@ import '../widgets/patient_form.dart';
 import '../widgets/reason_dialog.dart';
 import '../widgets/staff_columns.dart';
 import '../widgets/staff_page.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Exceptions (Fig. 11): what falls outside the normal flow. An emergency served at once,
 /// a patient who went home, and disruptions such as an earthquake, a typhoon or a power outage.
@@ -196,7 +197,7 @@ class _EmergencySectionState extends State<_EmergencySection> {
     return SectionCard(
       title: 'Emergency',
       children: [
-        Text(
+        Paragraph(
           'Served at once, before the line, without a queue number. '
           'Add the minutes the staff will be busy so the patients behind are told their times may move.',
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
@@ -217,7 +218,7 @@ class _EmergencySectionState extends State<_EmergencySection> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(v.patientName, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                      Text(
+                      Paragraph(
                         [v.serviceName, if (v.arrivedAt != null) 'since ${Fmt.time(v.arrivedAt!)}'].join(' · '),
                         style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                       ),
@@ -350,7 +351,7 @@ class _Done extends StatelessWidget {
         children: [
           ExcludeSemantics(child: Icon(Icons.check_circle_outline, color: c.completed)),
           const SizedBox(width: 10),
-          Expanded(child: Text(message, style: Theme.of(context).textTheme.bodyLarge)),
+          Expanded(child: Paragraph(message, style: Theme.of(context).textTheme.bodyLarge)),
         ],
       ),
     );
@@ -440,7 +441,7 @@ class _LeftSectionState extends State<_LeftSection> {
     return SectionCard(
       title: 'Patient left',
       children: [
-        Text(
+        Paragraph(
           'For a patient who went home before finishing.',
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
@@ -461,12 +462,12 @@ class _LeftSectionState extends State<_LeftSection> {
         ),
         if (visit == null && _searched != null && !_busy && _error == null) ...[
           const SizedBox(height: 12),
-          Text('No visit $_searched today.', style: text.bodyLarge),
+          Paragraph('No visit $_searched today.', style: text.bodyLarge),
         ],
         if (visit != null) ...[
           const SizedBox(height: 16),
           Text(visit.patientName, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-          Text(
+          Paragraph(
             [visit.serviceName, if (current != null) 'now at ${current.stationName}', visit.shownStatus].join(' · '),
             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           ),
@@ -487,12 +488,12 @@ class _LeftSectionState extends State<_LeftSection> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 FilledButton(onPressed: _busy ? null : _markLeft, child: const Text('Mark as left')),
-                Text('Their remaining steps are cancelled.', style: text.bodyMedium),
+                Paragraph('Their remaining steps are cancelled.', style: text.bodyMedium),
               ],
             ),
           ] else ...[
             const SizedBox(height: 8),
-            Text('This visit is already closed.', style: text.bodyLarge),
+            Paragraph('This visit is already closed.', style: text.bodyLarge),
           ],
         ],
         if (_done != null) ...[const SizedBox(height: 12), _Done(_done!)],
@@ -626,7 +627,7 @@ class _DisruptionSectionState extends State<_DisruptionSection> {
         label: const Text('Start disruption'),
       ),
       children: [
-        Text(
+        Paragraph(
           'Earthquake, typhoon, power outage, staff called away: anything that stops or slows the queue.',
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
@@ -634,7 +635,7 @@ class _DisruptionSectionState extends State<_DisruptionSection> {
         if (open == null)
           const Align(alignment: Alignment.centerLeft, child: CircularProgressIndicator())
         else if (open.isEmpty)
-          Text('No disruption now.', style: text.bodyLarge)
+          Paragraph('No disruption now.', style: text.bodyLarge)
         else
           for (final d in open) _DisruptionRow(d: d, busy: _busy, onEstimate: _estimate, onEnd: _end),
         if (_error != null) ...[const SizedBox(height: 12), AppNotice(_error!)],
@@ -643,7 +644,7 @@ class _DisruptionSectionState extends State<_DisruptionSection> {
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8,
           children: [
-            Text('To pause one station, use Station queues.', style: text.bodyMedium),
+            Paragraph('To pause one station, use Station queues.', style: text.bodyMedium),
             TextButton(
               onPressed: () => GoRouter.maybeOf(context)?.go(Routes.staff),
               child: const Text('Open Station queues'),
@@ -690,9 +691,9 @@ class _DisruptionRow extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Text(when, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+            Paragraph(when, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 6),
-            Text('Display: ${d.publicMessage}', style: text.bodyMedium),
+            Paragraph('Display: ${d.publicMessage}', style: text.bodyMedium),
             const SizedBox(height: 10),
             Wrap(
               spacing: 12,
@@ -809,7 +810,7 @@ class _StartDialogState extends State<_StartDialog> {
                   validator: minutesOrNull,
                 ),
                 const SizedBox(height: 16),
-                Text(
+                Paragraph(
                   'Bookings move later on their own. Bookings pushed past closing time are marked Please reschedule, '
                   'so they do not become no-shows.',
                   style: text.bodyMedium,

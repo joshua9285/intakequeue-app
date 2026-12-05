@@ -13,6 +13,7 @@ import '../widgets/reason_dialog.dart';
 import '../widgets/staff_columns.dart';
 import '../widgets/staff_page.dart';
 import 'day_closed_panel.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Close the day (Fig. 15): the end-of-day clean-up so the reports are right. Shows what will
 /// change before it changes: bookings that become no-shows, bookings kept for rescheduling,
@@ -359,7 +360,7 @@ class _GroupState extends State<_Group> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(widget.title, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                      Text(
+                      Paragraph(
                         rows.isEmpty ? 'None today.' : widget.note,
                         style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                       ),
@@ -378,8 +379,8 @@ class _GroupState extends State<_Group> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   if (number != null) _Ticket(number),
-                  Text(name, style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700)),
-                  Text(service, style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
+                  Paragraph(name, style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  Paragraph(service, style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
                 ],
               ),
             ],
@@ -410,7 +411,7 @@ class _Ticket extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(8)),
-      child: Text(
+      child: Paragraph(
         label,
         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
           color: scheme.onSecondaryContainer,

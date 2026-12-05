@@ -16,6 +16,7 @@ import '../widgets/patient_form.dart';
 import '../widgets/priority_picker.dart';
 import '../widgets/staff_columns.dart';
 import '../widgets/staff_page.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Walk-in (Fig. 9, 10): find the patient (or register them, with consent), check their
 /// PhilHealth or PWD card, choose one of today's services, confirm the priority lane, and give
@@ -196,7 +197,7 @@ class _WalkInScreenState extends State<WalkInScreen> {
             style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 2),
-          Text(
+          Paragraph(
             [
               if (patient.birthdate != null) '${Fmt.date(patient.birthdate!)}${age == null ? '' : ' · $age years old'}',
               ?patient.barangay,
@@ -244,7 +245,7 @@ class _WalkInScreenState extends State<WalkInScreen> {
                 if (services == null)
                   const Align(alignment: Alignment.centerLeft, child: CircularProgressIndicator())
                 else if (services.isEmpty)
-                  Text('No service takes walk-ins today.', style: text.bodyLarge)
+                  Paragraph('No service takes walk-ins today.', style: text.bodyLarge)
                 else
                   AppDropdown<String>(
                     label: 'Service',
@@ -310,7 +311,7 @@ class _WalkInScreenState extends State<WalkInScreen> {
       if (_serviceId == null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text('Choose a service first.', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+          child: Paragraph('Choose a service first.', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
         ),
     ];
   }

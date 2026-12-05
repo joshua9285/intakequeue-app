@@ -9,6 +9,7 @@ import '../../app/theme.dart';
 import '../constants.dart';
 import '../luisiana_shapes.dart';
 import 'public_bar.dart';
+import 'paragraph.dart';
 
 /// The two sites, in the colours of their doors on the landing page.
 enum AuthSide {
@@ -88,7 +89,7 @@ class AuthPage extends StatelessWidget {
           children: [
             Semantics(header: true, child: Text(context.tr(title), style: text.headlineLarge)),
             const SizedBox(height: 8),
-            Text(context.tr(subtitle), style: text.bodyLarge),
+            Paragraph(context.tr(subtitle), style: text.bodyLarge),
             const SizedBox(height: 24),
             ...children,
             // On a phone the way to the other site is here, after this site's own buttons.
@@ -177,7 +178,7 @@ class _Panel extends StatelessWidget {
           painter: _LandPainter(side),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-            child: Text(line, style: text.bodyLarge?.copyWith(color: white, fontWeight: FontWeight.w700)),
+            child: Paragraph(line, style: text.bodyLarge?.copyWith(color: white, fontWeight: FontWeight.w700)),
           ),
         ),
       );

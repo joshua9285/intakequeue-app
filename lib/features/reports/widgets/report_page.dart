@@ -5,6 +5,7 @@ import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/reports.dart';
 import 'charts.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Today at the RHU (Philippine time).
 DateTime rhuToday() {
@@ -122,7 +123,7 @@ class ReportPage extends StatelessWidget {
                       children: [
                         Semantics(header: true, child: Text(title, style: text.headlineLarge)),
                         const SizedBox(height: 4),
-                        Text(subtitle, style: text.bodyLarge),
+                        Paragraph(subtitle, style: text.bodyLarge),
                       ],
                     ),
                   ),
@@ -283,7 +284,7 @@ class ReportPanel extends StatelessWidget {
                 ?trailing,
               ],
             ),
-            if (note != null) Text(note!, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            if (note != null) Paragraph(note!, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 16),
             child,
           ],

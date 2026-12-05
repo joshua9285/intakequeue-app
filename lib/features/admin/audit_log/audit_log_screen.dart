@@ -10,6 +10,7 @@ import '../widgets/admin_page.dart';
 import '../widgets/record_cells.dart';
 import '../widgets/record_editor.dart' show SavingLine;
 import 'audit_words.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Audit log (Fig. 17). Owner: Jane Arianne A. Gaela.
 /// Who changed what, and when. Read-only: nothing here can be edited or deleted.
@@ -437,7 +438,7 @@ class _EntryState extends State<_Entry> {
         '${widget.patientNos[r['patient_id']] == null ? '' : ' · ${widget.patientNos[r['patient_id']]}'}',
         style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
       ),
-      subtitle: Text(
+      subtitle: Paragraph(
         '${at == null ? '' : '${Fmt.date(at)}, ${Fmt.time(at)}'} · $who${roleLabel == null ? '' : ' ($roleLabel)'}',
         style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
       ),

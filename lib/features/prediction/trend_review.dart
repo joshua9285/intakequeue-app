@@ -4,6 +4,7 @@ import '../../data/models/forecast.dart';
 import '../../data/models/reports.dart';
 import '../../data/repositories/reports_source.dart';
 import '../reports/widgets/report_page.dart';
+import '../../core/widgets/paragraph.dart';
 
 /// "Mark as reviewed" for the trend on screen (flowchart: staff reviews the analytical output).
 /// A review is a short note kept in the database and the audit log. It does not change the forecast, raise an alert
@@ -117,7 +118,7 @@ class _TrendReviewPanelState extends State<TrendReviewPanel> {
           : reviews == null
           ? const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator())
           : reviews.isEmpty
-          ? Text('Not reviewed yet.', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))
+          ? Paragraph('Not reviewed yet.', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -131,12 +132,12 @@ class _TrendReviewPanelState extends State<TrendReviewPanel> {
                           '${_when(r.reviewedAt)}  |  ${r.method}, ${r.possibleIncrease ? 'possible increase' : 'no increase flagged'}',
                           style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
                         ),
-                        Text(r.note, style: text.bodyMedium),
+                        Paragraph(r.note, style: text.bodyMedium),
                       ],
                     ),
                   ),
                 if (reviews.length > 5)
-                  Text('${reviews.length - 5} older reviews are in the audit log.', style: text.bodySmall),
+                  Paragraph('${reviews.length - 5} older reviews are in the audit log.', style: text.bodySmall),
               ],
             ),
     );

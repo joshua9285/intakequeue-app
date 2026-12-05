@@ -6,6 +6,7 @@ import '../../../app/routes.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/patient_portal_repository.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Family members (Fig. 6, roadmap J7). Owner: Jane Arianne A. Gaela.
 ///
@@ -84,11 +85,11 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(p.fullName, style: text.titleMedium),
-                          Text(
+                          Paragraph(
                             [p.relationshipLabel, p.ageGroupOn(today)].where((e) => e.isNotEmpty).join(' · '),
                             style: text.bodyLarge,
                           ),
-                          Text(
+                          Paragraph(
                             context.tr('Patient number {patientNo}', {'patientNo': p.patientNo}),
                             style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                           ),
@@ -117,7 +118,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     },
                   ),
                 ),
-              Text(
+              Paragraph(
                 context.tr('Added someone twice by mistake? Tell the RHU front desk and they will fix it.'),
                 style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),

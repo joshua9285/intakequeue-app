@@ -15,6 +15,7 @@ import '../widgets/door_panel.dart';
 import '../widgets/live_chip.dart';
 import '../widgets/reason_dialog.dart';
 import '../widgets/staff_page.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Station queue (Fig. 10, 11): one station's live queue, with every station one tap away.
 ///
@@ -991,14 +992,14 @@ class _Services extends StatelessWidget {
       child: ExpansionTile(
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsets.only(bottom: 8),
-        title: Text(
+        title: Paragraph(
           'How numbers work · ${queue.services.length} services pass through this station',
           style: text.bodyMedium?.copyWith(color: scheme.secondary, fontWeight: FontWeight.w700),
         ),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         expandedAlignment: Alignment.centerLeft,
         children: [
-          Text(
+          Paragraph(
             'The letter of a queue number is the service. The number stays the same from station to station. '
             'Call next takes the priority lane first, then place in line at this station.',
             style: text.bodyMedium,
@@ -1052,7 +1053,7 @@ class _NowServing extends StatelessWidget {
     children: [
       const ExcludeSemantics(child: Icon(Icons.visibility_outlined)),
       const SizedBox(width: 10),
-      Expanded(child: Text(_viewOnly, style: Theme.of(context).textTheme.bodyMedium)),
+      Expanded(child: Paragraph(_viewOnly, style: Theme.of(context).textTheme.bodyMedium)),
     ],
   );
 
@@ -1083,7 +1084,7 @@ class _NowServing extends StatelessWidget {
                 Text('No one yet', style: text.displaySmall),
                 const SizedBox(height: 8),
                 if (next == null)
-                  Text('New numbers show up in the waiting list by themselves.', style: text.bodyLarge)
+                  Paragraph('New numbers show up in the waiting list by themselves.', style: text.bodyLarge)
                 else ...[
                   _NumberText('Next in line: ${next.queueLabel} · ${next.serviceName}', style: text.bodyLarge),
                   if (!viewOnly) ...[const SizedBox(height: 16), callNext],
@@ -1190,7 +1191,7 @@ class _NowServing extends StatelessWidget {
     );
     // Very large already; at large text sizes a little smaller, so the buttons stay on the first screen.
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final privacy = Text('Check the number and name privately. Never call out the name.', style: text.bodyMedium);
+    final privacy = Paragraph('Check the number and name privately. Never call out the name.', style: text.bodyMedium);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1257,7 +1258,7 @@ class _NowServing extends StatelessWidget {
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(
+            Paragraph(
               [
                 e.patientName ?? 'Name not available',
                 if (e.ageSex != null && e.ageSex!.isNotEmpty) e.ageSex!,
@@ -1279,7 +1280,7 @@ class _NowServing extends StatelessWidget {
           // The patient did not come after every recall: Skip is the next step, so it leads. Calm amber
           // words, not an alarm; both buttons on one row so neither drops below the fold.
           const SizedBox(height: 12),
-          Text(
+          Paragraph(
             'Recall limit reached. Skip, or start if the patient is here.',
             style: text.bodyMedium?.copyWith(color: c.called, fontWeight: FontWeight.w700),
           ),
@@ -1480,7 +1481,7 @@ class _WaitingList extends StatelessWidget {
             if (shown.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
+                child: Paragraph(
                   all.isEmpty
                       ? 'No one is waiting. New numbers show up here by themselves.'
                       : 'No one is waiting for this service.',
@@ -1499,7 +1500,7 @@ class _WaitingList extends StatelessWidget {
                     trailing: [
                       if (e.isPriority) _Tag('Priority', c.priority),
                       if (e.waitingSince != null)
-                        Text(
+                        Paragraph(
                           Fmt.minutes(DateTime.now().difference(e.waitingSince!).inMinutes.clamp(0, 9999)),
                           style: text.bodyMedium,
                         ),
@@ -1642,7 +1643,7 @@ class _ServiceChip extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           // A long name wraps instead of being cut, so the whole service is always readable.
-          Flexible(child: Text(name, style: Theme.of(context).textTheme.bodyMedium)),
+          Flexible(child: Paragraph(name, style: Theme.of(context).textTheme.bodyMedium)),
         ],
       ),
     );
@@ -1721,7 +1722,7 @@ class _EntryRow extends StatelessWidget {
         if (position != null)
           SizedBox(
             width: place * scale,
-            child: Text('$position', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+            child: Paragraph('$position', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
           ),
         Text(
           entry.queueLabel,
@@ -1730,7 +1731,7 @@ class _EntryRow extends StatelessWidget {
       ],
     );
     // The letter is already in the number, so the row needs only the name, never cut.
-    final chip = Text(entry.serviceName, style: text.bodyMedium);
+    final chip = Paragraph(entry.serviceName, style: text.bodyMedium);
     return LayoutBuilder(
       builder: (context, size) {
         if (size.maxWidth >= _tableWidth * scale) {

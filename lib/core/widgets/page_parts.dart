@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../i18n/language.dart';
+import 'paragraph.dart';
 
 /// Parts the patient pages share, so Home, Book, Appointments, Family, Account and My queue look the same.
 
@@ -60,7 +61,7 @@ class PatientPage extends StatelessWidget {
                           ),
                           if (subtitle != null) ...[
                             const SizedBox(height: 4),
-                            Text(
+                            Paragraph(
                               context.tr(subtitle!),
                               style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
                             ),
@@ -68,7 +69,7 @@ class PatientPage extends StatelessWidget {
                           // With the title, so on a phone it stays above the page's main button.
                           if (sample) ...[
                             const SizedBox(height: 4),
-                            Text(
+                            Paragraph(
                               context.tr('Sample data · nothing is saved'),
                               style: text.bodyMedium?.copyWith(color: scheme.secondary),
                             ),
@@ -126,7 +127,7 @@ class PageBanner extends StatelessWidget {
                 ExcludeSemantics(child: Icon(icon, color: tone)),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
+                  child: Paragraph(
                     context.tr(message),
                     style: text.bodyLarge?.copyWith(fontWeight: strong ? FontWeight.w700 : null),
                   ),
@@ -313,7 +314,7 @@ class PageError extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Read out when it appears, like AppNotice: a page that failed to load says so to a screen reader.
-          Semantics(liveRegion: true, child: Text(context.tr(message), style: Theme.of(context).textTheme.bodyLarge)),
+          Semantics(liveRegion: true, child: Paragraph(context.tr(message), style: Theme.of(context).textTheme.bodyLarge)),
           const SizedBox(height: 12),
           OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: Text(context.tr('Try again'))),
         ],

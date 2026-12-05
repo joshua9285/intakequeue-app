@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/models/desk.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// PhilHealth and PWD details. Patients who book online only tick that they have a card;
 /// the desk sees the card and types its number here, which is the check.
@@ -138,7 +139,7 @@ class _CardCheckState extends State<CardCheck> {
             children: [
               Icon(Icons.badge_outlined, size: 20, color: scheme.secondary),
               const SizedBox(width: 8),
-              Expanded(child: Text('Ask to see the card, then type its number.', style: text.bodyMedium)),
+              Expanded(child: Paragraph('Ask to see the card, then type its number.', style: text.bodyMedium)),
             ],
           ),
         ],

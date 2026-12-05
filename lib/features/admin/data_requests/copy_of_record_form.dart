@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../widgets/record_cells.dart';
 import 'copy_of_record.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// The copy of a person's data, laid out like a filled-in RHU form: letterhead, numbered sections,
 /// boxed cells and tables. The text can be selected.
@@ -28,7 +29,7 @@ class CopyOfRecordForm extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(CopyOfRecord.office, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                    Text(
+                    Paragraph(
                       '${CopyOfRecord.title} · RA 10173 · Prepared on ${copy.preparedOn}',
                       style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                     ),
@@ -44,7 +45,7 @@ class CopyOfRecordForm extends StatelessWidget {
             const SizedBox(height: 24),
             _SectionBar('${i + 2}', '${t.title} (${t.rows.length})'),
             if (t.rows.isEmpty)
-              Text('None recorded.', style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant))
+              Paragraph('None recorded.', style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant))
             else
               RecordTable(columns: t.columns, rows: t.rows),
           ],
@@ -57,7 +58,7 @@ class CopyOfRecordForm extends StatelessWidget {
               children: [
                 ExcludeSemantics(child: Icon(Icons.info_outline, color: scheme.secondary)),
                 const SizedBox(width: 10),
-                Expanded(child: Text(CopyOfRecord.clinicalNote, style: text.bodyMedium)),
+                Expanded(child: Paragraph(CopyOfRecord.clinicalNote, style: text.bodyMedium)),
               ],
             ),
           ),

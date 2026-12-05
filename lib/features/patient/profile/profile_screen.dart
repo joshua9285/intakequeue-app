@@ -13,6 +13,7 @@ import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/patient_portal_repository.dart';
 import '../../../data/repositories/patient_repository.dart';
 import '../widgets/person_form.dart';
+import '../../../core/widgets/paragraph.dart';
 
 /// Account and profile (Fig. 6, roadmap J7). Owner: Jane Arianne A. Gaela.
 ///
@@ -197,8 +198,8 @@ class _LoginSectionState extends State<_LoginSection> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Label above the address, so a long address is never broken in the middle.
-            Text(context.tr('Email'), style: Theme.of(context).textTheme.bodyMedium),
-            Text(
+            Paragraph(context.tr('Email'), style: Theme.of(context).textTheme.bodyMedium),
+            Paragraph(
               _noEmail
                   ? context.tr('None. If you forget your password, ask the RHU front desk.')
                   : widget.account.email,
@@ -226,7 +227,7 @@ class _LoginSectionState extends State<_LoginSection> {
                 ),
               ),
             ),
-            Text(
+            Paragraph(
               context.tr(
                 _noEmail
                     ? 'You can log in with your username or mobile number.'
@@ -383,7 +384,7 @@ class _FoldState extends State<_Fold> {
             ),
           ]
         : [
-            Text(widget.summary, style: Theme.of(context).textTheme.bodyLarge),
+            Paragraph(widget.summary, style: Theme.of(context).textTheme.bodyLarge),
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerLeft,
