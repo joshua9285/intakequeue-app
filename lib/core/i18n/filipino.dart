@@ -736,7 +736,6 @@ const filipino = <String, String>{
       'Front desk, health staff at admin. Ang admin ng RHU ang nag-aapruba ng mga account.',
   'Accounts': 'Mga account',
   'Admin and staff log in': 'Log in ng admin at staff',
-  'See the full queue display': 'Tingnan ang buong display ng pila',
   'Next: {numbers}': 'Susunod: {numbers}',
   'One health unit, 23 barangays': 'Isang health unit, 23 barangay',
   'Find your barangay and its way to the RHU in the town center. The map here shows places only. Patient counts are seen only by authorized RHU staff.': 'Hanapin ang iyong barangay at ang daan nito papunta sa RHU sa bayan. Mga lugar lamang ang ipinapakita ng mapa rito. Ang bilang ng mga pasyente ay nakikita lamang ng awtorisadong staff ng RHU.',

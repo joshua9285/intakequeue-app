@@ -46,7 +46,8 @@ class _LandingVisitState extends State<LandingVisit> {
         ],
       ),
     );
-    final button = FilledButton.icon(
+    // Outlined, not filled: this only moves the sample ticket. "Patient log in" stays the one filled button.
+    final button = OutlinedButton.icon(
       onPressed: () => setState(() => _at = (_at + 1) % _stations.length),
       icon: Icon(last ? Icons.replay : Icons.arrow_forward),
       label: Text(last ? context.tr('Start again') : context.tr('Next station')),
@@ -80,40 +81,51 @@ class _LandingVisitState extends State<LandingVisit> {
         ],
       );
     }
-    // Wide: the words, the ticket and its button on the left; the four stations beside them, so both halves
-    // of the section are filled. Choosing a station changes the ticket and marks the station.
+    // Wide: two equal halves, like the hero above. The words, the ticket and its button sit against the left
+    // edge; the four stations sit against the right edge, so the section is balanced on a wide screen.
+    // Choosing a station changes the ticket and marks the station.
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          flex: 5,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              intro,
-              const SizedBox(height: 28),
-              ticket,
-              const SizedBox(height: 16),
-              button,
-            ],
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  intro,
+                  const SizedBox(height: 28),
+                  ticket,
+                  const SizedBox(height: 16),
+                  button,
+                ],
+              ),
+            ),
           ),
         ),
         const SizedBox(width: 56),
         Expanded(
-          flex: 6,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (i, s) in _stations.indexed)
-                TicketStep(
-                  number: i + 1,
-                  name: s.$1,
-                  detail: s.$2,
-                  state: i.compareTo(_at),
-                  last: i == _stations.length - 1,
-                  onTap: () => setState(() => _at = i),
-                ),
-            ],
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, s) in _stations.indexed)
+                    TicketStep(
+                      number: i + 1,
+                      name: s.$1,
+                      detail: s.$2,
+                      state: i.compareTo(_at),
+                      last: i == _stations.length - 1,
+                      onTap: () => setState(() => _at = i),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ],
