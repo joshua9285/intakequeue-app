@@ -11,6 +11,7 @@ import '../../../data/repositories/reports_source.dart';
 import '../widgets/charts.dart';
 import '../widgets/report_page.dart';
 import '../widgets/who_filter.dart';
+import 'report_pack.dart';
 import '../widgets/report_document.dart';
 import '../widgets/report_export.dart';
 import 'compare_years.dart';
@@ -42,6 +43,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int? _noShows;
   String? _service, _station;
   ReportWho _who = ReportWho.everyone;
+
+  /// Minutes from arrival to finished that the RHU wants to stay under. Chosen on this page; not a rule of the system.
+  int _target = 120;
+  DataQuality? _quality;
   bool _failed = false;
   int _request = 0;
 
@@ -61,7 +66,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     try {
       final data = _data;
       final stations = await widget.source.stations();
-      final (choices, visits, simulated, months, noShows) = await (
+      final (choices, visits, simulated, months, noShows, quality) = await (
         widget.source.visitData(),
         data.isSimulated
             ? Future.value(const <VisitRecord>[])
@@ -82,6 +87,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             : Future<DashboardFigures?>.value(),
         widget.source.months(data),
         widget.source.noShows(_span.from, _span.to, data),
+        // A missing check must not stop the dashboard.
+        widget.source.dataQuality(_span.from, _span.to, data).then<DataQuality?>((q) => q, onError: (_) => null),
       ).wait;
       if (!mounted || request != _request) return;
       setState(() {
@@ -91,6 +98,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _simulated = simulated;
         _months = months;
         _noShows = noShows;
+        _quality = quality;
         if (!data.isSimulated && !visits.any((v) => v.serviceId == _service)) _service = null;
       });
     } on Object {
@@ -170,6 +178,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ('Walk-in', f.walkIns),
         ('Average queue wait (min)', f.averageWait?.toStringAsFixed(1)),
         ('Average total time (min)', f.averageTotal?.toStringAsFixed(1)),
+        if (f.withinTarget(_target).$2 > 0) ('Finished within $_target minutes of arrival', _targetText(f)),
       ],
       tables: [
         ExportTable(
@@ -188,6 +197,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
           pdfLastRows: 31,
         ),
+        if (!_span.isOneDay)
+          ExportTable(
+            heading: 'Patients by day of the week',
+            columns: const ['Day', 'Patients', 'On a day with patients (average)'],
+            rows: [
+              for (final d in f.byWeekday) [d.name, d.patients, d.average?.toStringAsFixed(1)],
+            ],
+          ),
+        if (_quality case final q?)
+          ExportTable(
+            heading: 'What is missing from the records',
+            columns: const ['Item', 'Count', 'Out of'],
+            rows: _qualityRows(q),
+          ),
         if (years.isNotEmpty) ExportTable(heading: 'Compare the years', columns: years.first, rows: years.sublist(1)),
         ExportTable(
           heading: 'Services availed',
@@ -221,6 +244,74 @@ class _DashboardScreenState extends State<DashboardScreen> {
       filters: _who.isEveryone ? const {} : _who.logged,
     ),
   );
+
+  /// "74 of 90 (82%)".
+  String _targetText(DashboardFigures f) {
+    final (within, finished) = f.withinTarget(_target);
+    return finished == 0
+        ? 'No finished visit with a time'
+        : '$within of $finished (${(100 * within / finished).round()}%)';
+  }
+
+  List<List<Object?>> _qualityRows(DataQuality q) => [
+    ['Visits without a barangay', q.noBarangay, q.visits],
+    ['Finished steps with a missing time', q.stepsMissingTimes, null],
+    if (q.withoutDiagnosis != null) ['Consultations without a diagnosis category', q.withoutDiagnosis, q.consultations],
+  ];
+
+  /// The multi-page report for a month, quarter or year, for the whole RHU: the filters on this page do not apply.
+  Future<void> _exportPack() async {
+    final data = _data, span = _span, source = widget.source;
+    final role = SessionScope.of(context).snapshot.role;
+    final canSeeDiagnoses = role == StaffRole.healthWorker || role == StaffRole.admin;
+    final DashboardFigures figures;
+    if (data.isSimulated) {
+      figures = await source.simulatedFigures(span.from, span.to, data, _stations);
+    } else {
+      figures = DashboardFigures(await source.visits(span.from, span.to, data), _stations, span.from, span.to);
+    }
+    final (noShows, outages, barangays) = await (
+      source.noShows(span.from, span.to, data),
+      source.outages(span.from, span.to, data),
+      source.barangayCounts(span.from, span.to, data),
+    ).wait;
+    // Without the right to see diagnosis categories, or when they cannot be loaded, the pack leaves that table out.
+    final List<DiagnosisCount>? diagnoses = canSeeDiagnoses
+        ? await source
+              .diagnosisCounts(span.from, span.to, data)
+              .then<List<DiagnosisCount>?>((d) => d, onError: (_) => null)
+        : null;
+    final quality = await source
+        .dataQuality(span.from, span.to, data)
+        .then<DataQuality?>((q) => q, onError: (_) => null);
+    if (!mounted) return;
+    await exportReport(
+      context,
+      doc: reportPack(
+        figures: figures,
+        period: span.label,
+        dataName: data.name,
+        simulated: data.isSimulated,
+        targetMinutes: _target,
+        months: _months,
+        barangays: barangays,
+        diagnoses: diagnoses,
+        quality: quality,
+        noShows: noShows,
+        outages: outages,
+      ),
+      fileName: 'intakequeue-report-pack-${span.from.toIso8601String().substring(0, 10)}',
+      format: ExportFormat.pdf,
+      log: (code) => source.logExport(
+        'operational',
+        from: span.from,
+        to: span.to,
+        simulated: data.isSimulated,
+        format: code,
+        filters: const {'kind': 'report_pack'},
+      ),
+    );
+  }
 
   /// The one-page summary for the whole RHU: the service, station, sex and age filters do not apply to it.
   Future<void> _exportPilotSummary() async {
@@ -294,6 +385,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           icon: const Icon(Icons.summarize_outlined),
           label: const Text('Pilot summary (PDF)'),
         ),
+        OutlinedButton.icon(
+          onPressed: visits == null || _figures.patients == 0 ? null : _exportPack,
+          icon: const Icon(Icons.description_outlined),
+          label: const Text('Report pack (PDF)'),
+        ),
       ],
       filters: [
         PeriodFilter(span: _span, onChanged: _show, years: {for (final m in _months) m.year}.toList()),
@@ -342,6 +438,89 @@ class _DashboardScreenState extends State<DashboardScreen> {
         else
           ..._content(context, _figures),
       ],
+    );
+  }
+
+  Widget _weekdayPanel(DashboardFigures f) {
+    final days = f.byWeekday;
+    final busiest = days
+        .where((d) => d.average != null)
+        .fold<WeekdayFigure?>(null, (best, d) => best == null || d.average! > best.average! ? d : best);
+    return ReportPanel(
+      title: 'Busiest days of the week',
+      note: busiest == null
+          ? _span.label
+          : '${_span.label}. ${busiest.name} is the busiest: about ${busiest.average!.round()} patients on a day with patients.',
+      child: ColumnChart(
+        unit: 'patients',
+        points: [
+          for (final d in days)
+            ColumnPoint(
+              d.name.substring(0, 3),
+              '${d.name}: ${plural(d.patients, 'patient')}'
+              '${d.average == null ? '' : ', about ${d.average!.round()} on a day with patients'}',
+              d.patients,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _targetPanel(DashboardFigures f) {
+    final text = Theme.of(context).textTheme;
+    final (within, finished) = f.withinTarget(_target);
+    return ReportPanel(
+      title: 'Time at the RHU against a target',
+      note: 'From arrival to finished. The target is for the RHU to choose; the system does not enforce it.',
+      trailing: SizedBox(
+        width: 190,
+        child: AppDropdown<int>(
+          key: ValueKey(('target', _target)),
+          label: 'Target',
+          value: _target,
+          items: [
+            for (final m in const [30, 60, 90, 120, 180]) (m, '$m minutes'),
+          ],
+          onChanged: (m) => setState(() => _target = m ?? _target),
+        ),
+      ),
+      child: finished == 0
+          ? Text(
+              _data.isSimulated
+                  ? 'A simulated dataset comes already added up, so this is counted for the pilot records only.'
+                  : 'No finished visit with a time in this period yet.',
+              style: text.bodyMedium,
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${(100 * within / finished).round()}% finished within $_target minutes',
+                  style: text.headlineSmall,
+                ),
+                Text('$within of ${plural(finished, 'finished visit')} with a time.', style: text.bodyLarge),
+                const SizedBox(height: 12),
+                BarRow(name: 'Within $_target minutes', value: '$within', share: within / finished),
+                BarRow(name: 'Longer', value: '${finished - within}', share: (finished - within) / finished),
+              ],
+            ),
+    );
+  }
+
+  Widget _qualityPanel(DataQuality q) {
+    final rows = _qualityRows(q);
+    final problems = rows.fold<int>(0, (n, r) => n + (r[1] as int));
+    return ReportPanel(
+      title: 'What is missing from the records',
+      note:
+          'Counts of records, never names. The filters on this page do not apply. '
+          '${problems == 0 ? 'Nothing is missing in this period.' : 'Fix these before trusting the figures above.'}',
+      child: ReportTable(
+        columns: const ['Item', 'Count', 'Out of'],
+        rows: [
+          for (final r in rows) ['${r[0]}', thousands(r[1] as int), r[2] == null ? '-' : thousands(r[2] as int)],
+        ],
+      ),
     );
   }
 
@@ -448,6 +627,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           flex: const (7, 5),
         ),
       ],
+      if (!_span.isOneDay) ...[
+        const SizedBox(height: 16),
+        ReportRow(_weekdayPanel(f), _targetPanel(f), flex: const (7, 5)),
+      ] else ...[
+        const SizedBox(height: 16),
+        _targetPanel(f),
+      ],
       const SizedBox(height: 16),
       // The table gets the full width, so every column shows: beside the services it was cut off at 1440 px.
       table,
@@ -456,6 +642,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 24),
         CompareYears(_months, service: _serviceName(f)),
       ],
+      if (_quality case final q?) ...[const SizedBox(height: 24), _qualityPanel(q)],
       const SizedBox(height: 24),
       _Separate(_separate(f)),
       const SizedBox(height: 24),

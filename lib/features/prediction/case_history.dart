@@ -78,10 +78,10 @@ class _CaseHistoryState extends State<CaseHistory> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ReportPanel(
-          title: 'Cases over time',
+          title: '${widget.category}: ${widget.data.isSimulated ? 'simulated cases' : 'cases'} over time',
           note:
               '${widget.category}, $place, ${year == 0 ? 'all years' : '$year'}: '
-              '${thousands(total)} simulated cases. The forecast above is trained on weeks.',
+              '${thousands(total)} ${widget.data.isSimulated ? 'simulated ' : ''}cases. The forecast above is trained on weeks.',
           trailing: GrainPicker(value: grain, off: off, onChanged: (g) => setState(() => _grain = g)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -99,14 +99,14 @@ class _CaseHistoryState extends State<CaseHistory> {
                 ],
               ),
               const SizedBox(height: 12),
-              ColumnChart(unit: 'simulated cases', points: grainPoints(grain, shown)),
+              ColumnChart(unit: widget.data.isSimulated ? 'simulated cases' : 'cases', points: grainPoints(grain, shown)),
             ],
           ),
         ),
         const SizedBox(height: 16),
         ReportPanel(
           title: 'Categories by year',
-          note: '$place, simulated cases by ISO week year. The last year may not be complete.',
+          note: '$place, ${widget.data.isSimulated ? 'simulated cases' : 'cases'} by ISO week year. The last year may not be complete.',
           child: ReportTable(
             columns: ['Diagnosis category', for (final y in years) '$y', 'All years'],
             rows: [

@@ -36,7 +36,11 @@ class SupabaseReportsSource implements ReportsSource {
   @override
   Future<List<ReportData>> weeklyData() async {
     final loaded = await _datasets('weekly_counts');
-    return loaded.isEmpty ? const [SampleReportsSource.builtIn] : loaded;
+    // The pilot records first: once the RHU has entered diagnosis categories, the trends come from them.
+    return [
+      ReportData.pilot,
+      ...(loaded.isEmpty ? const [SampleReportsSource.builtIn] : loaded),
+    ];
   }
 
   @override
@@ -199,6 +203,47 @@ class SupabaseReportsSource implements ReportsSource {
     ];
   }
 
+  Future<Map<String, String>> _categoryNames() async => {
+    for (final r in await _client.from('ref_morbidity_fhsis42').select('morbidity_id, disease_condition'))
+      r['morbidity_id'] as String: r['disease_condition'] as String,
+  };
+
+  @override
+  Future<List<DiagnosisCount>> diagnosisCounts(
+    DateTime from,
+    DateTime to,
+    ReportData data, {
+    ReportWho who = ReportWho.everyone,
+  }) async {
+    final categories = await _categoryNames();
+    String name(Object? id) => categories[id] ?? '$id';
+    if (data.isSimulated) {
+      final rows = await _client.rpc<List<dynamic>>(
+        'simulated_diagnosis_counts',
+        params: {'p_dataset': data.id, 'p_from': _day(from), 'p_to': _day(to), ...who.params},
+      );
+      return [for (final r in rows) DiagnosisCount(name(r[0]), r[1] as String, r[2] as String, (r[3] as num).toInt())];
+    }
+    final rows = await _client.rpc<List<dynamic>>(
+      'diagnosis_counts',
+      params: {'p_from': _day(from), 'p_to': _day(to), ...who.params},
+    );
+    return [
+      for (final r in rows)
+        DiagnosisCount(name(r['morbidity_id']), r['sex'] as String, '${r['age_group']}', (r['cases'] as num?)?.toInt()),
+    ];
+  }
+
+  @override
+  Future<DataQuality?> dataQuality(DateTime from, DateTime to, ReportData data) async {
+    if (data.isSimulated) return null;
+    final json = await _client.rpc<Map<String, dynamic>?>(
+      'report_data_quality',
+      params: {'p_from': _day(from), 'p_to': _day(to)},
+    );
+    return json == null ? null : DataQuality.fromJson(json);
+  }
+
   @override
   Future<List<WeeklyCount>> weeklyCounts(ReportData data) async {
     if (data == SampleReportsSource.builtIn) return const SampleReportsSource().weeklyCounts(data);
@@ -207,6 +252,25 @@ class SupabaseReportsSource implements ReportsSource {
       for (final r in await _client.from('ref_morbidity_fhsis42').select('morbidity_id, disease_condition'))
         r['morbidity_id'] as String: r['disease_condition'] as String,
     };
+    if (!data.isSimulated) {
+      // Staff-entered primary diagnosis categories. Weekly counts below the privacy limit come back hidden.
+      final rows = await _client.rpc<List<dynamic>>(
+        'weekly_case_counts',
+        params: {'p_from': '2020-01-01', 'p_to': _day(DateTime.now())},
+      );
+      return [
+        for (final r in rows)
+          if (DateTime.tryParse('${r['week_start']}') case final monday?)
+            WeeklyCount(
+              names[r['barangay_psgc10']] ?? unknownBarangay,
+              categories[r['morbidity_id']] ?? '${r['morbidity_id']}',
+              isoWeekOf(monday).$1,
+              isoWeekOf(monday).$2,
+              (r['cases'] as num?)?.toInt() ?? 0,
+              hidden: r['is_suppressed'] == true,
+            ),
+      ];
+    }
     // One answer with every row: thousands of them, so no pages of 1000.
     final rows = await _client.rpc<List<dynamic>>('simulated_weekly', params: {'p_dataset': data.id});
     return [
@@ -223,15 +287,15 @@ class SupabaseReportsSource implements ReportsSource {
 
   @override
   Future<List<TrendReview>> trendReviews(ReportData data, {required String category, String? barangay}) async {
-    if (!data.isSimulated) return const [];
     if (data == SampleReportsSource.builtIn) {
       return const SampleReportsSource().trendReviews(data, category: category, barangay: barangay);
     }
     var q = _client
         .from('prediction_reviews')
         .select('reviewed_at, note, method, possible_increase')
-        .eq('dataset_id', data.id!)
         .eq('category', category);
+    // The pilot records have no dataset.
+    q = data.id == null ? q.isFilter('dataset_id', null) : q.eq('dataset_id', data.id!);
     q = barangay == null ? q.isFilter('barangay', null) : q.eq('barangay', barangay);
     final rows = await q.order('reviewed_at', ascending: false).limit(20);
     return [

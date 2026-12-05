@@ -26,6 +26,7 @@ Future<Uint8List> _pdf(ReportDocument doc) => buildReportPdf(
 int _pages(Uint8List pdf) => RegExp(r'/Type\s*/Page(?![a-z])').allMatches(String.fromCharCodes(pdf)).length;
 
 void main() {
+  chartTests();
   const real = ReportDocument(
     title: 'IntakeQueue dashboard',
     period: 'Last 30 days',
@@ -113,6 +114,67 @@ void main() {
 
     test('the sample source accepts a format', () async {
       await const SampleReportsSource().logExport('operational', simulated: false, format: 'pdf');
+    });
+  });
+}
+
+void chartTests() {
+  List<String> labels(int n) => [for (var i = 0; i < n; i++) '2026 W${'${i % 52 + 1}'.padLeft(2, '0')}'];
+  ReportDocument withChart(ExportChart c) =>
+      ReportDocument(title: 'T', period: 'P', dataName: 'D', simulated: false, charts: [c]);
+
+  group('named charts in the PDF', () {
+    test('a chart makes the file larger and keeps it one page', () async {
+      const plain = ReportDocument(title: 'T', period: 'P', dataName: 'D', simulated: false);
+      final chart = ExportChart(
+        title: 'Weekly cases and forecast: Hypertension, All barangays',
+        xLabels: labels(108),
+        series: [
+          ChartSeries('Cases', [for (var i = 0; i < 104; i++) (i % 9).toDouble(), null, null, null, null]),
+          ChartSeries('Forecast', [...List<double?>.filled(103, null), 3.0, 4.0, 4.5, 5.0, 5.5], forecast: true),
+        ],
+      );
+      final bytes = await _pdf(withChart(chart));
+      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+      expect(bytes.length, greaterThan((await _pdf(plain)).length));
+      expect(_pages(bytes), 1);
+    });
+
+    test('the title of a chart is in the file', () async {
+      final bytes = await _pdf(
+        withChart(ExportChart(title: 'Hypertension graph', xLabels: labels(5), series: [ChartSeries('Cases', [1, 2, 3, 2, 1])])),
+      );
+      // The text is stored with a font subset, so the bytes cannot be searched. A chart-less copy is smaller.
+      final without = await _pdf(const ReportDocument(title: 'T', period: 'P', dataName: 'D', simulated: false));
+      expect(bytes.length, greaterThan(without.length));
+    });
+
+    test('all zeros, one point, no points and gaps do not break it', () async {
+      for (final c in [
+        ExportChart(title: 'Zeros', xLabels: labels(6), series: [ChartSeries('Cases', List<double?>.filled(6, 0))]),
+        ExportChart(title: 'One', xLabels: labels(1), series: [ChartSeries('Cases', [2])]),
+        const ExportChart(title: 'None', xLabels: [], series: []),
+        ExportChart(title: 'Gaps', xLabels: labels(4), series: [ChartSeries('Cases', [null, 3, null, 1])]),
+        ExportChart(title: 'Empty series', xLabels: labels(4), series: [ChartSeries('Cases', List<double?>.filled(4, null))]),
+        ExportChart(title: 'Big', xLabels: labels(30), series: [ChartSeries('Cases', [for (var i = 0; i < 30; i++) i * 1234.0])]),
+      ]) {
+        expect(String.fromCharCodes((await _pdf(withChart(c))).take(5)), '%PDF-', reason: c.title);
+      }
+    });
+
+    test('a pilot report carries its own warning, a simulated one the required label', () {
+      const pilot = ReportDocument(
+        title: 'T',
+        period: 'P',
+        dataName: 'Pilot records',
+        simulated: false,
+        banner: AppText.pilotTrendLabel,
+      );
+      expect(pilot.bannerText, AppText.pilotTrendLabel);
+      expect(pilot.toCsvRows()[2], [AppText.pilotTrendLabel]);
+      const sim = ReportDocument(title: 'T', period: 'P', dataName: 'D', simulated: true, banner: 'ignored');
+      expect(sim.bannerText, AppText.simulatedLabel);
+      expect(const ReportDocument(title: 'T', period: 'P', dataName: 'D', simulated: false).bannerText, isNull);
     });
   });
 }

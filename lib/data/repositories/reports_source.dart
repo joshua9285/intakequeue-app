@@ -50,6 +50,18 @@ abstract class ReportsSource {
 
   Future<List<WeeklyCount>> weeklyCounts(ReportData data);
 
+  /// Primary diagnosis category counts by sex and age group. Health staff and admin only: anyone else gets none.
+  /// Counts below the privacy limit come back with a null count.
+  Future<List<DiagnosisCount>> diagnosisCounts(
+    DateTime from,
+    DateTime to,
+    ReportData data, {
+    ReportWho who = ReportWho.everyone,
+  });
+
+  /// What is missing from the records of the period, or null for simulated data.
+  Future<DataQuality?> dataQuality(DateTime from, DateTime to, ReportData data);
+
   /// Reviews of one trend (a simulated dataset, a category, a barangay or null for all), newest first.
   Future<List<TrendReview>> trendReviews(ReportData data, {required String category, String? barangay});
 

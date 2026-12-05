@@ -424,3 +424,98 @@ test('the simulated dashboard and map filter by sex and age group too', async ()
     assert.deepEqual(await map('F', '0-4'), []);
   });
 });
+
+test('a trend review of the pilot records has no dataset, and is still stamped and audited', async () => {
+  await day(async (run) => {
+    const [row] = await run('doctor', `insert into prediction_reviews (dataset_id, category, method, possible_increase, note)
+      values (null, 'Hypertension', 'Linear regression', true, 'Checked with the health officer.') returning id, dataset_id, recorded_by`);
+    assert.equal(row.dataset_id, null);
+    assert.equal(row.recorded_by, users.doctor);
+    const mine = await run('doctor', 'select id from prediction_reviews where dataset_id is null');
+    assert.equal(mine.length, 1);
+    const log = await run('admin', `select action from audit_logs where table_name = 'prediction_reviews'`);
+    assert.deepEqual(log, [{ action: 'insert' }]);
+    await assert.rejects(run('desk', `insert into prediction_reviews (dataset_id, category, method, possible_increase, note)
+      values (null, 'Hypertension', 'Linear regression', true, 'Not allowed')`), denied);
+  });
+});
+
+// Leading diagnoses and data quality ---------------------------------------------------------------------
+test('diagnosis counts: health staff and admin only, filtered before counting, small cells hidden', async () => {
+  await day(async (run) => {
+    const cells = (who, sex = null, age = null) => run(who, `select sex, age_group, cases::int n, is_suppressed from diagnosis_counts(private.rhu_today(), private.rhu_today(), $1, $2)`, [sex, age]);
+    await run('owner', `update system_settings set setting_value = '0'::jsonb where setting_key = 'small_count_threshold'`);
+
+    // Ana (a woman born 1990) has the one diagnosis of the made-up day.
+    for (const who of ['nurse', 'doctor', 'admin']) assert.deepEqual(await cells(who), [{ sex: 'F', age_group: '20-59', n: 1, is_suppressed: false }], who);
+    for (const who of ['desk', 'ana', 'pending']) assert.deepEqual(await cells(who), [], `${who} sees no diagnosis`);
+
+    assert.deepEqual(await cells('nurse', 'M'), []);
+    assert.deepEqual(await cells('nurse', 'F', '60+'), []);
+    assert.equal((await cells('nurse', 'F', '20-59')).length, 1);
+    await assert.rejects(cells('nurse', 'X'), says('Unknown sex filter'));
+
+    await run('owner', `update system_settings set setting_value = '2'::jsonb where setting_key = 'small_count_threshold'`);
+    assert.deepEqual(await cells('nurse'), [{ sex: 'F', age_group: '20-59', n: null, is_suppressed: true }], 'one case is below the limit of 2');
+
+    // A cancelled visit and a diagnosis that is not the primary one are not counted.
+    await run('owner', `update system_settings set setting_value = '0'::jsonb where setting_key = 'small_count_threshold'`);
+    await run('owner', `update consultation_diagnoses set is_primary = false, correction_reason = 'test'`);
+    assert.deepEqual(await cells('nurse'), []);
+  });
+});
+
+test('simulated diagnosis counts follow the same filters, for staff only', async () => {
+  await day(async (run) => {
+    const [d] = await run('owner', `insert into simulated_datasets (name, kind) values ('Dx', 'visits') returning id`);
+    const [m] = await run('owner', `select min(morbidity_id) id from ref_morbidity_fhsis42`);
+    const add = (no, sex, age, group, morbidity) => run('owner', `insert into simulated_visits (dataset_id, ticket_no, visit_date, weekday, booking_type, priority_group, sex,
+      age_years, age_group, barangay_psgc10, barangay_name, service_id, service_name, needs_pharmacy, arrival, morbidity_id)
+      values ($1, $2, '2026-01-05', 'Mon', 'Walk-in', 'none', $3, $4, $5, '0403412002', 'Zone 1', 'S01', 'S01', false, '08:00', $6)`, [d.id, no, sex, age, group, morbidity]);
+    await add('D1', 'F', 30, '20-59', m.id);
+    await add('D2', 'M', 70, '60+', m.id);
+    await add('D3', 'M', 71, '60+', m.id);
+    await add('D4', 'M', 5, '5-9', null);
+    const ask = async (who, sex = null, age = null) => (await run(who, `select simulated_diagnosis_counts($1, '2026-01-01', '2026-12-31', $2, $3) as r`, [d.id, sex, age]))[0].r;
+    assert.deepEqual(await ask('nurse'), [[m.id, 'F', '20-59', 1], [m.id, 'M', '60+', 2]], 'a visit without a category is not counted');
+    assert.deepEqual(await ask('nurse', 'M'), [[m.id, 'M', '60+', 2]]);
+    assert.deepEqual(await ask('nurse', null, '20-59'), [[m.id, 'F', '20-59', 1]]);
+    assert.deepEqual(await ask('ana'), [], 'a patient sees nothing');
+  });
+});
+
+test('data quality: totals for staff, diagnosis items only for health staff and admin', async () => {
+  await day(async (run) => {
+    const ask = async (who) => (await run(who, 'select report_data_quality(private.rhu_today(), private.rhu_today()) as r'))[0].r;
+    const nurse = await ask('nurse');
+    assert.deepEqual(Object.keys(nurse).sort(), ['consultations', 'consultations_without_diagnosis', 'no_barangay', 'steps_missing_times', 'visits']);
+    assert.equal(nurse.visits, 3);
+    assert.equal(nurse.consultations, 1);
+    assert.equal(nurse.consultations_without_diagnosis, 0);
+    assert.deepEqual(await ask('admin'), nurse);
+
+    const desk = await ask('desk');
+    assert.equal(desk.visits, 3);
+    assert.equal(desk.consultations, null, 'the front desk does not see diagnosis items');
+    assert.equal(desk.consultations_without_diagnosis, null);
+
+    assert.equal(await ask('ana'), null, 'a patient gets nothing');
+
+    // A visit without a barangay, a consultation without a diagnosis, a finished step without times.
+    await run('owner', `update visits set barangay_psgc10 = null where id = $1`, [visits.ben]);
+    await run('owner', `delete from consultation_diagnoses`);
+    await run('owner', 'set local session_replication_role = replica');
+    await run('owner', `update queue_entries set status = 'completed', original_queued_at = now(), called_at = null where visit_id = $1 and station_id = 'ST1'`, [visits.ben]);
+    await run('owner', 'set local session_replication_role = origin');
+    const after = await ask('nurse');
+    assert.equal(after.no_barangay, 1);
+    assert.equal(after.consultations_without_diagnosis, 1);
+    assert.equal(after.steps_missing_times, 1);
+  });
+});
+
+test('someone not logged in cannot call the new reports', async () => {
+  await assert.rejects(as('anon', `select * from diagnosis_counts(current_date, current_date)`), denied);
+  await assert.rejects(as('anon', `select report_data_quality(current_date, current_date)`), denied);
+  await assert.rejects(as('anon', `select simulated_diagnosis_counts(1, current_date, current_date)`), denied);
+});
