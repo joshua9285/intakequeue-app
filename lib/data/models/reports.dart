@@ -271,6 +271,15 @@ DateTime mondayOf(int year, int week) {
   return DateTime(year, 1, 4 - (jan4.weekday - 1) + (week - 1) * 7);
 }
 
+/// The times the system was down and the RHU worked on paper (the outage page of the front desk).
+/// [minutes] counts an outage that is still open up to now.
+class OutageSummary {
+  const OutageSummary({required this.count, required this.minutes, this.stillOpen = false});
+
+  final int count, minutes;
+  final bool stillOpen;
+}
+
 /// Patients of one barangay who availed one service. [patients] is null when the count is too small to show.
 class BarangayCount {
   const BarangayCount(this.barangay, this.service, this.patients);

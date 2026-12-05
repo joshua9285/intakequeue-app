@@ -125,6 +125,10 @@ class SampleReportsSource implements ReportsSource {
   Future<int?> noShows(DateTime from, DateTime to, ReportData data) async => data.isSimulated ? null : 3;
 
   @override
+  Future<OutageSummary?> outages(DateTime from, DateTime to, ReportData data) async =>
+      data.isSimulated ? null : const OutageSummary(count: 1, minutes: 45);
+
+  @override
   Future<List<BarangayCount>> barangayCounts(DateTime from, DateTime to, ReportData data) async {
     final n = (await visits(from, to, data)).length;
     return [
@@ -172,5 +176,6 @@ class SampleReportsSource implements ReportsSource {
     DateTime? to,
     required bool simulated,
     String format = 'csv',
+    Map<String, Object?> filters = const {},
   }) async {}
 }

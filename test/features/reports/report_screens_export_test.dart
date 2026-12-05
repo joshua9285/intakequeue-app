@@ -15,6 +15,7 @@ import '../../helpers/fake_session.dart';
 class _Recording extends SampleReportsSource {
   _Recording();
   final logged = <(String, String)>[];
+  final loggedFilters = <Map<String, Object?>>[];
 
   @override
   Future<void> logExport(
@@ -23,7 +24,11 @@ class _Recording extends SampleReportsSource {
     DateTime? to,
     required bool simulated,
     String format = 'csv',
-  }) async => logged.add((reportType, format));
+    Map<String, Object?> filters = const {},
+  }) async {
+    logged.add((reportType, format));
+    loggedFilters.add(filters);
+  }
 }
 
 Future<void> _open(WidgetTester t, String route, _Recording source) async {
@@ -97,6 +102,28 @@ void main() {
       expect(source.logged, [(type, 'csv')]);
     });
   }
+
+  testWidgets('dashboard: Pilot summary makes a one page PDF and logs it as a pilot summary', (t) async {
+    final source = _Recording();
+    String? savedName;
+    Uint8List? savedBytes;
+    debugPdfSaver = (fileName, bytes) {
+      savedName = fileName;
+      savedBytes = bytes;
+      return true;
+    };
+    await _open(t, Routes.reports, source);
+    await t.runAsync(() async {
+      await t.tap(find.widgetWithText(OutlinedButton, 'Pilot summary (PDF)'));
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+    });
+    await t.pumpAndSettle();
+    expect(savedName, startsWith('intakequeue-pilot-summary-'));
+    expect(savedName, endsWith('.pdf'));
+    expect(String.fromCharCodes(savedBytes!.take(5)), '%PDF-');
+    expect(source.logged, [('operational', 'pdf')]);
+    expect(source.loggedFilters.single, {'kind': 'pilot_summary'});
+  });
 
   testWidgets('a PDF that cannot be downloaded (not a browser) is not logged', (t) async {
     final source = _Recording();

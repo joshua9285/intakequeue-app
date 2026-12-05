@@ -135,6 +135,27 @@ class SupabaseReportsSource implements ReportsSource {
   }
 
   @override
+  Future<OutageSummary?> outages(DateTime from, DateTime to, ReportData data) async {
+    if (data.isSimulated) return null;
+    // Philippine days, as everywhere else in the reports.
+    final rows = await _client
+        .from('system_outages')
+        .select('started_at, ended_at')
+        .gte('started_at', '${_day(from)}T00:00:00+08:00')
+        .lt('started_at', '${_day(to.add(const Duration(days: 1)))}T00:00:00+08:00');
+    final now = DateTime.now().toUtc();
+    var minutes = 0;
+    var open = false;
+    for (final r in rows) {
+      final start = DateTime.parse(r['started_at'] as String);
+      final end = r['ended_at'] == null ? null : DateTime.parse(r['ended_at'] as String);
+      open = open || end == null;
+      minutes += (end ?? now).difference(start).inMinutes;
+    }
+    return OutageSummary(count: rows.length, minutes: minutes, stillOpen: open);
+  }
+
+  @override
   Future<List<BarangayCount>> barangayCounts(DateTime from, DateTime to, ReportData data) async {
     final names = await _barangayNames();
     if (data.isSimulated) {
@@ -192,9 +213,11 @@ class SupabaseReportsSource implements ReportsSource {
     DateTime? to,
     required bool simulated,
     String format = 'csv',
+    Map<String, Object?> filters = const {},
   }) => _client.from('report_exports').insert({
         'report_type': reportType,
         'file_format': format,
+        'filters': filters,
         'date_from': from == null ? null : _day(from),
         'date_to': to == null ? null : _day(to),
         'is_simulated': simulated,

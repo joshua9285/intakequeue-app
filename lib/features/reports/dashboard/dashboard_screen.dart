@@ -13,6 +13,7 @@ import '../widgets/report_page.dart';
 import '../widgets/report_document.dart';
 import '../widgets/report_export.dart';
 import 'compare_years.dart';
+import 'pilot_summary.dart';
 import 'station_journey.dart';
 
 /// Dashboard (Fig. 18): patient volume and waiting time, by day, service and station.
@@ -198,6 +199,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
         widget.source.logExport('operational', from: _span.from, to: _span.to, simulated: _data.isSimulated, format: code),
   );
 
+  /// The one-page summary for the whole RHU: the service and station filters do not apply to it.
+  Future<void> _exportPilotSummary() async {
+    final data = _data;
+    final DashboardFigures figures;
+    if (data.isSimulated) {
+      // The figures on screen may be filtered; the summary asks again for all services and stations.
+      figures = await widget.source.simulatedFigures(_span.from, _span.to, data, _stations);
+    } else {
+      figures = DashboardFigures(_visits!, _stations, _span.from, _span.to);
+    }
+    final (noShows, outages) = await (
+      widget.source.noShows(_span.from, _span.to, data),
+      widget.source.outages(_span.from, _span.to, data),
+    ).wait;
+    if (!mounted) return;
+    await exportReport(
+      context,
+      doc: pilotSummary(
+        figures: figures,
+        period: _span.label,
+        dataName: data.name,
+        simulated: data.isSimulated,
+        noShows: noShows,
+        outages: outages,
+      ),
+      fileName: 'intakequeue-pilot-summary-${_span.from.toIso8601String().substring(0, 10)}',
+      format: ExportFormat.pdf,
+      log: (code) => widget.source.logExport(
+        'operational',
+        from: _span.from,
+        to: _span.to,
+        simulated: data.isSimulated,
+        format: code,
+        filters: const {'kind': 'pilot_summary'},
+      ),
+    );
+  }
+
   List<(String, int)> _separate(DashboardFigures f) => [
     ('Skipped or not served', f.unservedSteps),
     ('Left before finishing', f.count('left')),
@@ -222,6 +261,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       actions: [
         TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Refresh')),
         ...exportButtons(enabled: visits != null && _figures.patients != 0, onExport: _export),
+        OutlinedButton.icon(
+          onPressed: visits == null || _figures.patients == 0 ? null : _exportPilotSummary,
+          icon: const Icon(Icons.summarize_outlined),
+          label: const Text('Pilot summary (PDF)'),
+        ),
       ],
       filters: [
         PeriodFilter(span: _span, onChanged: _show, years: {for (final m in _months) m.year}.toList()),

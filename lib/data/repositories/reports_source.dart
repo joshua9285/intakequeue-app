@@ -34,6 +34,9 @@ abstract class ReportsSource {
   /// Booked patients who did not come, or null for simulated data.
   Future<int?> noShows(DateTime from, DateTime to, ReportData data);
 
+  /// Outages that began in the period, or null for simulated data (it has none).
+  Future<OutageSummary?> outages(DateTime from, DateTime to, ReportData data);
+
   /// Patients per barangay and service availed.
   Future<List<BarangayCount>> barangayCounts(DateTime from, DateTime to, ReportData data);
 
@@ -46,5 +49,6 @@ abstract class ReportsSource {
     DateTime? to,
     required bool simulated,
     String format = 'csv',
+    Map<String, Object?> filters = const {},
   });
 }
