@@ -33,9 +33,10 @@ drop function public.barangay_service_counts(date, date), private.barangay_servi
 
 create function private.report_visits(p_from date, p_to date, p_sex text default null, p_age_group text default null) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
+declare r jsonb;
 begin
   perform private.check_who(p_sex, p_age_group);
-  return (
+  r := (
     select coalesce(jsonb_agg(jsonb_build_object(
         'date', v.visit_date, 'service_id', v.initial_service_id, 'service', s.name, 'booked', v.visit_source <> 'walk_in', 'status', v.status,
         'emergency', v.is_emergency, 'outage', v.outage_id is not null, 'arrived_at', v.arrived_at,
@@ -49,6 +50,11 @@ begin
      where private.is_staff() and v.visit_date between p_from and p_to and v.status <> 'cancelled'
        and (p_sex is null or p.sex::text = p_sex)
        and (p_age_group is null or private.age_group_of(p.birthdate, v.visit_date) = p_age_group));
+  -- A filtered group smaller than the privacy limit is not sent at all, like a small count on the map.
+  if (p_sex is not null or p_age_group is not null) and jsonb_array_length(r) < coalesce(private.setting_int('small_count_threshold'), 0) then
+    return '[]'::jsonb;
+  end if;
+  return r;
 end $$;
 
 create function private.barangay_service_counts(p_from date, p_to date, p_sex text default null, p_age_group text default null)

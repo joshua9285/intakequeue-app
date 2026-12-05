@@ -378,6 +378,12 @@ test('the reports filter by sex and age group in the database, and a small count
     assert.deepEqual(await cells('F', null), [{ n: 2, is_suppressed: false }]);
     assert.deepEqual(await cells('M', '5-9'), []);
 
+    // The dashboard follows the same limit: a filtered group below it is not sent; everyone always is.
+    assert.equal(await visitsOf(null, null), 3);
+    assert.equal(await visitsOf('F', null), 2);
+    assert.equal(await visitsOf('M', null), 0, 'one man is below the limit of 2');
+    assert.equal(await visitsOf(null, '60+'), 0);
+
     // The age is the age on the day of the visit, in the five bands of the simulated datasets.
     const band = async (birth) => (await run('owner', `select private.age_group_of($1::date, '2026-06-15') b`, [birth]))[0].b;
     assert.deepEqual([await band('2026-06-15'), await band('2022-06-16'), await band('2021-06-15'), await band('2016-06-16'), await band('2016-06-15'),
@@ -387,7 +393,7 @@ test('the reports filter by sex and age group in the database, and a small count
     // Nothing else changes in what is sent, and a wrong value is refused instead of showing everyone.
     await assert.rejects(visitsOf('X', null), says('Unknown sex filter'));
     await assert.rejects(visitsOf(null, 'old'), says('Unknown age group'));
-    assert.deepEqual(Object.keys((await run('nurse', `select report_visits(private.rhu_today(), private.rhu_today(), 'M', null) as r`))[0].r[0]).sort(),
+    assert.deepEqual(Object.keys((await run('nurse', `select report_visits(private.rhu_today(), private.rhu_today(), 'F', null) as r`))[0].r[0]).sort(),
       ['arrived_at', 'booked', 'date', 'emergency', 'outage', 'service', 'service_id', 'status', 'steps', 'total']);
   });
 });

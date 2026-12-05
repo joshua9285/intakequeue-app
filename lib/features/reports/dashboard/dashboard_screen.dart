@@ -350,7 +350,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ReportMessage(
           icon: Icons.event_busy_outlined,
           title: 'No records for this period',
-          message: '${_span.label}. Change the filters, or look further back.',
+          message: _who.isEveryone || _data.isSimulated
+              ? '${_span.label}. Change the filters, or look further back.'
+              : '${_span.label}. There may be no such patients, or too few to show without identifying anyone. Try a longer period or All ages.',
           action: _span.period == Period.quarter || _data.isSimulated
               ? null
               : FilledButton(
