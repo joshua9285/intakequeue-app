@@ -151,10 +151,11 @@ void main() {
     expect(find.text('Needs attention'), findsOneWidget);
     expect(find.text('Possible duplicate patient records'), findsOneWidget);
     expect(find.text('Simulated datasets'), findsWidgets);
-    expect(find.text('Audit log'), findsWidgets);
-    // The side menu lists the admin pages, so home does not repeat them; Records shortcuts stay.
+    // The side menu lists every page, so home repeats none of them: the Records pages are one tap away under
+    // Records at the left, and the two with work waiting are also in Needs attention.
     expect(find.text('Admin pages'), findsNothing);
-    expect(find.text('Records'), findsWidgets);
+    expect(find.text('Audit log'), findsNothing);
+    expect(find.text('Records'), findsOneWidget);
   });
 
   testWidgets('on a phone, where the menu is a drawer, Admin home links to every admin page', (t) async {
@@ -162,6 +163,7 @@ void main() {
     t.view.physicalSize = const Size(400, 2400);
     await t.pumpAndSettle();
     expect(find.text('Admin pages'), findsOneWidget);
+    expect(find.text('Audit log'), findsOneWidget);
   });
 
   testWidgets('bookings marked Please reschedule: home counts upcoming ones and Schedules lists them', (t) async {

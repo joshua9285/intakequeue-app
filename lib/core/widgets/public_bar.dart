@@ -13,17 +13,17 @@ import 'menu_sheet.dart';
 /// Top bar of every public page: the logo on the left; the pages, display settings and log in on the right.
 /// On a phone the pages are behind one button that says Menu.
 class PublicBar extends StatelessWidget implements PreferredSizeWidget {
-  const PublicBar({super.key, this.onHome, this.logIn = true, this.onLanding = false});
-
-  /// What Home does when the page is already the home page.
-  final VoidCallback? onHome;
+  const PublicBar({super.key, this.logIn = true, this.onLanding = false, this.onDisplay = false});
 
   /// The log in button. Off on the queue display, which is often a TV in the waiting area.
   final bool logIn;
 
-  /// The landing page already has the log in buttons and a link to the full queue display in its body,
-  /// so the bar leaves those two out there.
+  /// The landing page already has the log in buttons and a link to the full queue display in its body, and its
+  /// back to top button does what Home would, so the bar leaves those three out there.
   final bool onLanding;
+
+  /// On the queue display itself, a link to the queue display would only open the same page.
+  final bool onDisplay;
 
   @override
   Size get preferredSize => const Size.fromHeight(72);
@@ -38,13 +38,14 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
     final scheme = Theme.of(context).colorScheme;
     final session = SessionScope.maybeOf(context)?.snapshot;
     final loggedIn = session != null && session.isLoggedIn;
-    final home = onHome ?? () => context.go(Routes.landing);
+    void home() => context.go(Routes.landing);
     final (String, IconData, String) enter = loggedIn
         ? ('My page', Icons.person_outline, homeFor(session))
         : ('Log in', Icons.login, Routes.login);
     // Someone already signed in still needs the way back to their own page.
     final showEnter = logIn && (loggedIn || !onLanding);
-    final showDisplay = !onLanding;
+    final showHome = !onLanding;
+    final showDisplay = !onLanding && !onDisplay;
 
     Widget item(String label, VoidCallback onPressed) => TextButton(
       style: TextButton.styleFrom(foregroundColor: scheme.onSurface),
@@ -59,7 +60,7 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
       title: const AppLogo(),
       actions: [
         if (wide) ...[
-          item('Home', home),
+          if (showHome) item('Home', home),
           if (showDisplay) item('Queue Display', () => context.go(Routes.display)),
           item('Help', () => context.go(Routes.help)),
           // The pages, then the settings for this screen.
@@ -85,7 +86,7 @@ class PublicBar extends StatelessWidget implements PreferredSizeWidget {
         ] else
           MenuButton(
             entries: [
-              MenuEntry('Home', Icons.home_outlined, home),
+              if (showHome) MenuEntry('Home', Icons.home_outlined, home),
               if (showDisplay) MenuEntry('Queue Display', Icons.tv_outlined, () => context.go(Routes.display)),
               MenuEntry('Help', Icons.help_outline, () => context.go(Routes.help)),
               if (showEnter) MenuEntry(enter.$1, enter.$2, () => context.go(enter.$3)),

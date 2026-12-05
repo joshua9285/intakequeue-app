@@ -16,11 +16,11 @@ import 'waiting_counts.dart';
 
 /// Every staff menu entry. Items the user's role cannot open are hidden (role_guard.canOpen).
 /// Each label is also the title of its page, and Admin home links use the same label and icon.
+/// Check in and Walk-in are not listed: they are the main buttons on Front desk, and their pages light up
+/// Front desk in the menu (the longest matching route), so the Queue list stays short.
 const staffNavItems = [
   NavItem('Station queues', Icons.how_to_reg_outlined, Routes.staff, group: 'Queue'),
   NavItem('Front desk', Icons.desk_outlined, Routes.desk, group: 'Queue'),
-  NavItem('Check in', Icons.qr_code_2_outlined, Routes.deskCheckIn, group: 'Queue'),
-  NavItem('Walk-in', Icons.directions_walk_outlined, Routes.deskWalkIn, group: 'Queue'),
   NavItem('Exceptions', Icons.report_problem_outlined, Routes.exceptions, group: 'Queue'),
   NavItem('Corrections', Icons.edit_note_outlined, Routes.corrections, group: 'Queue'),
   NavItem('Outage log', Icons.wifi_off_outlined, Routes.outage, group: 'Queue'),

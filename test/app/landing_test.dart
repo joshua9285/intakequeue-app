@@ -69,21 +69,32 @@ void main() {
     Finder inBar(String label) => find.descendant(of: find.byType(PublicBar), matching: find.text(label));
     expect(inBar('Queue Display'), findsNothing);
     expect(inBar('Log in'), findsNothing);
-    final home = t.getCenter(inBar('Home')).dx;
+    // The back to top button does what Home would here.
+    expect(inBar('Home'), findsNothing);
     final help = t.getCenter(inBar('Help')).dx;
     // The language switch is always in view, with the text size beside it.
     final language = t.getCenter(inBar('Filipino')).dx;
     final settings = t.getCenter(inBar('Text size')).dx;
-    expect(home > 683 && home < help && help < language && language < settings, isTrue);
+    expect(help > 683 && help < language && language < settings, isTrue);
 
     await t.tap(inBar('Help'));
     await t.pumpAndSettle();
-    // Away from the landing page the bar has the queue display and log in again.
+    // Away from the landing page the bar has Home, the queue display and log in again.
     expect(inBar('Queue Display'), findsOneWidget);
     expect(inBar('Log in'), findsOneWidget);
     await t.tap(inBar('Home'));
     await t.pumpAndSettle();
     expect(find.text('For patients'), findsOneWidget);
+  });
+
+  testWidgets('on a phone the bar has Help itself, not a menu holding only Help', (t) async {
+    await openLanding(t, const Size(390, 760));
+    Finder inBar(String label) => find.descendant(of: find.byType(PublicBar), matching: find.text(label));
+    expect(inBar('Menu'), findsNothing);
+    await t.tap(inBar('Help'));
+    await t.pumpAndSettle();
+    // Away from the landing page there is more than one way to go, so the menu is back.
+    expect(inBar('Menu'), findsOneWidget);
   });
 
   testWidgets('the footer has the ways in and the privacy line', (t) async {

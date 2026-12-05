@@ -38,7 +38,7 @@ migrations. Nobody has yet used the app logged in against the hosted project. Th
 - [ ] `/` loads. Two doors (patient, staff). No console errors (press F12, Console).
 - [ ] `/display` says **Live** (not "Sample numbers"). Stations are in RHU order: Vital Signs, PhilHealth check, Consultation, Pharmacy.
 - [ ] The display shows queue numbers only. Open F12 > Network and read the `queue_board` response: **no names, no ids of people**.
-- [ ] Light and dark both readable on `/display`. "One station" opens one station.
+- [ ] Light and dark both readable on `/display`. On a computer or TV screen, "One station" opens one station (a phone shows the board without the screen setup buttons).
 - [ ] `/patient`, `/staff`, `/admin`, `/reports` while logged out go to a login page.
 - [ ] The staff login page does not show a way to see whether an account exists.
 - [ ] **Help** (`/help`, also the Help button in the top bar): opens logged out and logged in. Opening hours and services match what the admin entered (only confirmed services are listed). Switch off the internet: the questions still show.

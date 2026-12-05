@@ -132,6 +132,7 @@ GoRouter buildRouter(
             child: _Plain(
               bar: !BoardDisplayScreen.fullScreen(context),
               logIn: false,
+              onDisplay: true,
               child: BoardDisplayScreen(source: display),
             ),
           ),
@@ -257,16 +258,19 @@ GoRouter buildRouter(
 
 /// A bare page (no menu) for screens that are not inside a section frame.
 class _Plain extends StatelessWidget {
-  const _Plain({required this.child, this.bar = false, this.logIn = true});
+  const _Plain({required this.child, this.bar = false, this.logIn = true, this.onDisplay = false});
   final Widget child;
 
   /// The waiting-area TV has no bar.
   final bool bar;
   final bool logIn;
 
+  /// The page is the queue display, so the bar does not link to it.
+  final bool onDisplay;
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: bar ? PublicBar(logIn: logIn) : null,
+    appBar: bar ? PublicBar(logIn: logIn, onDisplay: onDisplay) : null,
     body: SafeArea(
       child: bar
           ? Column(

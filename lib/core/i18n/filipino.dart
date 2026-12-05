@@ -421,6 +421,11 @@ const filipino = <String, String>{
       'Itago ang pangunahing impormasyon para sa iyo at sa iyong pamilya.',
   'Open only the records your role allows.': 'Buksan lamang ang mga talaang pinapayagan ng iyong tungkulin.',
   'One system, two sides': 'Isang sistema, dalawang panig',
+  'Patient site': 'Site ng pasyente',
+  'Admin and staff site': 'Site ng admin at staff',
+  'Log in with a patient account.': 'Mag-log in gamit ang account ng pasyente.',
+  'For RHU staff, after an admin approves the account.':
+      'Para sa staff ng RHU, matapos aprubahan ng admin ang account.',
   'Patients and staff work from the same records, so both sides agree.':
       'Iisang talaan ang gamit ng mga pasyente at staff, kaya magkatugma ang dalawang panig.',
   'What if I have no phone or account?': 'Paano kung wala akong telepono o account?',

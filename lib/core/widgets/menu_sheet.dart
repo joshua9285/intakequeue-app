@@ -15,14 +15,23 @@ class MenuEntry {
 }
 
 /// "Menu" in the top bar of a phone: a word, not only three lines. Opens the rest of the pages from the bottom,
-/// where the thumb is.
+/// where the thumb is. With only one entry there is nothing to choose from, so the entry is the button itself.
 class MenuButton extends StatelessWidget {
   const MenuButton({super.key, required this.entries});
 
   final List<MenuEntry> entries;
 
   @override
-  Widget build(BuildContext context) => TextButton.icon(
+  Widget build(BuildContext context) => entries.length == 1
+      ? TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
+          onPressed: entries.single.onTap,
+          icon: Icon(entries.single.icon),
+          label: Text(context.tr(entries.single.label)),
+        )
+      : _menu(context);
+
+  Widget _menu(BuildContext context) => TextButton.icon(
     style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
     onPressed: () async {
       // The menu speaks the language of its page.

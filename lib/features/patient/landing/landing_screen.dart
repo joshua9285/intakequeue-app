@@ -73,7 +73,7 @@ class _LandingScreenState extends State<LandingScreen> {
     final scheme = Theme.of(context).colorScheme;
     final hero = scheme.brightness == Brightness.dark ? Palette.night : Palette.line;
     return Scaffold(
-      appBar: PublicBar(onHome: _toTop, onLanding: true),
+      appBar: const PublicBar(onLanding: true),
       floatingActionButtonAnimator: MediaQuery.disableAnimationsOf(context)
           ? FloatingActionButtonAnimator.noAnimation
           : null,
@@ -310,9 +310,18 @@ class _Door extends StatelessWidget {
   }
 }
 
-/// The two modules and the two sites in one system (Objectives 1 to 3).
+/// The two modules and the two sites in one system (Objectives 1 to 3). Each side carries its own name, icon and
+/// who may use it, the same icons as the two ways in at the top, so the patient site and the admin and staff site
+/// read as separate doors to one set of records.
 class _TwoSides extends StatelessWidget {
   const _TwoSides();
+
+  static const _patient = (Icons.person_outline, 'Patient site', 'Log in with a patient account.');
+  static const _staff = (
+    Icons.badge_outlined,
+    'Admin and staff site',
+    'For RHU staff, after an admin approves the account.',
+  );
 
   static const _rows = [
     (
@@ -334,13 +343,24 @@ class _TwoSides extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final line = Divider(color: scheme.outlineVariant, height: 1, thickness: 1);
-    final label = text.titleMedium?.copyWith(color: scheme.secondary);
+    final soft = text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
 
-    Widget side(String who, String what) => Column(
+    /// A side's icon and name; with [who] under it in the heading row of the wide table.
+    Widget sideName((IconData, String, String) side, {required TextStyle? style, bool who = false}) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(context.tr(who), style: label),
-        Text(context.tr(what), style: text.bodyLarge),
+        Semantics(
+          header: who,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(child: Icon(side.$1, size: 22, color: scheme.secondary)),
+              const SizedBox(width: 8),
+              Flexible(child: Text(context.tr(side.$2), style: style?.copyWith(color: scheme.secondary))),
+            ],
+          ),
+        ),
+        if (who) ...[const SizedBox(height: 4), Text(context.tr(side.$3), style: soft)],
       ],
     );
     Widget columns(Widget a, Widget b, Widget c) => Row(
@@ -362,36 +382,38 @@ class _TwoSides extends StatelessWidget {
         Text(context.tr('Patients and staff work from the same records, so both sides agree.'), style: text.bodyLarge),
         const SizedBox(height: 24),
         if (wide) ...[
-          // The table's own headings; on a phone each answer carries its heading instead.
+          // A table: the modules down the side, one column per site.
           columns(
             const SizedBox(),
-            Text(context.tr('Patient'), style: label),
-            Text(context.tr('Admin / Staff'), style: label),
+            sideName(_patient, style: text.titleLarge, who: true),
+            sideName(_staff, style: text.titleLarge, who: true),
           ),
-          const SizedBox(height: 12),
-        ],
-        for (final (name, patient, staff) in _rows) ...[
-          line,
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: wide
-                ? columns(
-                    Text(context.tr(name), style: text.titleLarge),
-                    Text(context.tr(patient), style: text.bodyLarge),
-                    Text(context.tr(staff), style: text.bodyLarge),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(context.tr(name), style: text.titleLarge),
-                      const SizedBox(height: 10),
-                      side('Patient', patient),
-                      const SizedBox(height: 10),
-                      side('Admin / Staff', staff),
-                    ],
-                  ),
-          ),
-        ],
+          const SizedBox(height: 16),
+          for (final (name, patient, staff) in _rows) ...[
+            line,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: columns(
+                Text(context.tr(name), style: text.titleLarge),
+                Text(context.tr(patient), style: text.bodyLarge),
+                Text(context.tr(staff), style: text.bodyLarge),
+              ),
+            ),
+          ],
+        ] else
+          // On a phone, one site after the other, each named once with what it does in each module.
+          for (final (i, side) in [_patient, _staff].indexed) ...[
+            if (i > 0) const SizedBox(height: 28),
+            sideName(side, style: text.titleLarge, who: true),
+            for (final row in _rows) ...[
+              const SizedBox(height: 14),
+              line,
+              const SizedBox(height: 14),
+              Text(context.tr(row.$1), style: text.titleMedium),
+              const SizedBox(height: 2),
+              Text(context.tr(i == 0 ? row.$2 : row.$3), style: text.bodyLarge),
+            ],
+          ],
       ],
     );
   }
