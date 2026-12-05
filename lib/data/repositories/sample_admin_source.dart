@@ -16,7 +16,18 @@ class SampleAdminSource implements AdminSource {
   final calls = <(String, DbRow)>[];
 
   @override
-  Future<void> rpc(String name, DbRow params) async => calls.add((name, params));
+  Future<void> rpc(String name, DbRow params) async {
+    calls.add((name, params));
+    // The one call whose result a screen shows right away: the booking is marked called, as the database does.
+    if (name == 'record_reschedule_call') {
+      for (final a in _tables['appointments'] ?? const <DbRow>[]) {
+        if (a['id'] == params['p_appointment_id']) {
+          a['reschedule_called_at'] = DateTime.now().toUtc().toIso8601String();
+          a['reschedule_called_by'] = userId;
+        }
+      }
+    }
+  }
 
   @override
   Future<List<DbRow>> rows(
@@ -27,14 +38,24 @@ class SampleAdminSource implements AdminSource {
     DbRow equals = const {},
     (String, List<Object>)? oneOf,
     (List<String>, String)? search,
+    (String, Object?, Object?)? between,
   }) async {
+    // Dates and timestamps are ISO text here, so comparing the text compares the moments.
+    bool inRange(DbRow r) {
+      if (between == null) return true;
+      final (column, from, to) = between;
+      final v = '${r[column]}';
+      return (from == null || v.compareTo('$from') >= 0) && (to == null || v.compareTo('$to') < 0);
+    }
+
     var list = [
       for (final r in _tables[table] ?? const <DbRow>[])
-        if (equals.entries.every((e) => r[e.key] == e.value) &&
+        if (inRange(r) &&
+            equals.entries.every((e) => r[e.key] == e.value) &&
             (oneOf == null || oneOf.$2.contains(r[oneOf.$1])) &&
             (search == null ||
-                search.$2.trim().isEmpty ||
-                search.$1.any((c) => '${r[c] ?? ''}'.toLowerCase().contains(search.$2.trim().toLowerCase()))))
+                searchWords(search.$2)
+                    .every((w) => search.$1.any((c) => '${r[c] ?? ''}'.toLowerCase().contains(w.toLowerCase())))))
           DbRow.from(r),
     ];
     for (final c in orderBy.reversed) {
@@ -47,10 +68,14 @@ class SampleAdminSource implements AdminSource {
   @override
   Future<void> insert(String table, DbRow values) async => (_tables[table] ??= []).add(DbRow.from(values));
 
+  /// The next free number id of [table], as the database would give it.
+  int _nextId(String table) =>
+      1 + (_tables[table] ?? const <DbRow>[]).map((r) => r['id']).whereType<int>().fold(0, (a, b) => a > b ? a : b);
+
   @override
   Future<DbRow> insertReturning(String table, DbRow values) async {
     final row = DbRow.from(values);
-    row.putIfAbsent('id', () => (_tables[table]?.length ?? 0) + 1);
+    row.putIfAbsent('id', () => _nextId(table));
     (_tables[table] ??= []).add(row);
     return DbRow.from(row);
   }
@@ -58,7 +83,9 @@ class SampleAdminSource implements AdminSource {
   @override
   Future<void> insertAll(String table, List<DbRow> values) async {
     for (final v in values) {
-      (_tables[table] ??= []).add(DbRow.from(v));
+      final row = DbRow.from(v);
+      row.putIfAbsent('id', () => _nextId(table));
+      (_tables[table] ??= []).add(row);
     }
   }
 
@@ -70,7 +97,24 @@ class SampleAdminSource implements AdminSource {
   }
 
   @override
-  Future<void> delete(String table, DbRow key) async => _tables[table]?.remove(_find(table, key));
+  Future<void> delete(String table, DbRow key) async {
+    final row = _find(table, key);
+    if (row == null) throw const AdminException('Nothing was deleted. Reload the page; it may be gone already.');
+    // As in the database: a schedule takes its slots with it, and a slot with bookings stays.
+    final slots = switch (table) {
+      'schedule_slots' => [row],
+      'service_schedules' => [
+        for (final s in _tables['schedule_slots'] ?? const <DbRow>[])
+          if (s['schedule_id'] == row['id']) s,
+      ],
+      _ => const <DbRow>[],
+    };
+    final booked = (_tables['appointments'] ?? const <DbRow>[]).any((a) => slots.any((s) => s['id'] == a['slot_id']));
+    if (booked) throw AdminException(explainWrite('23503', 'violates constraint "appointments_slot_id_fkey"'));
+    _tables['schedule_slots']?.removeWhere(slots.contains);
+    _tables['slot_overrides']?.removeWhere((o) => slots.any((s) => s['id'] == o['slot_id']));
+    _tables[table]!.remove(row);
+  }
 
   /// Always the same made-up password, so tests can look for it.
   @override
@@ -239,12 +283,22 @@ Map<String, List<DbRow>> _sample() => {
       'requested_by_relationship': 'Self',
       'requested_at': '2026-11-30T03:00:00Z',
     },
+    {
+      'id': 2,
+      'patient_id': 2,
+      'request_type': 'erase_data',
+      'status': 'identity_verified',
+      'requested_by_name': 'Sample Cruz',
+      'requested_by_relationship': 'Parent',
+      'requested_at': '2026-12-01T05:00:00Z',
+      'notes': 'Identity checked: PhilHealth ID.',
+    },
   ],
   'audit_logs': [
     {
       'id': 1,
       'occurred_at': '2026-12-01T01:30:00Z',
-      'actor_user_id': 'u-admin',
+      'actor_user_id': 'sample-admin',
       'actor_role': 'admin',
       'action': 'update',
       'table_name': 'system_settings',
@@ -276,10 +330,33 @@ Map<String, List<DbRow>> _sample() => {
     },
   ],
   'staff_profiles': [
-    {'user_id': 'u-admin', 'full_name': 'Sample Admin', 'can_enter_diagnosis': false},
-    {'user_id': 'u-doc', 'full_name': 'Sample Doctor', 'can_enter_diagnosis': true},
+    _staff('sample-admin', 'Sample Admin', 'Administrative officer', 'admin', 'approved', '2026-11-01T00:00:00Z'),
+    _staff('u-doc', 'Sample Doctor', 'Municipal health officer', 'health_staff', 'approved', '2026-11-02T00:00:00Z'),
+    _staff('u-desk', 'Sample Clerk', 'Front desk clerk', 'front_desk', 'approved', '2026-11-03T00:00:00Z'),
+    _staff('u-old', 'Sample Midwife', 'Midwife', 'health_staff', 'approved', '2026-11-04T00:00:00Z'),
+    _staff('u-new', 'Sample Nurse', 'Public health nurse', null, 'pending', '2026-12-01T00:00:00Z'),
+    _staff('u-rej', 'Sample Aide', 'Barangay health worker', null, 'rejected', '2026-11-25T00:00:00Z'),
   ],
-  'appointments': <DbRow>[],
+  'user_profiles': [
+    _login('sample-admin', 'sample.admin'),
+    _login('u-doc', 'sample.doctor'),
+    _login('u-desk', 'sample.clerk'),
+    _login('u-old', 'sample.midwife', active: false),
+    _login('u-new', 'sample.nurse'),
+    _login('u-rej', 'sample.aide'),
+  ],
+  'staff_station_assignments': [
+    {'id': 1, 'staff_id': 'u-doc', 'station_id': 'ST3', 'ended_at': null},
+  ],
+  // Two upcoming bookings marked Please reschedule; a past one and a cancelled one that need nothing.
+  'appointments': [
+    _booking(1, 3, 'SV01', 2, '08:00:00', reschedule: 'No doctor that morning'),
+    _booking(2, 1, 'SV03', 5, '09:00:00', reschedule: 'Schedule changed by the RHU'),
+    _booking(3, 2, 'SV01', -3, '08:00:00', reschedule: 'Holiday'),
+    _booking(4, 2, 'SV01', 4, '10:00:00', status: 'cancelled', reschedule: 'Holiday'),
+    // Next Monday, the day of its weekly schedule, so it is a booking no schedule change has touched yet.
+    _booking(5, 1, 'SV01', _daysToMonday(), '08:00:00'),
+  ],
   'simulated_datasets': [
     {
       'id': 1,
@@ -292,10 +369,12 @@ Map<String, List<DbRow>> _sample() => {
   ],
   'simulated_weekly_counts': <DbRow>[],
   'system_settings': [
+    // The same five as supabase/samples/1_setup.sql. Whether a diagnosis is needed is set per service.
     _setting('booking_window_days', 30, 'How many days ahead a patient may book.'),
+    _setting('late_grace_minutes', 15, 'Minutes a late patient still keeps the booked place.'),
     _setting('no_show_cutoff_minutes', 30, 'Minutes after the slot start when a booking counts as a no-show.'),
     _setting('recall_limit', 3, 'How many times a patient is recalled before being skipped.'),
-    _setting('require_diagnosis_at_consult', true, 'Consultation cannot be completed without a diagnosis category.'),
+    _setting('small_count_threshold', 0, 'Report counts below this number are hidden; 0 hides nothing.'),
   ],
 };
 
@@ -334,6 +413,39 @@ DbRow _setting(String key, Object value, String description) => {
   'status': 'to_confirm',
 };
 
+/// Days from today (Philippine time) to the next Monday, 1 to 7.
+int _daysToMonday() {
+  final today = DateTime.now().toUtc().add(const Duration(hours: 8)).weekday;
+  return 8 - today;
+}
+
+/// A date [days] from today in Philippine time, as YYYY-MM-DD, so the sample bookings never go stale.
+String _inDays(int days) {
+  final t = DateTime.now().toUtc().add(Duration(hours: 8, days: days));
+  return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+}
+
+DbRow _booking(
+  int id,
+  int patient,
+  String service,
+  int days,
+  String startsAt, {
+  String status = 'booked',
+  String? reschedule,
+}) => {
+  'id': id,
+  'reference_no': 'IQ-${(100 + id).toString().padLeft(6, '0')}',
+  'patient_id': patient,
+  'service_id': service,
+  'slot_id': 1,
+  'appointment_date': _inDays(days),
+  'starts_at': startsAt,
+  'status': status,
+  'needs_reschedule': reschedule != null,
+  'needs_reschedule_reason': reschedule,
+};
+
 DbRow _patient(int id, String no, String note, String first, String last, String born, String barangay) => {
   'id': id,
   'patient_no': no,
@@ -348,4 +460,22 @@ DbRow _patient(int id, String no, String note, String first, String last, String
   'guardian_name': null,
   'merged_into_patient_id': null,
   'anonymized_at': null,
+};
+
+DbRow _staff(String id, String name, String position, String? role, String status, String created) => {
+  'user_id': id,
+  'full_name': name,
+  'requested_position': position,
+  'role': role,
+  'approval_status': status,
+  'can_enter_diagnosis': role == 'health_staff',
+  'created_at': created,
+};
+
+DbRow _login(String id, String username, {bool active = true}) => {
+  'user_id': id,
+  'username': username,
+  'is_active': active,
+  'deactivated_at': active ? null : '2026-11-20T00:00:00Z',
+  'deactivation_reason': active ? null : 'Moved to another RHU',
 };

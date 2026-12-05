@@ -25,7 +25,10 @@ abstract class AdminSource {
 
   /// Rows of [table], ordered by the given columns. Optional narrowing:
   /// [equals] keeps rows whose columns have those values, [oneOf] keeps rows whose column is in a list,
-  /// [search] keeps rows where any of the columns contains the text, [limit] caps the number of rows.
+  /// [search] keeps rows where each typed word is in at least one of the columns, so "Juan Cruz" finds a first
+  /// name Juan with a last name Cruz; [limit] caps the number of rows.
+  /// [between] keeps rows whose column is from the first value (included) up to the second (left out);
+  /// either end may be null for an open range, e.g. audit entries from one date to another.
   Future<List<DbRow>> rows(
     String table, {
     List<String> orderBy = const [],
@@ -34,6 +37,7 @@ abstract class AdminSource {
     DbRow equals = const {},
     (String, List<Object>)? oneOf,
     (List<String>, String)? search,
+    (String, Object?, Object?)? between,
   });
 
   /// Calls a `public` database function, such as `complete_privacy_request`.
@@ -78,16 +82,24 @@ class SupabaseAdminSource implements AdminSource {
     DbRow equals = const {},
     (String, List<Object>)? oneOf,
     (List<String>, String)? search,
-  }) => _run(() async {
+    (String, Object?, Object?)? between,
+  }) => _run(reading: true, () async {
     var filter = _client.from(table).select();
     for (final e in equals.entries) {
       filter = filter.eq(e.key, e.value as Object);
     }
+    if (between != null) {
+      final (column, from, to) = between;
+      if (from != null) filter = filter.gte(column, from);
+      if (to != null) filter = filter.lt(column, to);
+    }
     if (oneOf != null) filter = filter.inFilter(oneOf.$1, oneOf.$2);
-    if (search != null && search.$2.trim().isNotEmpty) {
-      // Characters that mean something inside a PostgREST filter are dropped from the search text.
-      final text = search.$2.trim().replaceAll(RegExp(r'[%,()*]'), ' ');
-      filter = filter.or([for (final c in search.$1) '$c.ilike.%$text%'].join(','));
+    if (search != null) {
+      final words = searchWords(search.$2);
+      // One "or" per word, all of them required: every word must be in some column.
+      String anyColumn(String w) => [for (final c in search.$1) '$c.ilike.%$w%'].join(',');
+      if (words.length == 1) filter = filter.or(anyColumn(words.single));
+      if (words.length > 1) filter = filter.or('and(${[for (final w in words) 'or(${anyColumn(w)})'].join(',')})');
     }
     PostgrestTransformBuilder<PostgrestList> ordered = filter;
     for (final c in orderBy) {
@@ -123,7 +135,11 @@ class SupabaseAdminSource implements AdminSource {
     }
     // select() makes a row that RLS hid show up as an error instead of "saved".
     final changed = await query.select();
-    if (changed.isEmpty) throw const AdminException('Nothing was changed. Is this account an admin?');
+    if (changed.isEmpty) {
+      throw const AdminException(
+        'Not saved: this record was not found. Someone may have changed or removed it. Reload the page to see it now.',
+      );
+    }
   });
 
   @override
@@ -132,7 +148,9 @@ class SupabaseAdminSource implements AdminSource {
     for (final e in key.entries) {
       query = query.eq(e.key, e.value as Object);
     }
-    await query;
+    // As with update: a row that RLS hid, or that is already gone, is an error, not "deleted".
+    final removed = await query.select();
+    if (removed.isEmpty) throw const AdminException('Nothing was deleted. Reload the page; it may be gone already.');
   });
 
   @override
@@ -148,30 +166,81 @@ class SupabaseAdminSource implements AdminSource {
         _ => 'A temporary password could not be made right now. Please try again.',
       });
     } catch (_) {
-      throw const AdminException('A temporary password could not be made. Check your internet connection and try again.');
+      throw const AdminException(
+        'A temporary password could not be made. Check your internet connection and try again.',
+      );
     }
   }
 
-  Future<T> _run<T>(Future<T> Function() action) async {
+  /// Runs one database call and turns any failure into plain words. [reading] picks the wording:
+  /// opening a page that fails must not say a change was not saved.
+  Future<T> _run<T>(Future<T> Function() action, {bool reading = false}) async {
     try {
       return await action();
     } on AdminException {
       rethrow;
     } on PostgrestException catch (e) {
-      throw AdminException(_explain(e));
+      throw AdminException(reading ? _explainRead(e) : explainWrite(e.code, e.message));
     } catch (_) {
-      throw const AdminException('The change could not be saved. Check your internet connection and try again.');
+      throw AdminException(
+        reading
+            ? 'This could not be loaded. Check your internet connection and try again.'
+            : 'The change could not be saved. Check your internet connection and try again.',
+      );
     }
   }
 
-  /// Plain words for the errors an admin can actually cause.
-  String _explain(PostgrestException e) => switch (e.code) {
+  String _explainRead(PostgrestException e) => switch (e.code) {
+    '42501' => 'This account is not allowed to see this. Only an admin can.',
+    _ => 'This could not be loaded. Please try again.',
+  };
+}
+
+/// Plain words for the save errors an admin can actually cause, from the Postgres error [code] and [message].
+/// A rule the database names (a unique or check constraint) gets its own sentence; a sentence the database
+/// raises on purpose, like "That time slot is full", is shown as it is.
+String explainWrite(String? code, String message) {
+  final rule = RegExp(r'constraint "([^"]+)"').firstMatch(message)?.group(1) ?? '';
+  for (final (part, words) in _ruleWords) {
+    if (rule.contains(part)) return words;
+  }
+  return switch (code) {
     '23505' => 'That code or name is already used. Choose a different one.',
     '23503' => 'It is still used by other records. Deactivate it instead of deleting it.',
-    '23514' => 'One of the values is not allowed. Check the numbers and times.',
+    // A named check the list above does not know: general words.
+    '23514' when rule.isNotEmpty => 'One of the values is not allowed. Check the numbers, dates and times.',
+    // The database's own sentences, e.g. "That time slot is full" or "This record is already linked".
+    '23514' || 'P0001' => message,
     '42501' => 'This account is not allowed to change that. Only an admin can.',
-    // The database's own sentences, e.g. when a record is already linked.
-    'P0001' => e.message,
     _ => 'The change could not be saved. Please try again.',
   };
 }
+
+/// The words of a search, without the characters that mean something inside a PostgREST filter.
+List<String> searchWords(String text) =>
+    text.replaceAll(RegExp(r'[%,()*.:]'), ' ').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+
+/// Postgres names unnamed rules after the table and columns, e.g. "service_stations_service_id_step_order_key",
+/// and table-wide checks "<table>_check", "<table>_check1" in the order the migration lists them
+/// (checked against the hosted database). Longer names come first, since the match is by containment.
+/// The forms check most of these first; these sentences are for what slips past (another admin saving at once).
+const _ruleWords = [
+  ('service_stations_service_id_step_order', 'This service already has a step with that number.'),
+  ('services_queue_prefix', 'That queue letter is already used by another service. Choose a different one.'),
+  ('patients_contact_format', 'Use a mobile number like 09171234567, or a landline with its area code.'),
+  (
+    'patients_required_fields',
+    'First name, last name, sex, birthdate, barangay and contact number cannot be left empty.',
+  ),
+  ('appointments_slot_id', 'It has bookings, so it cannot be deleted. Edit it and untick Active instead.'),
+  ('schedule_slots_schedule_id_starts_at', 'This schedule already has a slot starting at that time.'),
+  ('calendar_exceptions_exception_date_service_id', 'There is already a holiday or closure on that date for it.'),
+  ('services_check', 'The maximum age cannot be below the minimum age.'),
+  ('service_schedules_check1', 'Effective until cannot be before Effective from.'),
+  ('service_schedules_check', 'Ends at must be after Starts at.'),
+  ('schedule_slots_check', 'Ends at must be after Starts at.'),
+  ('rhu_hours_check1', 'Lunch needs both a start and an end, and must end after it starts.'),
+  ('rhu_hours_check', 'An open day needs Opens and Closes, and must close after it opens.'),
+  ('calendar_exceptions_check1', 'Special hours need Opens and Closes, and must close after they open.'),
+  ('calendar_exceptions_check', 'Service suspended needs the service it applies to.'),
+];

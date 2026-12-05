@@ -185,7 +185,7 @@ GoRouter buildRouter(
       // ---------------------------------------------------------- staff, reports, admin
       page(Routes.staffChangePassword, (_) => _Plain(child: ChangePasswordScreen(source: ownPassword))),
       ShellRoute(
-        builder: (context, state, child) => StaffShell(location: state.uri.path, child: child),
+        builder: (context, state, child) => StaffShell(location: state.uri.path, admin: admin, child: child),
         routes: [
           // Mark Joshua: desk and stations
           // "My station" opens the station queue, which has every station one tap away.
@@ -226,11 +226,20 @@ GoRouter buildRouter(
           page(Routes.adminSchedules, (_) => SchedulesScreen(source: admin)),
           page(Routes.adminLists, (_) => ListsScreen(source: admin)),
           page(Routes.adminSettings, (_) => SettingsScreen(source: admin)),
-          page(Routes.adminPatients, (_) => PatientRecordsScreen(source: admin)),
+          // ?no=P-000123 opens that patient; &from=/admin/duplicates adds Back to the page that linked here.
+          page(
+            Routes.adminPatients,
+            (s) => PatientRecordsScreen(
+              source: admin,
+              patientNo: s.uri.queryParameters['no'],
+              backTo: s.uri.queryParameters['from'],
+            ),
+          ),
           page(Routes.adminDuplicates, (_) => DuplicatesScreen(source: admin)),
           page(Routes.adminDataRequests, (_) => DataRequestsScreen(source: admin)),
           page(Routes.adminSimulatedData, (_) => SimulatedDataScreen(source: admin)),
-          page(Routes.adminAuditLog, (_) => AuditLogScreen(source: admin)),
+          // ?no=P-000123 shows the entries of that patient, from Patient records.
+          page(Routes.adminAuditLog, (s) => AuditLogScreen(source: admin, patientNo: s.uri.queryParameters['no'])),
         ],
       ),
     ],

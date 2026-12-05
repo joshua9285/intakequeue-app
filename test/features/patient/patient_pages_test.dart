@@ -283,9 +283,10 @@ void main() {
       await _pickFirstDay(tester);
       expect(find.textContaining('(full)'), findsOneWidget); // 8:00 has no seats left
       await _tap(tester, '9:00 AM to 10:00 AM (3 left)');
-      // The first open day is today only on a weekday (the sample RHU is closed Saturday and Sunday).
-      // A turn to the minute is shown for today only, so on a weekend the picker shows no estimate.
-      if (rhuToday().weekday <= 5) {
+      // The RHU books Monday to Friday, not on holidays. The first open day is today only when today is one of
+      // those, and a turn to the minute is shown for today only; on a weekend or holiday there is no estimate.
+      final today = rhuToday();
+      if ((await SamplePatientPortalSource().catalog()).isOpenDate(today, today)) {
         expect(find.textContaining('Estimated turn: 9:24 AM'), findsOneWidget);
       } else {
         expect(find.textContaining('Estimated turn'), findsNothing);

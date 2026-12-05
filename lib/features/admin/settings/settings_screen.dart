@@ -6,6 +6,7 @@ import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/record_editor.dart';
+import 'setting_rules.dart';
 
 /// Settings (Fig. 16). Owner: Jane Arianne A. Gaela.
 ///
@@ -51,9 +52,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final current = row['setting_value'];
     final isFlag = current is bool;
     final isNumber = current is num;
+    final rule = settingRules[row['setting_key']];
     final saved = await showRecordForm(
       context,
-      title: _readable(row['setting_key']),
+      title: settingTitle(row['setting_key']),
       editing: true,
       initial: {
         'value': isFlag ? (current ? 'yes' : 'no') : (current is String ? current : jsonEncode(current)),
@@ -71,12 +73,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         else
           FieldSpec(
             'value',
-            'Value',
+            rule?.unit ?? 'Value',
             kind: isNumber ? FieldKind.integer : FieldKind.text,
             required: true,
-            min: isNumber ? 0 : null,
-            max: isNumber ? 99999 : null,
-            helper: '${row['description']}',
+            min: isNumber ? (rule?.min ?? 0) : null,
+            max: isNumber ? (rule?.max ?? 99999) : null,
+            helper: rule == null
+                ? '${row['description']}'
+                : '${'${row['description']}'.replaceAll(RegExp(r'\.$'), '')}. From ${rule.min} to ${rule.max}.',
           ),
         const FieldSpec(
           'status',
@@ -86,6 +90,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           choices: confirmationChoices,
         ),
       ],
+      check: (v, _) => _clash('${row['setting_key']}', _number(v['value'])),
       onSave: (v) {
         final raw = v['value'];
         // Keep the type the setting already has: yes/no, a number, or words.
@@ -102,6 +107,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _load();
   }
 
+  /// The value of another setting, as a number, or null when it is not set.
+  num? _valueOf(String key) {
+    final v = _rows?.where((r) => r['setting_key'] == key).firstOrNull?['setting_value'];
+    return v is num ? v : num.tryParse('${v ?? ''}');
+  }
+
+  /// Rules that must fit together. A late patient keeps the booked place for the grace period, and becomes a
+  /// no-show after the cutoff (supabase/migrations/20261204000000_queue_and_booking_gaps.sql), so the grace
+  /// period cannot be longer than the cutoff: the patient would be a no-show while still allowed to be late.
+  (String, String)? _clash(String key, Object? value) {
+    if (value is! num) return null;
+    if (key == 'late_grace_minutes') {
+      final cutoff = _valueOf('no_show_cutoff_minutes');
+      if (cutoff != null && value > cutoff) {
+        return (
+          'value',
+          'Cannot be more than the No-show cutoff ($cutoff minutes), or a late patient becomes a no-show while still within the grace period',
+        );
+      }
+    }
+    if (key == 'no_show_cutoff_minutes') {
+      final grace = _valueOf('late_grace_minutes');
+      if (grace != null && value < grace) {
+        return (
+          'value',
+          'Cannot be less than the Grace period for late patients ($grace minutes), or a late patient becomes a no-show while still within the grace period',
+        );
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final rows = _rows;
@@ -110,7 +147,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return AdminPage(
       source: widget.source,
       title: 'Settings',
-      subtitle: 'RHU rules that stay editable until RHU Luisiana confirms them. Each change is audit-logged.',
+      subtitle: 'The RHU rules the system follows, like how far ahead patients may book. Every change is kept in the Audit log.',
       children: [
         if (_error != null)
           PageError(_error!, onRetry: _load)
@@ -122,45 +159,83 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.info_outline,
           )
         else
-          SectionCard(title: 'Rules', children: [for (final r in rows) _ruleTile(context, r, text, scheme)]),
+          SectionCard(
+            title: 'Rules',
+            children: [
+              RhuConfirmationLine(
+                rows: rows,
+                name: _title,
+                confirmAll: (open) async {
+                  try {
+                    for (final r in open) {
+                      await widget.source.update(
+                        'system_settings',
+                        {'setting_key': r['setting_key']},
+                        {'status': 'confirmed'},
+                      );
+                    }
+                  } finally {
+                    await _load();
+                  }
+                },
+              ),
+              for (final r in rows) _ruleTile(context, r, text, scheme),
+            ],
+          ),
       ],
     );
   }
 }
 
 extension on _SettingsScreenState {
-  /// One rule. The value, status and Edit button sit beside the text on a wide screen and under it on a phone
-  /// or with large text, where a side-by-side tile would run out of room (WCAG 1.4.4).
+  String _title(Map<String, dynamic> r) => settingTitle(r['setting_key']);
+
+  /// One rule. Edit comes first, as in the Actions column of the admin tables, and names the rule for screen
+  /// readers. The value sits on the right on a wide screen, and under the text on a phone or with large text,
+  /// where a side-by-side row would run out of room (WCAG 1.4.4).
   Widget _ruleTile(BuildContext context, Map<String, dynamic> r, TextTheme text, ColorScheme scheme) {
     final stacked = MediaQuery.sizeOf(context).width < 700 || MediaQuery.textScalerOf(context).scale(16) > 20;
-    final controls = Wrap(
-      spacing: 12,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    final edit = Tooltip(
+      message: 'Edit ${_title(r)}',
+      child: TextButton.icon(
+        onPressed: () => _edit(r),
+        icon: const Icon(Icons.edit_outlined, size: 20),
+        label: const Text('Edit'),
+      ),
+    );
+    final value = Text(_withUnit(r['setting_key'], r['setting_value']), style: text.titleMedium);
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(_show(r['setting_value']), style: text.titleMedium),
-        Text(confirmationLabel(r['status']), style: text.bodyMedium),
-        OutlinedButton(onPressed: () => _edit(r), child: const Text('Edit')),
+        Text(_title(r), style: text.titleMedium),
+        Text('${r['description']}', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+        if (stacked) ...[const SizedBox(height: 4), value],
       ],
     );
-    final detail = Text('${r['description']}', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant));
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(_readable(r['setting_key']), style: text.titleMedium),
-      subtitle: stacked
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [detail, const SizedBox(height: 8), controls],
-            )
-          : detail,
-      trailing: stacked ? null : controls,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          edit,
+          const SizedBox(width: 12),
+          // The text keeps a set width, so on a wide screen each value sits beside its rule, in one column,
+          // not at the far edge of the page.
+          if (stacked) Expanded(child: words) else Flexible(child: SizedBox(width: 560, child: words)),
+          if (!stacked) ...[const SizedBox(width: 24), value],
+        ],
+      ),
     );
   }
 }
 
-/// "booking_window_days" -> "Booking window days"
-String _readable(Object? key) {
-  final s = '$key'.replaceAll('_', ' ');
-  return s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+/// "30 days", "3 times"; other values as they are.
+String _withUnit(Object? key, Object? value) {
+  // The report rule says what it does: a bare "0" or "5" means nothing to a reader.
+  if (key == 'small_count_threshold' && value is num) {
+    return value <= 1 ? 'Off: every count shown' : 'Counts under ${_show(value)} hidden';
+  }
+  final word = settingRules[key]?.word ?? '';
+  return value is num && word.isNotEmpty ? '${_show(value)} $word' : _show(value);
 }
 
 String _show(Object? v) => switch (v) {

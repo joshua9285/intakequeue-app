@@ -324,11 +324,14 @@ void main() {
     );
     await t.pumpAndSettle();
     await press(t, 'Approve');
-    await press(t, 'Front desk');
+    // No role is chosen beforehand: open the empty Role list.
+    await t.tap(find.byType(DropdownMenuFormField<StaffRole>));
+    await t.pumpAndSettle();
     await press(t, 'Health staff');
     await press(t, 'Approve account');
     expect(staff.approvedAs, StaffRole.healthWorker);
-    expect(find.text('approved · Health staff'), findsOneWidget);
+    expect(find.text('Role: Health staff'), findsOneWidget);
+    expect(find.text('Active (1)'), findsOneWidget);
     expect(find.text('Approve'), findsNothing);
   });
 

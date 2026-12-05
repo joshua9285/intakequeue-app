@@ -8,12 +8,14 @@ double navWidth(BuildContext context, double normal) =>
     normal * (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, 1.4);
 
 /// One page in a side menu: an icon and a word, 50 high. The open page has a filled background and a bold word.
+/// A [count] above 0 shows at the end, like the staff accounts waiting for approval.
 class NavTile extends StatelessWidget {
-  const NavTile({super.key, required this.item, required this.onTap, this.selected = false});
+  const NavTile({super.key, required this.item, required this.onTap, this.selected = false, this.count = 0});
 
   final NavItem item;
   final bool selected;
   final VoidCallback onTap;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +50,25 @@ class NavTile extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (count > 0) ...[
+                      const SizedBox(width: 8),
+                      // Read after the label: "Staff accounts, 2 waiting".
+                      Semantics(
+                        label: '$count waiting',
+                        excludeSemantics: true,
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 24),
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(12)),
+                          child: Text(
+                            '$count',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(color: scheme.onPrimary, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
