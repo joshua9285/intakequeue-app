@@ -155,8 +155,6 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
             upcoming,
           ],
           const SizedBox(height: 40),
-          const _Links(),
-          const SizedBox(height: 16),
           Text(
             context.tr('No text messages are sent. Everything shows on this page and on My queue.'),
             style: Theme.of(context).textTheme.bodyMedium
@@ -431,71 +429,6 @@ class _AppointmentRow extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// The two pages that are not in the bar, each with what it is for. My appointments is behind "See, change or
-/// cancel" above and Family is a tab, so neither is repeated here.
-class _Links extends StatelessWidget {
-  const _Links();
-
-  static const _links = [
-    (Icons.history, 'Past visits', 'Dates and services of your finished visits.', Routes.patientVisits),
-    (
-      Icons.privacy_tip_outlined,
-      'Privacy requests',
-      'Ask to see, correct or delete your information.',
-      Routes.patientPrivacy,
-    ),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _PartTitle('Your records'),
-        Material(
-          color: scheme.surfaceContainerLow,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: scheme.outlineVariant),
-          ),
-          child: Column(
-            children: [
-              for (final (i, (icon, title, note, route)) in _links.indexed) ...[
-                if (i > 0) Divider(height: 1, color: scheme.outlineVariant),
-                InkWell(
-                  onTap: () => context.go(route),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                    child: Row(
-                      children: [
-                        Icon(icon, size: 28, color: scheme.secondary),
-                        const SizedBox(width: 18),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(context.tr(title), style: text.titleMedium),
-                              Text(context.tr(note), style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-                            ],
-                          ),
-                        ),
-                        Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

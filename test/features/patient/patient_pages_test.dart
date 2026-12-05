@@ -247,10 +247,10 @@ void main() {
       expect(find.text('Try again'), findsOneWidget);
     });
 
-    testWidgets('quick links go to the other pages', (tester) async {
+    testWidgets('does not repeat the record links that are on Account', (tester) async {
       await _open(tester, Routes.patient);
-      await _tap(tester, 'Privacy requests');
-      expect(find.text('PRIVACY PAGE'), findsOneWidget);
+      expect(find.text('Privacy requests'), findsNothing);
+      expect(find.text('Past visits'), findsNothing);
     });
   });
 
