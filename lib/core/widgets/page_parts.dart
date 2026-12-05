@@ -312,7 +312,8 @@ class PageError extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(context.tr(message), style: Theme.of(context).textTheme.bodyLarge),
+          // Read out when it appears, like AppNotice: a page that failed to load says so to a screen reader.
+          Semantics(liveRegion: true, child: Text(context.tr(message), style: Theme.of(context).textTheme.bodyLarge)),
           const SizedBox(height: 12),
           OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: Text(context.tr('Try again'))),
         ],

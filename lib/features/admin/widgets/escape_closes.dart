@@ -6,7 +6,8 @@ import 'record_editor.dart';
 ///
 /// Admin dialogs ignore a click beside them (`barrierDismissible: false`) so typing is never lost by
 /// accident. In Flutter that also switches off Esc. This widget closes the dialog on Esc, and first asks
-/// "Discard your changes?" when [hasChanges] says something was typed.
+/// "Discard your changes?" when [hasChanges] says something was typed. While [busy] says a save is running,
+/// Esc does nothing: closing then would hide whether the save worked.
 ///
 /// It answers the dismiss action that Esc already triggers, rather than catching the key itself, so an open
 /// dropdown menu inside the dialog still closes first: the nearest dismiss action wins.
@@ -15,12 +16,14 @@ import 'record_editor.dart';
 /// Enter, or a click beside it) focus falls back to that scope, still inside this widget, so Esc keeps
 /// working. A field that asks for autofocus still gets it.
 class EscapeCloses extends StatelessWidget {
-  const EscapeCloses({super.key, required this.child, this.hasChanges});
+  const EscapeCloses({super.key, required this.child, this.hasChanges, this.busy});
 
   final Widget child;
   final bool Function()? hasChanges;
+  final bool Function()? busy;
 
   Future<void> _close(BuildContext context) async {
+    if (busy?.call() ?? false) return;
     final changed = hasChanges?.call() ?? false;
     if (changed &&
         !await confirmAction(

@@ -77,7 +77,7 @@ void main() {
     final saved = (await source.rows('services')).where((r) => r['service_id'] == 'SV04');
     expect(saved.single['queue_prefix'], 'D');
     expect(saved.single['is_online_bookable'], isTrue);
-    expect(find.text('Dental'), findsOneWidget);
+    expect(find.widgetWithText(DataTable, 'Dental'), findsOneWidget);
   });
 
   testWidgets('deleting a route step names it, then says it was deleted', (t) async {
@@ -94,9 +94,15 @@ void main() {
 
   testWidgets('each service has its own route; repeats are caught and Move down swaps two steps', (t) async {
     final source = await open(t, Routes.adminServices);
-    for (final s in ['General Consultation', 'Prenatal Care', 'Immunization']) {
-      expect(find.text('Route of $s'), findsOneWidget);
-    }
+    // One route card at a time: the first service's, until Route on another row switches it.
+    expect(find.text('Route of General Consultation'), findsOneWidget);
+    await tap(t, find.descendant(of: find.byTooltip('Route of Prenatal Care'), matching: find.byType(TextButton)));
+    expect(find.text('Route of Prenatal Care'), findsOneWidget);
+    expect(find.text('Route of General Consultation'), findsNothing);
+    await tap(
+      t,
+      find.descendant(of: find.byTooltip('Route of General Consultation'), matching: find.byType(TextButton)),
+    );
     final route = find.ancestor(of: find.text('Route of General Consultation'), matching: find.byType(RecordSection));
     Finder inRoute(Finder f) => find.descendant(of: route, matching: f);
 
@@ -398,12 +404,13 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(TimePickerDialog), findsOneWidget);
     await tapButton(t, 'OK');
-    expect(find.widgetWithText(TextFormField, '08:00'), findsOneWidget);
-    // A typed 24-hour time is read back the way the tables show it.
-    expect(find.text('8:00 AM. Pick a time, or type it as HH:MM (24-hour)'), findsOneWidget);
+    // The picked time is written the way the tables show it.
+    expect(find.widgetWithText(TextFormField, '8:00 AM'), findsOneWidget);
+    expect(find.text('Pick a time, or type it like 8:00 AM or 13:30'), findsWidgets);
+    // A typed 24-hour time is read back in the same way.
     await t.enterText(find.widgetWithText(TextFormField, 'Ends at *'), '13:30');
     await t.pump();
-    expect(find.text('1:30 PM. Pick a time, or type it as HH:MM (24-hour)'), findsOneWidget);
+    expect(find.text('1:30 PM. Pick a time, or type it like 8:00 AM or 13:30'), findsOneWidget);
     await t.enterText(find.widgetWithText(TextFormField, 'Effective from *'), '2026-12-25');
     await t.pump();
     expect(find.text('25 Dec 2026. Pick a date, or type it as YYYY-MM-DD'), findsOneWidget);

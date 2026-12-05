@@ -13,7 +13,11 @@ class AppDropdown<T> extends StatelessWidget {
     this.validator,
     this.helper,
     this.enabled = true,
+    this.searchable = false,
   });
+
+  /// True for a long list, like every time slot of every service: typing in the field narrows the list.
+  final bool searchable;
 
   /// False for a value that cannot change here: the field is greyed out and does not open, like a locked text field.
   final bool enabled;
@@ -37,7 +41,8 @@ class AppDropdown<T> extends StatelessWidget {
       label: Text(context.tr(label)),
       expandedInsets: EdgeInsets.zero,
       menuHeight: 340,
-      requestFocusOnTap: false,
+      requestFocusOnTap: searchable,
+      enableFilter: searchable,
       enableSearch: false,
       trailingIcon: const Icon(Icons.expand_more),
       selectedTrailingIcon: const Icon(Icons.expand_less),

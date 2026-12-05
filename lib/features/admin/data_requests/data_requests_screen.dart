@@ -88,10 +88,14 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
 
   void _say(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
-  /// Why the last action did not work. It stays at the top until the next action, as on the patient site.
+  /// Why the last action did not work. It stays until the next action, as on the patient site.
   String? _actionError;
 
   void _failed(String m) => setState(() => _actionError = m);
+
+  /// The request [_actionError] is about. The notice shows in that request's card, by the buttons that were
+  /// clicked, not at the top of the page out of view.
+  Object? _errorAt;
 
   /// The kinds of ID an admin may check. Only the kind is kept, never the ID number.
   static const _idKinds = [
@@ -198,6 +202,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
       _busy = r['id'];
       _busyLabel = 'Reading the record…';
       _actionError = null;
+      _errorAt = r['id'];
     });
     try {
       // A person registered twice and linked: the copy covers every record of that person.
@@ -295,6 +300,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
       _busy = r['id'];
       _busyLabel = 'Saving…';
       _actionError = null;
+      _errorAt = r['id'];
     });
     try {
       await action();
@@ -320,7 +326,6 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
       title: 'Data privacy requests',
       subtitle: 'Requests under the Data Privacy Act (RA 10173). Verify identity first.',
       children: [
-        if (_actionError != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_actionError!)),
         if (_error != null)
           PageError(_error!, onRetry: _load)
         else if (all == null)
@@ -345,6 +350,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
     final open = r['status'] == 'received' || r['status'] == 'identity_verified';
     final status = '${r['status']}';
     VoidCallback? when(VoidCallback f) => _busy == null ? f : null;
+    final correcting = r['request_type'] == 'correct_data' && _numbers[r['patient_id']] != null;
     final at = DateTime.tryParse('${r['requested_at']}')?.toLocal();
     return SectionCard(
       title: '${_types[r['request_type']] ?? r['request_type']}',
@@ -385,6 +391,18 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
               else ...[
                 if (r['request_type'] == 'copy_of_data')
                   OutlinedButton(onPressed: when(() => _viewCopy(r)), child: const Text('View copy')),
+                // Correcting happens on Patient records, so opening the right patient there is the main step;
+                // Complete comes after, in the order the card's own words give.
+                if (correcting)
+                  FilledButton.icon(
+                    onPressed: when(
+                      () => context.go(
+                        '${Routes.adminPatients}?no=${Uri.encodeQueryComponent(_numbers[r['patient_id']]!)}',
+                      ),
+                    ),
+                    icon: const Icon(Icons.open_in_new),
+                    label: const Text('Open patient record'),
+                  ),
                 if (r['request_type'] == 'erase_data')
                   FilledButton.icon(
                     style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
@@ -392,24 +410,16 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
                     icon: const Icon(Icons.delete_forever_outlined),
                     label: const Text('Erase personal details…'),
                   )
+                else if (correcting)
+                  OutlinedButton(onPressed: when(() => _complete(r)), child: const Text('Complete request'))
                 else
                   FilledButton(onPressed: when(() => _complete(r)), child: const Text('Complete request')),
               ],
-              // Correcting happens on Patient records; this opens the right patient there.
-              if (status != 'received' && r['request_type'] == 'correct_data' && _numbers[r['patient_id']] != null)
-                OutlinedButton.icon(
-                  onPressed: when(
-                    () => context.go(
-                      '${Routes.adminPatients}?no=${Uri.encodeQueryComponent(_numbers[r['patient_id']]!)}',
-                    ),
-                  ),
-                  icon: const Icon(Icons.open_in_new),
-                  label: const Text('Open patient record'),
-                ),
               OutlinedButton(onPressed: when(() => _decline(r)), child: const Text('Decline with a note')),
               if (_busy == r['id']) SavingLine(label: _busyLabel),
             ],
           ),
+          if (_actionError != null && _errorAt == r['id']) ...[const SizedBox(height: 12), AppNotice(_actionError!)],
         ],
       ],
     );

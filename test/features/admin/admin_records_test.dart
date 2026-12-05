@@ -293,7 +293,7 @@ void main() {
       'requested_at': '2026-12-02T03:00:00Z',
     });
     await open(t, Routes.adminDataRequests, using: source);
-    await tap(t, find.widgetWithText(OutlinedButton, 'Open patient record'));
+    await tap(t, find.widgetWithText(FilledButton, 'Open patient record'));
     expect(find.widgetWithText(TextField, 'P-0001'), findsOneWidget);
     expect(find.text('Visit history'), findsOneWidget);
 
@@ -413,9 +413,9 @@ void main() {
     final field = find.widgetWithText(TextField, 'Patient no.');
 
     // A number no patient has: say so, never fall back to every entry.
-    await t.enterText(field, 'P-0099');
+    await t.enterText(field, 'P-9999');
     await tap(t, button('Apply'));
-    expect(find.text('No patient has the number P-0099. Check it on Patient records.'), findsOneWidget);
+    expect(find.text('No patient has the number P-9999. Check it on Patient records.'), findsOneWidget);
     // The entries already shown stay; only the message says the new filter was not applied.
     expect(find.text('2 entries'), findsOneWidget);
 
@@ -538,7 +538,17 @@ void main() {
 
     test('wrong columns are refused', () {
       final c = checkWeeklyCsv('a,b,c\n1,2,3', barangays: barangays, categories: categories);
-      expect(c.problems.single, contains('barangay,category,year,week,cases'));
+      expect(c.problems.single, contains('barangay, category, year, week and cases'));
+    });
+
+    test('rows copied from a spreadsheet (tabs) are read like commas', () {
+      final c = checkWeeklyCsv(
+        'barangay\tcategory\tyear\tweek\tcases\t\nZone 1\tDengue\t2026\t12\t3\t',
+        barangays: barangays,
+        categories: categories,
+      );
+      expect(c.problems, isEmpty);
+      expect(c.good.length, 1);
     });
 
     test('the same barangay, category and week twice is refused', () {

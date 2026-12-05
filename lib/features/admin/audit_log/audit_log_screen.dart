@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_dropdown.dart';
+import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
+import '../../../data/models/staff_role.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/record_cells.dart';
@@ -141,17 +143,23 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       setState(() => _filterProblem = 'The To date cannot be before the From date.');
       return;
     }
-    final no = _patient.text.trim().toUpperCase();
+    var no = _patient.text.trim().toUpperCase();
     Object? patientId;
     if (no.isNotEmpty) {
       try {
-        final found = await widget.source.rows('patients', equals: {'patient_no': no}, limit: 1);
+        // As typed first, then in the usual form, so "123" or "p123" finds P-000123.
+        var found = await widget.source.rows('patients', equals: {'patient_no': no}, limit: 1);
+        final usual = patientNoFrom(no);
+        if (found.isEmpty && usual != no) {
+          found = await widget.source.rows('patients', equals: {'patient_no': usual}, limit: 1);
+        }
         if (!mounted) return;
         if (found.isEmpty) {
           setState(() => _filterProblem = 'No patient has the number $no. Check it on Patient records.');
           return;
         }
         patientId = found.first['id'];
+        no = '${found.first['patient_no']}';
       } on AdminException catch (e) {
         if (mounted) setState(() => _error = e.message);
         return;
@@ -298,7 +306,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                   width: 200,
                   child: TextField(
                     controller: _patient,
-                    decoration: const InputDecoration(labelText: 'Patient no.', hintText: 'Like P-000123'),
+                    decoration: const InputDecoration(labelText: 'Patient no.', hintText: 'Like P-000123 or 123'),
                     onSubmitted: (_) => _apply(),
                   ),
                 ),
@@ -393,7 +401,16 @@ class _EntryState extends State<_Entry> {
     final scheme = Theme.of(context).colorScheme;
     final at = DateTime.tryParse('${r['occurred_at']}')?.toLocal();
     final actor = r['actor_user_id'];
-    final who = widget.names.people['$actor'] ?? (actor == null ? 'System' : 'Account ${'$actor'.split('-').first}');
+    final role = '${r['actor_role'] ?? ''}';
+    // Staff are named; a patient's own account and anything without a person are said in plain words.
+    final who =
+        widget.names.people['$actor'] ??
+        (actor == null
+            ? 'The system'
+            : role == 'patient'
+            ? 'The patient, from the patient site'
+            : 'An account no longer on Staff accounts');
+    final roleLabel = StaffRole.values.where((x) => x.dbValue == role).firstOrNull?.label;
     final fields = [
       for (final f in (r['changed_fields'] as List? ?? const []))
         if (f != 'updated_at') fieldWords('$f'),
@@ -414,7 +431,7 @@ class _EntryState extends State<_Entry> {
         style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
       ),
       subtitle: Text(
-        '${at == null ? '' : '${Fmt.date(at)}, ${Fmt.time(at)}'} · $who${r['actor_role'] == null ? '' : ' (${'${r['actor_role']}'.replaceAll('_', ' ')})'}',
+        '${at == null ? '' : '${Fmt.date(at)}, ${Fmt.time(at)}'} · $who${roleLabel == null ? '' : ' ($roleLabel)'}',
         style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
       ),
       childrenPadding: const EdgeInsets.only(bottom: 16),
@@ -428,7 +445,7 @@ class _EntryState extends State<_Entry> {
         ] else if (_loading)
           const PageLoading()
         else if (_error != null)
-          Text(_error!, style: TextStyle(color: scheme.error))
+          AppNotice(_error!)
         else if (_values != null)
           _ValuesView(_values!, fields, widget.names),
       ],
@@ -486,3 +503,11 @@ String _actionWords(Object? a) => switch (a) {
   'override' => 'Override',
   _ => '$a',
 };
+
+/// The patient number as stored (P-000123) from what an admin may type: "p-123", "P123", "000123" or "123".
+/// Anything else is returned as typed, upper-cased, so the "no patient has the number" message shows it.
+String patientNoFrom(String typed) {
+  final t = typed.trim().toUpperCase().replaceAll(' ', '');
+  final digits = RegExp(r'^(?:P-?)?(\d{1,6})$').firstMatch(t)?.group(1);
+  return digits == null ? t : 'P-${digits.padLeft(6, '0')}';
+}

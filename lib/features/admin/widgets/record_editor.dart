@@ -87,6 +87,28 @@ class FieldSpec {
 /// "08:00:00" -> "08:00", so a database time fits a time input.
 String shortTime(Object? value) => value == null ? '' : value.toString().split(':').take(2).join(':');
 
+/// A typed time as the database keeps it ("13:30"), or null when it is not a time. Takes the 12-hour way the
+/// tables show times ("1:30 PM", "1:30pm", "1 PM", "12:00 AM") and the 24-hour way ("13:30", "8:00").
+String? clockValue(String typed) {
+  final t = typed.trim().toUpperCase().replaceAll('.', '');
+  final m = RegExp(r'^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$').firstMatch(t);
+  if (m == null) return null;
+  var h = int.parse(m[1]!);
+  final min = int.parse(m[2] ?? '0');
+  final half = m[3];
+  // "8" alone is unclear; a 24-hour time needs its minutes.
+  if (half == null && m[2] == null) return null;
+  if (min > 59) return null;
+  if (half != null) {
+    if (h < 1 || h > 12) return null;
+    h = h % 12 + (half == 'PM' ? 12 : 0);
+  } else if (h > 23) {
+    return null;
+  }
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(h)}:${two(min)}';
+}
+
 /// "08:30" or "08:30:00" -> 510 minutes after midnight, to compare times. Null when empty.
 int? minutesOf(Object? time) {
   final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch('${time ?? ''}');
@@ -223,7 +245,9 @@ class _RecordDialogState extends State<_RecordDialog> {
         case FieldKind.choice:
           _picked[f.key] = start?.toString();
         case FieldKind.time:
-          _text[f.key] = TextEditingController(text: shortTime(start));
+          // Shown the way the tables show it ("1:30 PM"); typing "13:30" works too.
+          final time = clockValue(shortTime(start));
+          _text[f.key] = TextEditingController(text: time == null ? shortTime(start) : Fmt.clock(time));
         default:
           _text[f.key] = TextEditingController(text: start?.toString() ?? '');
       }
@@ -254,8 +278,7 @@ class _RecordDialogState extends State<_RecordDialog> {
         if (f.min != null && n < f.min!) return 'At least ${f.min}';
         if (f.max != null && n > f.max!) return 'At most ${f.max}';
       case FieldKind.time:
-        final m = RegExp(r'^([01]?\d|2[0-3]):([0-5]\d)$').firstMatch(v);
-        if (m == null) return 'Use 24-hour time like 08:00 or 13:30';
+        if (clockValue(v) == null) return 'Type a time like 8:00 AM, 1:30 PM or 13:30';
       case FieldKind.date:
         if (DateTime.tryParse(v) == null) return 'Use YYYY-MM-DD, like 2026-12-25';
       default:
@@ -284,7 +307,7 @@ class _RecordDialogState extends State<_RecordDialog> {
               : switch (f.kind) {
                   FieldKind.integer => int.parse(v),
                   FieldKind.decimal => double.parse(v),
-                  FieldKind.time => v.length == 4 ? '0$v' : v,
+                  FieldKind.time => clockValue(v),
                   _ => v,
                 };
       }
@@ -354,6 +377,7 @@ class _RecordDialogState extends State<_RecordDialog> {
   Widget build(BuildContext context) {
     return EscapeCloses(
       hasChanges: () => _changed,
+      busy: () => _saving,
       child: AlertDialog(
         title: Text(widget.title),
         content: SizedBox(
@@ -381,6 +405,9 @@ class _RecordDialogState extends State<_RecordDialog> {
       ),
     );
   }
+
+  /// A dropdown with more choices than this can be searched by typing.
+  static const _searchFrom = 12;
 
   /// False while the field [FieldSpec.shownWhen] names has another value.
   bool _shown(FieldSpec f) {
@@ -426,6 +453,8 @@ class _RecordDialogState extends State<_RecordDialog> {
           items: [if (optional) ('', f.emptyChoice ?? 'None'), ...f.choices],
           helper: _helperOf(f, locked),
           enabled: !locked,
+          // A long list, like every slot of every service, can be narrowed by typing part of a name.
+          searchable: f.choices.length > _searchFrom,
           onChanged: (v) => setState(() {
             _picked[f.key] = v == null || v.isEmpty ? null : v;
             _changed = true;
@@ -445,12 +474,12 @@ class _RecordDialogState extends State<_RecordDialog> {
           },
           decoration: InputDecoration(
             labelText: f.required ? '${f.label} *' : f.label,
-            // A typed time or date is read back the way the tables show it ("13:30" -> "1:30 PM").
+            // A typed 24-hour time or a date is read back the way the tables show it ("13:30" -> "1:30 PM").
             helperText: [
               ?_readout(f),
               ?(_helperOf(f, locked) ??
                   switch (f.kind) {
-                    FieldKind.time => 'Pick a time, or type it as HH:MM (24-hour)',
+                    FieldKind.time => 'Pick a time, or type it like 8:00 AM or 13:30',
                     FieldKind.date => 'Pick a date, or type it as YYYY-MM-DD',
                     _ => null,
                   }),
@@ -486,23 +515,25 @@ class _RecordDialogState extends State<_RecordDialog> {
     final v = _text[f.key]?.text.trim() ?? '';
     if (v.isEmpty || _check(f, v) != null) return null;
     return switch (f.kind) {
-      FieldKind.time => Fmt.clock(v),
+      // Only when it reads differently: "1:30 PM" under "1:30 PM" would say nothing.
+      FieldKind.time => switch (Fmt.clock(clockValue(v)!)) {
+        final shown when shown.replaceAll(' ', '') != v.toUpperCase().replaceAll(' ', '') => shown,
+        _ => null,
+      },
       FieldKind.date => Fmt.date(DateTime.parse(v)),
       _ => null,
     };
   }
 
   Future<void> _pickTime(FieldSpec f) async {
-    final now = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(_text[f.key]!.text.trim());
+    final now = minutesOf(clockValue(_text[f.key]!.text));
     final picked = await showTimePicker(
       context: context,
-      initialTime: now == null
-          ? const TimeOfDay(hour: 8, minute: 0)
-          : TimeOfDay(hour: int.parse(now[1]!) % 24, minute: int.parse(now[2]!) % 60),
+      initialTime: now == null ? const TimeOfDay(hour: 8, minute: 0) : TimeOfDay(hour: now ~/ 60, minute: now % 60),
     );
     if (picked == null) return;
     String two(int n) => n.toString().padLeft(2, '0');
-    setState(() => _text[f.key]!.text = '${two(picked.hour)}:${two(picked.minute)}');
+    setState(() => _text[f.key]!.text = Fmt.clock('${two(picked.hour)}:${two(picked.minute)}'));
   }
 
   Future<void> _pickDate(FieldSpec f) async {
@@ -659,6 +690,8 @@ class RecordSection extends StatefulWidget {
     this.autoKey,
     this.sortable = true,
     this.emptyAction,
+    this.lead,
+    this.notice,
   });
 
   final AdminSource source;
@@ -718,6 +751,13 @@ class RecordSection extends StatefulWidget {
 
   /// Shown under [emptyText] when there are no rows yet, like "Copy the steps of another service".
   final Widget? emptyAction;
+
+  /// Shown first in the card, above the note, like the choice of which service's route to show.
+  final Widget? lead;
+
+  /// Why an action of the page on this table failed, like a Move up. It shows in this card, next to the
+  /// buttons that were clicked, rather than at the top of the page out of view.
+  final String? notice;
 
   @override
   State<RecordSection> createState() => RecordSectionState();
@@ -926,11 +966,14 @@ class RecordSectionState extends State<RecordSection> {
           ? OutlinedButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: Text(widget.addLabel))
           : null,
       children: [
+        if (widget.lead != null) ...[widget.lead!, const SizedBox(height: 12)],
         if (widget.note != null) ...[
           Text(widget.note!, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(height: 8),
         ],
         if (_actionError != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_actionError!)),
+        if (widget.notice != null)
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(widget.notice!)),
         if (_error != null)
           PageError(_error!, onRetry: reload)
         else if (rows == null)

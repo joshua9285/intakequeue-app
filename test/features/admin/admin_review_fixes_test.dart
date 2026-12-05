@@ -244,6 +244,7 @@ void main() {
       await source.delete('service_stations', {'service_id': 'SV03', 'station_id': st});
     }
     await open(t, Routes.adminServices, using: source);
+    await tap(t, find.descendant(of: find.byTooltip('Route of Immunization'), matching: find.byType(TextButton)));
     await tap(t, find.widgetWithText(OutlinedButton, 'Copy the steps of another service'));
     await tap(t, dropdown('Copy the steps of *'));
     await tap(t, find.textContaining('General Consultation (Vital Signs').last);

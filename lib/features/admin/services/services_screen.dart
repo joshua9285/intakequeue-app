@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/widgets/app_notice.dart';
+import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../schedules/booking_impact.dart';
@@ -38,16 +38,31 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
     loadLookups();
   }
 
-  /// One key per route card, so Route on a service row can scroll to it.
-  final _routeCards = <Object?, GlobalKey>{};
+  /// The route card, so Route on a service row can scroll to it.
+  final _routeCard = GlobalKey();
+
+  /// The service whose route is shown. One route at a time keeps the page short as services are added.
+  Object? _shownRoute;
 
   /// Goes up after a route was copied, so the route cards read their steps again.
   int _routesVersion = 0;
 
-  /// Scrolls to the route card of [service], from the Route button on its row.
+  /// The service whose route is shown: the one picked, or the first.
+  DbRow? _routeService() {
+    final all = lookups!['services']!;
+    return all.where((s) => s['service_id'] == _shownRoute).firstOrNull ?? all.firstOrNull;
+  }
+
+  /// Shows the route of [service] and scrolls to it, from the Route button on its row.
   void _showRoute(DbRow service) {
-    final card = _routeCards[service['service_id']]?.currentContext;
-    if (card != null) Scrollable.ensureVisible(card, duration: const Duration(milliseconds: 300), alignment: 0.05);
+    setState(() {
+      _shownRoute = service['service_id'];
+      _moveError = null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final card = _routeCard.currentContext;
+      if (card != null) Scrollable.ensureVisible(card, duration: const Duration(milliseconds: 300), alignment: 0.05);
+    });
   }
 
   /// Fills an empty route with the steps of another service, instead of adding them one form at a time.
@@ -192,7 +207,6 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
       title: 'Services and routes',
       subtitle: 'The programs patients can avail, and the stations each one passes through.',
       children: [
-        if (_moveError != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_moveError!)),
         if (lookupError != null)
           PageError(lookupError!, onRetry: loadLookups)
         else if (lookups == null)
@@ -301,12 +315,30 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
               const FieldSpec('is_active', 'Active', kind: FieldKind.flag),
             ],
           ),
-          // One route per service, in step order, so each reads as the path a patient walks.
-          for (final service in lookups!['services']!)
+          // One route at a time, in step order, so it reads as the path a patient walks.
+          if (_routeService() case final service?)
             KeyedSubtree(
-              key: _routeCards.putIfAbsent(service['service_id'], GlobalKey.new),
+              key: _routeCard,
               child: RecordSection(
                 key: ValueKey('route-${service['service_id']}-$_routesVersion'),
+                // Align, or the card's stretched column would widen it to the full card.
+                lead: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SizedBox(
+                    width: 420,
+                    child: AppDropdown<String>(
+                      label: 'Show the route of',
+                      value: '${service['service_id']}',
+                      items: [for (final s in lookups!['services']!) ('${s['service_id']}', '${s['name']}')],
+                      helper: 'Or use Route on a service row above.',
+                      onChanged: (v) => setState(() {
+                        _shownRoute = v;
+                        _moveError = null;
+                      }),
+                    ),
+                  ),
+                ),
+                notice: _moveError,
                 sortable: false,
                 source: widget.source,
                 title: 'Route of ${service['name']}',
@@ -318,7 +350,6 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
                 initialForAdd: () => {'step_order': _nextStep(service['service_id'])},
                 addLabel: 'Add a step',
                 canDelete: true,
-                // On every card, since Route on a service row jumps straight to its own.
                 note:
                     'Patients pass these stations in step order and keep one queue number. An optional step can be '
                     'closed as Not needed. Move up and Move down change the order.',

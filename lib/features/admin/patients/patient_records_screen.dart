@@ -30,6 +30,13 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
   final _query = TextEditingController();
   List<DbRow>? _results;
   List<DbRow> _barangays = [];
+
+  /// The barangay list did not load. A record then shows "Not loaded" rather than a wrong "—", and the
+  /// correction form tries again before it opens.
+  bool _barangaysFailed = false;
+
+  /// Why Correct information did not open; shown at the top of that record, next to the button.
+  String? _editError;
   DbRow? _selected;
 
   /// Null while loading. A failed load is kept apart, so it never reads as "No visits yet".
@@ -60,9 +67,7 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
   @override
   void initState() {
     super.initState();
-    widget.source.rows('ref_barangay', orderBy: const ['sort_order', 'barangay_name']).then((b) {
-      if (mounted) setState(() => _barangays = b);
-    }, onError: (_) {});
+    _loadBarangays();
     final no = widget.patientNo?.trim();
     if (no != null && no.isNotEmpty) {
       _query.text = no;
@@ -115,6 +120,7 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
   Future<void> _select(DbRow p) async {
     setState(() {
       _selected = p;
+      _editError = null;
       _visits = null;
       _visitsFailed = false;
       _linkedNo = null;
@@ -143,7 +149,33 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
     }
   }
 
+  Future<void> _loadBarangays() async {
+    try {
+      final b = await widget.source.rows('ref_barangay', orderBy: const ['sort_order', 'barangay_name']);
+      if (mounted) {
+        setState(() {
+          _barangays = b;
+          _barangaysFailed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _barangaysFailed = true);
+    }
+  }
+
   Future<void> _edit(DbRow p) async {
+    // Without the list the Barangay field would have nothing to choose from, and saving would be blocked.
+    if (_barangays.isEmpty) await _loadBarangays();
+    if (!mounted) return;
+    if (_barangays.isEmpty) {
+      setState(
+        () => _editError =
+            'The list of barangays did not load, so the form cannot open yet. '
+            'Check your internet connection and click Correct information again.',
+      );
+      return;
+    }
+    setState(() => _editError = null);
     final saved = await showRecordForm(
       context,
       title: 'Correct basic information',
@@ -287,7 +319,7 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
             ),
           ],
         ),
-        if (_error != null) PageBanner(_error!, icon: Icons.error_outline, color: scheme.error),
+        if (_error != null) AppNotice(_error!),
         if (_busy) const PageLoading(),
         if (results != null && !_busy)
           SectionCard(
@@ -332,10 +364,18 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
         label: const Text('Correct information'),
       ),
       children: [
+        if (_editError != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_editError!)),
         InfoRow('Patient no.', '${p['patient_no']}'),
         InfoRow('Birthdate', _born(p)),
         InfoRow('Sex', p['sex'] == 'F' ? 'Female' : (p['sex'] == 'M' ? 'Male' : '—')),
-        InfoRow('Barangay', barangay == null ? '—' : '${barangay['barangay_name']}'),
+        InfoRow(
+          'Barangay',
+          barangay != null
+              ? '${barangay['barangay_name']}'
+              : p['barangay_psgc10'] != null && _barangaysFailed
+              ? 'Not loaded. Reload the page to see it.'
+              : '—',
+        ),
         InfoRow('Contact', '${p['contact_number'] ?? '—'}'),
         if (p['guardian_name'] != null) InfoRow('Guardian', '${p['guardian_name']}'),
         if (p['merged_into_patient_id'] != null) InfoRow('Linked to', _linkedNo ?? 'Another patient record'),

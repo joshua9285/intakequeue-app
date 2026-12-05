@@ -79,11 +79,15 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
   /// patient site; a snackbar would be gone in four seconds.
   String? _actionError;
 
+  /// The account [_actionError] is about; the notice shows under that account's buttons.
+  String? _errorAt;
+
   /// Runs a change that has no form of its own to stay open in, with the buttons of every account off.
   Future<void> _run(StaffAccount a, Future<void> Function() action, String done) async {
     setState(() {
       _busy = a.id;
       _actionError = null;
+      _errorAt = a.id;
     });
     try {
       await action();
@@ -230,6 +234,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       barrierDismissible: false,
       builder: (c) => EscapeCloses(
         hasChanges: () => chosen != role || diag != diagnosis || _differ(picked, stations),
+        busy: () => saving,
         child: StatefulBuilder(
           builder: (c, set) {
             final health = chosen == StaffRole.healthWorker;
@@ -336,6 +341,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       barrierDismissible: false,
       builder: (c) => EscapeCloses(
         hasChanges: () => _differ(picked, now),
+        busy: () => saving,
         child: StatefulBuilder(
           builder: (c, set) => AlertDialog(
             title: Text('Stations of ${a.name}'),
@@ -429,7 +435,6 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       subtitle: 'Staff ask for an account on the staff sign-up page. Approve it and choose the role here.',
       sample: widget.source?.isSample ?? false,
       children: [
-        if (_actionError != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_actionError!)),
         if (_error != null)
           PageError(_error!, onRetry: _load)
         else if (accounts == null)
@@ -505,6 +510,8 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
         Text(_statusOf(a), style: text.bodyLarge),
         if (canManage && a.role == StaffRole.healthWorker) Text('Stations: ${_stationNames(a)}', style: text.bodyLarge),
         if (actions.isNotEmpty) ...[const SizedBox(height: 12), Wrap(spacing: 12, runSpacing: 12, children: actions)],
+        // Under the buttons that were clicked, not at the top of a long page.
+        if (_actionError != null && _errorAt == a.id) ...[const SizedBox(height: 12), AppNotice(_actionError!)],
       ],
     );
   }
@@ -514,7 +521,8 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
     'pending' => 'No access yet. You choose the role when you approve.',
     'rejected' => 'No access. The request was not approved; Approve after all if that was a mistake.',
     _ when !a.active => 'Deactivated${a.role == null ? '' : ' · was ${a.role!.label}'}',
-    _ => a.role?.label ?? 'Approved, no role yet',
+    // Labelled like the Stations line under it.
+    _ => a.role == null ? 'Approved, no role yet' : 'Role: ${a.role!.label}',
   };
 }
 

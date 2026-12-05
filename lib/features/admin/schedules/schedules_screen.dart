@@ -1,5 +1,7 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/routes.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
@@ -147,6 +149,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
       barrierDismissible: false,
       builder: (c) => EscapeCloses(
         hasChanges: () => picked.isNotEmpty,
+        busy: () => saving,
         child: StatefulBuilder(
           builder: (c, set) => AlertDialog(
             title: Text('Copy ${_scheduleName(schedule['id'])}'),
@@ -318,6 +321,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
       barrierDismissible: false,
       builder: (c) => EscapeCloses(
         hasChanges: () => picked.isNotEmpty,
+        busy: () => saving,
         child: StatefulBuilder(
           builder: (c, set) => AlertDialog(
             title: Text('Copy the hours of ${_day(day['weekday'])}'),
@@ -446,6 +450,10 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
 
   /// An open day has both hours, in order; lunch has both ends, in order, inside the opening hours.
   (String, String)? _checkHours(DbRow v, List<DbRow> others) {
+    // One row per day: a second Monday would fail to save with a database error.
+    if (v['weekday'] != null && others.any((o) => '${o['weekday']}' == '${v['weekday']}')) {
+      return ('weekday', '${_day(v['weekday'])} already has hours. Edit that row instead.');
+    }
     final opens = minutesOf(v['opens_at']), closes = minutesOf(v['closes_at']);
     if (v['is_open'] == true) {
       if (opens == null) return ('opens_at', 'An open day needs Opens');
@@ -461,6 +469,34 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
       return ('lunch_start', 'Lunch must be within the opening hours');
     }
     return null;
+  }
+
+  /// A change on one date is for a date the slot runs: its weekly schedule's weekday, within its dates.
+  /// Otherwise it would save and change nothing, since no booking of that slot falls on that date.
+  /// And one change per slot and date.
+  (String, String)? _checkSlotChange(DbRow v, List<DbRow> others) {
+    final date = DateTime.tryParse('${v['slot_date'] ?? ''}');
+    final slot = lookups!['schedule_slots']!.where((s) => '${s['id']}' == '${v['slot_id']}').firstOrNull;
+    final schedule = slot == null
+        ? null
+        : lookups!['service_schedules']!.where((s) => '${s['id']}' == '${slot['schedule_id']}').firstOrNull;
+    if (date != null && schedule != null) {
+      final day = '${v['slot_date']}'.substring(0, 10);
+      if ('${date.weekday}' != '${schedule['weekday']}') {
+        return (
+          'slot_date',
+          'This slot runs on ${_day(schedule['weekday'])}s; ${_date(day)} is a ${_day(date.weekday)}. '
+              'Pick a ${_day(schedule['weekday'])}',
+        );
+      }
+      final from = schedule['effective_from'], to = schedule['effective_to'];
+      if ((from != null && day.compareTo('$from') < 0) || (to != null && day.compareTo('$to') > 0)) {
+        return ('slot_date', 'Its weekly schedule does not run on ${_date(day)}');
+      }
+    }
+    return others.any((o) => '${o['slot_id']}' == '${v['slot_id']}' && '${o['slot_date']}' == '${v['slot_date']}')
+        ? ('slot_date', 'This slot already has a change on that date. Edit that one instead.')
+        : null;
   }
 
   /// Service suspended names the service; special hours have both times, in order; one entry per date.
@@ -624,16 +660,16 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             orderBy: const ['slot_date'],
             addLabel: 'Close or change a slot',
             canDelete: true,
-            note: 'Close one slot, or change its places, on one date only, for example when there is no doctor that morning. Whole-day closures go under Hours and holidays.',
+            note:
+                'Close one slot, or change its places, on one date only. To close a whole morning of one service, '
+                'like when there is no doctor, add Special hours for that service under Holidays and closures: '
+                'one form instead of one per slot. A whole day closed goes there too.',
             emptyText: 'No changes. Every slot runs as scheduled.',
             onChanged: _changed,
             warnBeforeSave: rescheduleWarningFor(src, 'slot_overrides'),
             deleteNote: _unmarkNote,
             itemName: (r) => 'the change on ${_date(r['slot_date'])} (${_slotName(r['slot_id'])})',
-            check: (v, others) =>
-                others.any((o) => '${o['slot_id']}' == '${v['slot_id']}' && '${o['slot_date']}' == '${v['slot_date']}')
-                ? ('slot_date', 'This slot already has a change on that date. Edit that one instead.')
-                : null,
+            check: _checkSlotChange,
             columns: [
               RecordColumn('Slot', (r) => _slotName(r['slot_id'])),
               RecordColumn('Date', (r) => _date(r['slot_date']), sortBy: (r) => '${r['slot_date']}'),
@@ -651,6 +687,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
                 required: true,
                 lockedWhenEditing: true,
                 lockedNote: 'For another slot or date, delete this change and add a new one.',
+                helper: 'Each slot shows its service, day and time. In a long list, type part of one to narrow it.',
                 choices: [for (final s in lookups!['schedule_slots']!) ('${s['id']}', _slotName(s['id']))],
               ),
               const FieldSpec(
@@ -870,6 +907,27 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
     return p == null ? 'Record not found' : '${p['patient_no']} · ${p['first_name']} ${p['last_name']}';
   }
 
+  /// The number to call: the patient's own, or the guardian's for a child. No SMS is sent, so a call is how
+  /// a patient who does not open My appointments hears about it.
+  String _contact(Object? id) {
+    final p = _patients[id];
+    return '${p?['contact_number'] ?? p?['guardian_contact_number'] ?? '—'}';
+  }
+
+  /// The patient's name as a link to their record on Patient records.
+  Widget _patientLink(Object? id) {
+    final p = _patients[id];
+    if (p == null) return Text(_patient(id));
+    return Tooltip(
+      message: 'Open the record of ${p['first_name']} ${p['last_name']}',
+      child: TextButton(
+        style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 40)),
+        onPressed: () => context.go('${Routes.adminPatients}?no=${Uri.encodeQueryComponent('${p['patient_no']}')}'),
+        child: Text(_patient(id)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_failed) return PageError('The bookings to reschedule could not be loaded.', onRetry: _load);
@@ -882,7 +940,8 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
       children: [
         Text(
           'These bookings fall on a slot, day or service that was closed or changed. The patient sees '
-          'Please reschedule on My appointments and picks a new time; the front desk sees it at check-in.',
+          'Please reschedule on My appointments and picks a new time; the front desk sees it at check-in. '
+          'No SMS is sent: call those who may not check, like older patients.',
           style: muted,
         ),
         const SizedBox(height: 12),
@@ -900,6 +959,7 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
                   DataColumn(label: Text('Time')),
                   DataColumn(label: Text('Service')),
                   DataColumn(label: Text('Patient')),
+                  DataColumn(label: Text('Contact')),
                   DataColumn(label: Text('Why'), columnWidth: IntrinsicColumnWidth(flex: 1)),
                 ],
                 rows: [
@@ -909,7 +969,8 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
                         DataCell(Text(_date(b['appointment_date']))),
                         DataCell(Text(_clock(b['starts_at']))),
                         DataCell(Text(nameIn(widget.services, 'service_id', b['service_id']))),
-                        DataCell(Text(_patient(b['patient_id']))),
+                        DataCell(_patientLink(b['patient_id'])),
+                        DataCell(Text(_contact(b['patient_id']))),
                         DataCell(Text('${b['needs_reschedule_reason'] ?? 'Schedule changed by the RHU'}')),
                       ],
                     ),

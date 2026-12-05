@@ -218,8 +218,10 @@ extension on _SettingsScreenState {
         children: [
           edit,
           const SizedBox(width: 12),
-          Expanded(child: words),
-          if (!stacked) ...[const SizedBox(width: 16), value],
+          // The text keeps a set width, so on a wide screen each value sits beside its rule, in one column,
+          // not at the far edge of the page.
+          if (stacked) Expanded(child: words) else Flexible(child: SizedBox(width: 560, child: words)),
+          if (!stacked) ...[const SizedBox(width: 24), value],
         ],
       ),
     );
@@ -228,6 +230,10 @@ extension on _SettingsScreenState {
 
 /// "30 days", "3 times"; other values as they are.
 String _withUnit(Object? key, Object? value) {
+  // The report rule says what it does: a bare "0" or "5" means nothing to a reader.
+  if (key == 'small_count_threshold' && value is num) {
+    return value <= 1 ? 'Off: every count shown' : 'Counts under ${_show(value)} hidden';
+  }
   final word = settingRules[key]?.word ?? '';
   return value is num && word.isNotEmpty ? '${_show(value)} $word' : _show(value);
 }

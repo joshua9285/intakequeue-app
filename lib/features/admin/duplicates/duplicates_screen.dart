@@ -1,5 +1,7 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/routes.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
@@ -70,8 +72,10 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
 
   void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
-  /// Why the last Link did not work. It stays at the top until the next action, as on the patient site.
+  /// Why the last Link did not work, and the flag it was for. It shows inside that pair, next to the buttons
+  /// that were clicked, and stays until the next action, as on the patient site.
   String? _actionError;
+  Object? _errorAt;
 
   /// Writes the decision on a flag; a link first points the other record at the one that is kept.
   Future<void> _write(DbRow flag, String status, String note, {DbRow? alsoUpdatePatient, Object? patientId}) async {
@@ -147,6 +151,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     setState(() {
       _busy = flag['id'];
       _actionError = null;
+      _errorAt = flag['id'];
     });
     try {
       await _write(
@@ -177,7 +182,6 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
       title: 'Possible duplicates',
       subtitle: 'Records with the same name and birthdate. Nothing merges automatically; you decide.',
       children: [
-        if (_actionError != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_actionError!)),
         if (_error != null)
           PageError(_error!, onRetry: _load)
         else if (flags == null)
@@ -229,6 +233,10 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
                       if (_busy == f['id']) const SavingLine(),
                     ],
                   ),
+                  if (_actionError != null && _errorAt == f['id']) ...[
+                    const SizedBox(height: 12),
+                    AppNotice(_actionError!),
+                  ],
                 ],
               ),
         ],
@@ -260,9 +268,25 @@ class _Record extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = _fullName(p);
-    final born = DateTime.tryParse('${p['birthdate']}');
+    String born(DbRow r) {
+      final d = DateTime.tryParse('${r['birthdate']}');
+      return d == null ? '—' : Fmt.date(d);
+    }
+
+    String sex(DbRow r) => switch (r['sex']) {
+      'F' => 'Female',
+      'M' => 'Male',
+      _ => '—',
+    };
+    String text(DbRow r, String key) => '${r[key] ?? ''}'.trim().isEmpty ? '—' : '${r[key]}'.trim();
+    // Whose login opens the record: two children of one parent share a login, one person has one.
+    String login(DbRow r) => r['account_user_id'] == null
+        ? 'None'
+        : r['relationship_to_holder'] == 'self'
+        ? 'Their own'
+        : "A family member's";
     // "Zone 1 (differs)": the words carry it, so it is not color alone.
-    String mark(String key, String value) => p[key] == other[key] ? value : '$value (differs)';
+    String mark(String Function(DbRow) show) => show(p) == show(other) ? show(p) : '${show(p)} (differs)';
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -274,10 +298,24 @@ class _Record extends StatelessWidget {
         children: [
           Text(name, style: Theme.of(context).textTheme.titleMedium),
           InfoRow('Patient no.', '${p['patient_no']}'),
-          InfoRow('Birthdate', mark('birthdate', born == null ? '' : Fmt.date(born))),
-          InfoRow('Barangay', mark('barangay_psgc10', barangays[p['barangay_psgc10']] ?? '—')),
-          InfoRow('Contact', mark('contact_number', '${p['contact_number'] ?? '—'}')),
+          InfoRow('Middle name', mark((r) => text(r, 'middle_name'))),
+          InfoRow('Birthdate', mark(born)),
+          InfoRow('Sex', mark(sex)),
+          InfoRow('Barangay', mark((r) => barangays[r['barangay_psgc10']] ?? '—')),
+          InfoRow('Contact', mark((r) => text(r, 'contact_number'))),
+          // For children, the guardian is often what tells two records apart.
+          InfoRow('Guardian', mark((r) => text(r, 'guardian_name'))),
+          InfoRow('Login', mark(login)),
           InfoRow('Visits', '$visits'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () =>
+                  context.go('${Routes.adminPatients}?no=${Uri.encodeQueryComponent('${p['patient_no']}')}'),
+              icon: const Icon(Icons.open_in_new, size: 20),
+              label: Text('Open the full record of ${p['patient_no']}'),
+            ),
+          ),
         ],
       ),
     );
