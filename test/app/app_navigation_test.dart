@@ -56,8 +56,8 @@ void main() {
     await open(tester, FakeSession(staffSession(StaffRole.desk)), Routes.station('ST3'));
     // Menu label and page title are the same words.
     expect(find.text('Station queues'), findsNWidgets(2));
-    // Consultation's own number is the one on the big panel.
-    expect(find.text('A-009'), findsOneWidget);
+    // Consultation's own number is on its tab and on the big panel.
+    expect(find.text('A-009'), findsNWidgets(2));
     expect(find.text('Pharmacy'), findsWidgets);
   });
 

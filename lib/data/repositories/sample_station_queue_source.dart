@@ -217,11 +217,15 @@ class SampleStationQueueSource implements StationQueueSource {
   Future<void> reopen(int entryId, {required String reason}) async {
     final r = _entries.where((r) => r.id == entryId).firstOrNull ?? _ended.where((r) => r.id == entryId).firstOrNull;
     final back = r?.finished;
-    if (r == null || back == null) throw const QueueActionException('Only a completed step can be reopened.');
+    if (r == null || back == null) {
+      throw const QueueActionException('Only a completed or transferred step can be reopened.');
+    }
     if (!_ended.contains(r) && (r.status == 'called' || r.status == 'in_service')) {
       throw const QueueActionException('The next station already called this patient.');
     }
-    if (_ended.remove(r)) _entries.add(r);
+    if (_ended.remove(r)) {
+      _entries.add(r);
+    }
     r
       ..stationId = back.stationId
       ..line = back.line
@@ -241,7 +245,10 @@ class SampleStationQueueSource implements StationQueueSource {
 
   @override
   Future<void> transfer(int entryId, String toStationId, {required String reason}) async {
-    _row(entryId)
+    final r = _row(entryId);
+    // Kept so the transfer can be undone (reopen_step also reopens a transferred step).
+    r.finished = (stationId: r.stationId, line: r.line);
+    r
       ..stationId = toStationId
       ..status = 'waiting'
       ..recalls = 0
