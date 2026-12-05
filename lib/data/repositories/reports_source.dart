@@ -40,5 +40,11 @@ abstract class ReportsSource {
   Future<List<WeeklyCount>> weeklyCounts(ReportData data);
 
   /// Writes who exported what in `report_exports`.
-  Future<void> logExport(String reportType, {DateTime? from, DateTime? to, required bool simulated});
+  Future<void> logExport(
+    String reportType, {
+    DateTime? from,
+    DateTime? to,
+    required bool simulated,
+    String format = 'csv',
+  });
 }

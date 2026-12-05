@@ -166,5 +166,11 @@ class SampleReportsSource implements ReportsSource {
   ];
 
   @override
-  Future<void> logExport(String reportType, {DateTime? from, DateTime? to, required bool simulated}) async {}
+  Future<void> logExport(
+    String reportType, {
+    DateTime? from,
+    DateTime? to,
+    required bool simulated,
+    String format = 'csv',
+  }) async {}
 }

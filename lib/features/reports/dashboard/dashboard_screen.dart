@@ -10,7 +10,8 @@ import '../../../data/models/staff_role.dart';
 import '../../../data/repositories/reports_source.dart';
 import '../widgets/charts.dart';
 import '../widgets/report_page.dart';
-import '../widgets/save_csv.dart';
+import '../widgets/report_document.dart';
+import '../widgets/report_export.dart';
 import 'compare_years.dart';
 import 'station_journey.dart';
 
@@ -133,42 +134,69 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   String? _serviceName(DashboardFigures f) => f.services.where((s) => s.$1 == _service).firstOrNull?.$2;
 
-  Future<void> _export() async {
+  /// What the CSV and the PDF both say, so the two files always agree.
+  ReportDocument _document() {
     final f = _figures;
-    final saved = saveCsv('intakequeue-dashboard-${_span.from.toIso8601String().substring(0, 10)}.csv', [
-      ['IntakeQueue dashboard', _span.label],
-      ['Data', _data.isSimulated ? 'SIMULATED: ${_data.name}' : _data.name],
-      ['Service', _service == null ? 'All services' : _serviceName(f)],
-      ['Patients', f.patients],
-      ['Booked', f.booked],
-      ['Walk-in', f.walkIns],
-      ['Average queue wait (min)', f.averageWait?.toStringAsFixed(1)],
-      ['Average total time (min)', f.averageTotal?.toStringAsFixed(1)],
-      [],
-      ['Station', 'Served', 'Average wait (min)', 'Average service (min)', 'Skipped or not served'],
-      for (final s in f.stations)
-        [s.station.name, s.served, s.wait?.toStringAsFixed(1), s.service?.toStringAsFixed(1), s.unserved],
-      [],
-      ['Date', 'Patients'],
-      for (final (d, n) in f.byDay) [Fmt.date(d), n],
-      if (_months.isNotEmpty) ...[[], ...yearRows(_months, total: 'All services')],
-      [],
-      ['Service', 'Patients'],
-      for (final (s, n) in f.byService) [s, n],
-      [],
-      ['Reported separately', 'Count'],
-      for (final (name, n) in _separate(f)) [name, n],
-    ]);
-    if (!saved) return;
-    try {
-      await widget.source.logExport('operational', from: _span.from, to: _span.to, simulated: _data.isSimulated);
-    } on Object {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Downloaded, but the export was not logged.')));
-      }
-    }
+    final years = _months.isEmpty ? const <List<Object?>>[] : yearRows(_months, total: 'All services');
+    return ReportDocument(
+      title: 'IntakeQueue dashboard',
+      period: _span.label,
+      dataName: _data.name,
+      simulated: _data.isSimulated,
+      notes: const ['Wait is from joining the line to being called. Emergencies and outage records are not timed.'],
+      facts: [
+        ('Service', _service == null ? 'All services' : _serviceName(f)),
+        ('Station', _station == null ? 'All stations' : _stations.where((s) => s.id == _station).firstOrNull?.name),
+        ('Patients', f.patients),
+        ('Booked', f.booked),
+        ('Walk-in', f.walkIns),
+        ('Average queue wait (min)', f.averageWait?.toStringAsFixed(1)),
+        ('Average total time (min)', f.averageTotal?.toStringAsFixed(1)),
+      ],
+      tables: [
+        ExportTable(
+          heading: 'Figures by station',
+          columns: const ['Station', 'Served', 'Average wait (min)', 'Average service (min)', 'Skipped or not served'],
+          rows: [
+            for (final s in f.stations)
+              [s.station.name, s.served, s.wait?.toStringAsFixed(1), s.service?.toStringAsFixed(1), s.unserved],
+          ],
+        ),
+        ExportTable(
+          heading: 'Patients per day',
+          columns: const ['Date', 'Patients'],
+          rows: [
+            for (final (d, n) in f.byDay) [Fmt.date(d), n],
+          ],
+          pdfLastRows: 31,
+        ),
+        if (years.isNotEmpty) ExportTable(heading: 'Compare the years', columns: years.first, rows: years.sublist(1)),
+        ExportTable(
+          heading: 'Services availed',
+          columns: const ['Service', 'Patients'],
+          rows: [
+            for (final (s, n) in f.byService) [s, n],
+          ],
+        ),
+        ExportTable(
+          heading: 'Reported separately',
+          columns: const ['Kind', 'Count'],
+          rows: [
+            for (final (name, n) in _separate(f)) [name, n],
+          ],
+        ),
+      ],
+    );
   }
+
+  Future<void> _export(ExportFormat format) => exportReport(
+    context,
+    doc: _document(),
+    fileName: 'intakequeue-dashboard-${_span.from.toIso8601String().substring(0, 10)}',
+    format: format,
+    log: (code) =>
+        widget.source.logExport('operational', from: _span.from, to: _span.to, simulated: _data.isSimulated, format: code),
+  );
 
   List<(String, int)> _separate(DashboardFigures f) => [
     ('Skipped or not served', f.unservedSteps),
@@ -193,11 +221,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       subtitle: 'Patient volume and waiting time, from the queue timestamps.',
       actions: [
         TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Refresh')),
-        OutlinedButton.icon(
-          onPressed: visits == null || _figures.patients == 0 ? null : _export,
-          icon: const Icon(Icons.download_outlined),
-          label: const Text('Export CSV'),
-        ),
+        ...exportButtons(enabled: visits != null && _figures.patients != 0, onExport: _export),
       ],
       filters: [
         PeriodFilter(span: _span, onChanged: _show, years: {for (final m in _months) m.year}.toList()),

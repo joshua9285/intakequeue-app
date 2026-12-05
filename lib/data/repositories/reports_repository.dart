@@ -186,10 +186,15 @@ class SupabaseReportsSource implements ReportsSource {
   }
 
   @override
-  Future<void> logExport(String reportType, {DateTime? from, DateTime? to, required bool simulated}) =>
-      _client.from('report_exports').insert({
+  Future<void> logExport(
+    String reportType, {
+    DateTime? from,
+    DateTime? to,
+    required bool simulated,
+    String format = 'csv',
+  }) => _client.from('report_exports').insert({
         'report_type': reportType,
-        'file_format': 'csv',
+        'file_format': format,
         'date_from': from == null ? null : _day(from),
         'date_to': to == null ? null : _day(to),
         'is_simulated': simulated,
