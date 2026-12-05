@@ -47,7 +47,7 @@ class _ListsScreenState extends State<ListsScreen> with LookupLoader {
           keyColumns: const ['priority_group_code'],
           orderBy: const ['label'],
           addLabel: 'Add a group',
-          note: 'Senior citizen, person with disability and pregnant. Children are not a priority group. Staff confirm priority at the desk; the ages here are only hints.',
+          note: 'Staff confirm priority at the desk; the ages here are only hints. Children are not a priority group.',
           initialForAdd: () => {'is_active': true, 'status': 'to_confirm'},
           itemName: (r) => '${r['label']}',
           tracksRhuConfirmation: true,
@@ -87,9 +87,7 @@ class _ListsScreenState extends State<ListsScreen> with LookupLoader {
           keyColumns: const ['morbidity_id'],
           orderBy: const ['fhsis_no'],
           addLabel: 'Add a category',
-          note:
-              'Health staff choose one at Consultation. The prediction panel counts cases by these categories. '
-              'They follow the FHSIS list: the DOH health report form the RHU fills in, which numbers them.',
+          note: 'Health staff choose one at Consultation; possible trends count by these. Numbered as in FHSIS.',
           initialForAdd: () => {'is_active': true},
           itemName: (r) => '${r['disease_condition']}',
           autoKey: nextCode('morbidity_id', 'M'),
@@ -133,9 +131,7 @@ class _ListsScreenState extends State<ListsScreen> with LookupLoader {
           keyColumns: const ['psgc10'],
           orderBy: const ['sort_order', 'barangay_name'],
           addLabel: 'Add a barangay',
-          note:
-              '23 barangays of Luisiana plus Outside Luisiana. Used on registration and on the barangay map. '
-              'The PSGC code is the official number the PSA gives each barangay.',
+          note: 'For registration and the barangay map. PSGC is the official PSA code of each barangay.',
           initialForAdd: () => {'is_active': true},
           itemName: (r) => '${r['barangay_name']}',
           columns: [
@@ -186,7 +182,7 @@ class _ListsScreenState extends State<ListsScreen> with LookupLoader {
             keyColumns: const ['purpose_code'],
             orderBy: const ['sort_order', 'label'],
             addLabel: 'Add a purpose',
-            note: 'What a patient picks when booking, like check-up or vaccination. It suggests a service; nurses and doctors do the assessment.',
+            note: 'What a patient picks when booking. It suggests a service; staff do the assessment.',
             initialForAdd: () => {'is_active': true},
             autoKey: codeFromName('purpose_code', 'label'),
             columns: [

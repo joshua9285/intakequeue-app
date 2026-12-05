@@ -38,13 +38,13 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   String? _error;
 
   // What is picked in the filter boxes. Nothing changes until Apply, so every filter works the same way.
-  String? _table, _action;
+  String? _area, _action;
   final _patient = TextEditingController();
   final _from = TextEditingController();
   final _to = TextEditingController();
 
   // What is applied, shown in the count line ("3 entries · P-000002 · Changed").
-  String? _appliedTable, _appliedAction, _patientNo, _fromDate, _toDate;
+  String? _appliedArea, _appliedAction, _patientNo, _fromDate, _toDate;
 
   /// The record behind [_patientNo]. Staff only ever see the patient number (P-000123), so the filter takes
   /// that and looks up the internal id itself.
@@ -85,7 +85,8 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         orderBy: const ['occurred_at'],
         descending: true,
         limit: _limit,
-        equals: {'table_name': ?_appliedTable, 'action': ?_appliedAction, 'patient_id': ?_patientId},
+        equals: {'action': ?_appliedAction, 'patient_id': ?_patientId},
+        oneOf: _appliedArea == null ? null : ('table_name', _tablesOf(_appliedArea!)),
         between: _fromDate == null && to == null
             ? null
             : (
@@ -110,6 +111,9 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       if (mounted) setState(() => _error = 'The audit log could not be loaded. Check your internet connection.');
     }
   }
+
+  /// The tables behind one choice of the Where filter.
+  List<Object> _tablesOf(String area) => [...?auditAreas.where((a) => a.$1 == area).firstOrNull?.$2];
 
   /// True while older entries are being read.
   bool _more = false;
@@ -167,7 +171,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     }
     setState(() {
       _filterProblem = null;
-      _appliedTable = _table;
+      _appliedArea = _area;
       _appliedAction = _action;
       _patientNo = no.isEmpty ? null : no;
       _patientId = patientId;
@@ -184,7 +188,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
       c.clear();
     }
     setState(() {
-      _table = _action = _appliedTable = _appliedAction = _patientNo = _fromDate = _toDate = null;
+      _area = _action = _appliedArea = _appliedAction = _patientNo = _fromDate = _toDate = null;
       _patientId = null;
       _filterProblem = null;
       _entries = null;
@@ -194,14 +198,14 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   }
 
   bool get _filtered =>
-      _appliedTable != null || _appliedAction != null || _patientNo != null || _fromDate != null || _toDate != null;
+      _appliedArea != null || _appliedAction != null || _patientNo != null || _fromDate != null || _toDate != null;
 
   String _day(String iso) => Fmt.date(DateTime.parse(iso));
 
   /// The applied filters in words: "P-000002 · Changed · from 1 Dec 2026".
   String get _filterWords => [
     ?_patientNo,
-    if (_appliedTable != null) tableWords(_appliedTable),
+    ?_appliedArea,
     if (_appliedAction != null) _actionWords(_appliedAction),
     if (_fromDate != null) 'from ${_day(_fromDate!)}',
     if (_toDate != null) 'to ${_day(_toDate!)}',
@@ -256,7 +260,6 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   @override
   Widget build(BuildContext context) {
     final entries = _entries;
-    final tables = auditedTables.toList()..sort((a, b) => tableWords(a).compareTo(tableWords(b)));
     return AdminPage(
       source: widget.source,
       title: 'Audit log',
@@ -275,12 +278,12 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 SizedBox(
-                  width: 240,
+                  width: 280,
                   child: AppDropdown<String?>(
-                    label: 'Record',
-                    value: _table,
-                    items: [(null, 'All records'), for (final t in tables) (t, tableWords(t))],
-                    onChanged: (v) => _table = v,
+                    label: 'Where',
+                    value: _area,
+                    items: [(null, 'Every page'), for (final (area, _) in auditAreas) (area, area)],
+                    onChanged: (v) => _area = v,
                   ),
                 ),
                 SizedBox(

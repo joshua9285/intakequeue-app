@@ -7,6 +7,7 @@ import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
+import '../patients/patient_records_screen.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/escape_closes.dart';
 import '../widgets/record_editor.dart';
@@ -396,11 +397,9 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
                 if (correcting)
                   FilledButton.icon(
                     onPressed: when(
-                      () => context.go(
-                        '${Routes.adminPatients}?no=${Uri.encodeQueryComponent(_numbers[r['patient_id']]!)}',
-                      ),
+                      () => context.go(patientRecordLink(_numbers[r['patient_id']], from: Routes.adminDataRequests)),
                     ),
-                    icon: const Icon(Icons.open_in_new),
+                    icon: const Icon(Icons.arrow_forward),
                     label: const Text('Open patient record'),
                   ),
                 if (r['request_type'] == 'erase_data')

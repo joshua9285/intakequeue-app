@@ -6,6 +6,7 @@ import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
+import '../patients/patient_records_screen.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/escape_closes.dart';
 import '../widgets/record_editor.dart';
@@ -310,9 +311,9 @@ class _Record extends StatelessWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              onPressed: () =>
-                  context.go('${Routes.adminPatients}?no=${Uri.encodeQueryComponent('${p['patient_no']}')}'),
-              icon: const Icon(Icons.open_in_new, size: 20),
+              // Same tab, with Back to this page there, so no new-tab icon.
+              onPressed: () => context.go(patientRecordLink(p['patient_no'], from: Routes.adminDuplicates)),
+              icon: const Icon(Icons.arrow_forward, size: 20),
               label: Text('Open the full record of ${p['patient_no']}'),
             ),
           ),

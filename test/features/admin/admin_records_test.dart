@@ -437,11 +437,11 @@ void main() {
   testWidgets('audit log: every filter waits for Apply, and dates limit the range', (t) async {
     await open(t, Routes.adminAuditLog);
     // Picking a record type alone changes nothing until Apply.
-    await tap(t, find.widgetWithText(DropdownMenuFormField<String?>, 'Record'));
-    await tap(t, find.text('Consultation').last);
+    await tap(t, find.widgetWithText(DropdownMenuFormField<String?>, 'Where'));
+    await tap(t, find.text('Clinical entries (health staff)').last);
     expect(find.text('2 entries'), findsOneWidget);
     await tap(t, button('Apply'));
-    expect(find.text('1 entry · Consultation'), findsOneWidget);
+    expect(find.text('1 entry · Clinical entries (health staff)'), findsOneWidget);
     await tap(t, find.widgetWithText(TextButton, 'Clear filters'));
 
     // Both sample entries are on 1 Dec 2026.

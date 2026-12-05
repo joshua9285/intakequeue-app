@@ -25,7 +25,8 @@ abstract class AdminSource {
 
   /// Rows of [table], ordered by the given columns. Optional narrowing:
   /// [equals] keeps rows whose columns have those values, [oneOf] keeps rows whose column is in a list,
-  /// [search] keeps rows where any of the columns contains the text, [limit] caps the number of rows.
+  /// [search] keeps rows where each typed word is in at least one of the columns, so "Juan Cruz" finds a first
+  /// name Juan with a last name Cruz; [limit] caps the number of rows.
   /// [between] keeps rows whose column is from the first value (included) up to the second (left out);
   /// either end may be null for an open range, e.g. audit entries from one date to another.
   Future<List<DbRow>> rows(
@@ -93,10 +94,12 @@ class SupabaseAdminSource implements AdminSource {
       if (to != null) filter = filter.lt(column, to);
     }
     if (oneOf != null) filter = filter.inFilter(oneOf.$1, oneOf.$2);
-    if (search != null && search.$2.trim().isNotEmpty) {
-      // Characters that mean something inside a PostgREST filter are dropped from the search text.
-      final text = search.$2.trim().replaceAll(RegExp(r'[%,()*]'), ' ');
-      filter = filter.or([for (final c in search.$1) '$c.ilike.%$text%'].join(','));
+    if (search != null) {
+      final words = searchWords(search.$2);
+      // One "or" per word, all of them required: every word must be in some column.
+      String anyColumn(String w) => [for (final c in search.$1) '$c.ilike.%$w%'].join(',');
+      if (words.length == 1) filter = filter.or(anyColumn(words.single));
+      if (words.length > 1) filter = filter.or('and(${[for (final w in words) 'or(${anyColumn(w)})'].join(',')})');
     }
     PostgrestTransformBuilder<PostgrestList> ordered = filter;
     for (final c in orderBy) {
@@ -132,7 +135,11 @@ class SupabaseAdminSource implements AdminSource {
     }
     // select() makes a row that RLS hid show up as an error instead of "saved".
     final changed = await query.select();
-    if (changed.isEmpty) throw const AdminException('Nothing was changed. Is this account an admin?');
+    if (changed.isEmpty) {
+      throw const AdminException(
+        'Not saved: this record was not found. Someone may have changed or removed it. Reload the page to see it now.',
+      );
+    }
   });
 
   @override
@@ -209,12 +216,23 @@ String explainWrite(String? code, String message) {
   };
 }
 
+/// The words of a search, without the characters that mean something inside a PostgREST filter.
+List<String> searchWords(String text) =>
+    text.replaceAll(RegExp(r'[%,()*.:]'), ' ').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+
 /// Postgres names unnamed rules after the table and columns, e.g. "service_stations_service_id_step_order_key",
 /// and table-wide checks "<table>_check", "<table>_check1" in the order the migration lists them
 /// (checked against the hosted database). Longer names come first, since the match is by containment.
 /// The forms check most of these first; these sentences are for what slips past (another admin saving at once).
 const _ruleWords = [
   ('service_stations_service_id_step_order', 'This service already has a step with that number.'),
+  ('services_queue_prefix', 'That queue letter is already used by another service. Choose a different one.'),
+  ('patients_contact_format', 'Use a mobile number like 09171234567, or a landline with its area code.'),
+  (
+    'patients_required_fields',
+    'First name, last name, sex, birthdate, barangay and contact number cannot be left empty.',
+  ),
+  ('appointments_slot_id', 'It has bookings, so it cannot be deleted. Edit it and untick Active instead.'),
   ('schedule_slots_schedule_id_starts_at', 'This schedule already has a slot starting at that time.'),
   ('calendar_exceptions_exception_date_service_id', 'There is already a holiday or closure on that date for it.'),
   ('services_check', 'The maximum age cannot be below the minimum age.'),

@@ -33,7 +33,7 @@ class StationsScreen extends StatelessWidget {
         autoKey: nextCode('station_id', 'ST', width: 1),
         orderBy: const ['step_order'],
         addLabel: 'Add a station',
-        note: 'Deactivate a station instead of deleting it, so past visits keep their history. Which services pass through a station is set on Services and routes.',
+        note: 'To stop using a station, untick Active: past visits keep it. Routes are set on Services and routes.',
         initialForAdd: () => {'servers': 1, 'is_active': true, 'status': 'to_confirm'},
         itemName: (r) => '${r['name']}',
         tracksRhuConfirmation: true,

@@ -134,7 +134,7 @@ void main() {
     await tap(t, find.widgetWithText(TextButton, 'Open the full record of P-0002'));
     expect(
       GoRouter.of(t.element(find.byType(Scaffold).first)).state.uri.toString(),
-      '${Routes.adminPatients}?no=P-0002',
+      '${Routes.adminPatients}?no=P-0002&from=%2Fadmin%2Fduplicates',
     );
   });
 

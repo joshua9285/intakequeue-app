@@ -43,8 +43,8 @@ class SampleAdminSource implements AdminSource {
             equals.entries.every((e) => r[e.key] == e.value) &&
             (oneOf == null || oneOf.$2.contains(r[oneOf.$1])) &&
             (search == null ||
-                search.$2.trim().isEmpty ||
-                search.$1.any((c) => '${r[c] ?? ''}'.toLowerCase().contains(search.$2.trim().toLowerCase()))))
+                searchWords(search.$2)
+                    .every((w) => search.$1.any((c) => '${r[c] ?? ''}'.toLowerCase().contains(w.toLowerCase())))))
           DbRow.from(r),
     ];
     for (final c in orderBy.reversed) {
@@ -89,6 +89,19 @@ class SampleAdminSource implements AdminSource {
   Future<void> delete(String table, DbRow key) async {
     final row = _find(table, key);
     if (row == null) throw const AdminException('Nothing was deleted. Reload the page; it may be gone already.');
+    // As in the database: a schedule takes its slots with it, and a slot with bookings stays.
+    final slots = switch (table) {
+      'schedule_slots' => [row],
+      'service_schedules' => [
+        for (final s in _tables['schedule_slots'] ?? const <DbRow>[])
+          if (s['schedule_id'] == row['id']) s,
+      ],
+      _ => const <DbRow>[],
+    };
+    final booked = (_tables['appointments'] ?? const <DbRow>[]).any((a) => slots.any((s) => s['id'] == a['slot_id']));
+    if (booked) throw AdminException(explainWrite('23503', 'violates constraint "appointments_slot_id_fkey"'));
+    _tables['schedule_slots']?.removeWhere(slots.contains);
+    _tables['slot_overrides']?.removeWhere((o) => slots.any((s) => s['id'] == o['slot_id']));
     _tables[table]!.remove(row);
   }
 

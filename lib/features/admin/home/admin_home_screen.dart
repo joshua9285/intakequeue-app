@@ -23,6 +23,9 @@ class AdminHomeScreen extends StatefulWidget {
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
   /// Null until loaded. Keys: staff, duplicates, requests, reschedule.
   Map<String, int>? _counts;
+
+  /// The setup steps in the order they depend on each other, each with what is still missing (null when done).
+  List<SetupStep> _steps = const [];
   bool _failed = false;
 
   @override
@@ -40,8 +43,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       final requests = await src.rows('data_privacy_requests');
       // Only bookings still booked for today or later; Schedules and slots lists the same ones.
       final reschedule = await bookingsToReschedule(src);
+      final steps = await setupSteps(src);
       if (!mounted) return;
       setState(() {
+        _steps = steps;
         _counts = {
           'staff': staff.length,
           'duplicates': dups.length,
@@ -54,12 +59,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     }
   }
 
+  /// True while a step before online booking is missing (all but the last, confirming with the RHU).
+  bool get _bookingBlocked => _steps.take(_steps.length - 1).any((s) => s.missing != null);
+
   @override
   Widget build(BuildContext context) {
     final c = _counts;
     // On a wide screen the side menu already lists the admin pages; repeating them here was only noise.
-    // The Records pages sit under another menu, so their shortcuts stay. On a phone the menu is a drawer,
-    // so every tile stays.
+    // On a phone the menu is a drawer, so every tile stays.
     final menuShown = MediaQuery.sizeOf(context).width >= navWidth(context, 1080);
     return AdminPage(
       source: widget.source,
@@ -70,13 +77,27 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           PageError('The counts could not be loaded. The admin pages still work.', onRetry: _load)
         else if (c == null)
           const PageLoading()
-        else
+        else ...[
+          // Only while something is missing: a first-time admin sees what to set up, and in what order. It comes
+          // first while patients cannot book yet; after that the daily list comes first.
+          if (_bookingBlocked) _SetupCard(_steps),
           SectionCard(
             title: 'Needs attention',
             children: [
               _Attention('Staff accounts waiting for approval', c['staff']!, Routes.adminStaff),
-              _Attention('Possible duplicate patient records', c['duplicates']!, Routes.adminDuplicates),
-              _Attention('Data privacy requests to handle', c['requests']!, Routes.adminDataRequests),
+              // These two pages are under Records in the menu; the line says so, so the jump is expected.
+              _Attention(
+                'Possible duplicate patient records',
+                c['duplicates']!,
+                Routes.adminDuplicates,
+                waiting: 'Open to review. Under Records in the menu.',
+              ),
+              _Attention(
+                'Data privacy requests to handle',
+                c['requests']!,
+                Routes.adminDataRequests,
+                waiting: 'Open to review. Under Records in the menu.',
+              ),
               // Read-only list: the patients pick the new time themselves.
               _Attention(
                 'Bookings marked Please reschedule',
@@ -86,6 +107,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               ),
             ],
           ),
+          if (!_bookingBlocked && _steps.any((s) => s.missing != null)) _SetupCard(_steps),
+        ],
         // The same groups as the menu, so a link here never lands somewhere unexpected.
         if (!menuShown)
           const _Group('Admin pages', null, [
@@ -97,7 +120,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             _Tile(Routes.adminSettings, 'Booking window, no-show cutoff, recall limit'),
             _Tile(Routes.adminSimulatedData, 'Weekly counts for possible trends'),
           ]),
-        const _Group('Records', 'These pages are under Records in the menu.', [
+        // These admin-only pages are a work area of their own in the menu (Records), so a list there is never
+        // longer than a laptop screen. Their shortcuts stay here, and the counts above say where they are.
+        const _Group('Records', 'These pages are under Records in the menu, at the left.', [
           _Tile(Routes.adminPatients, 'Search and correct basic information'),
           _Tile(Routes.adminDuplicates, 'Compare and link or clear flagged records'),
           _Tile(Routes.adminDataRequests, 'Withdraw consent, erase, correct, copy'),
@@ -137,12 +162,131 @@ class _Attention extends StatelessWidget {
   }
 }
 
+/// One setup step on Admin home: its page, its words, and what is still missing (null when done).
+class SetupStep {
+  const SetupStep(this.route, this.title, this.missing);
+  final String route, title;
+  final String? missing;
+}
+
+/// The setup an RHU needs before patients can book, in the order each step needs the one before it.
+Future<List<SetupStep>> setupSteps(AdminSource src) async {
+  final [stations, services, routes, hours, schedules, slots, groups] = await Future.wait([
+    for (final t in [
+      'stations',
+      'services',
+      'service_stations',
+      'rhu_hours',
+      'service_schedules',
+      'schedule_slots',
+      'priority_groups',
+    ])
+      src.rows(t),
+  ]);
+  bool active(DbRow r) => r['is_active'] == true;
+  final noRoute = [
+    for (final s in services.where(active))
+      if (!routes.any((r) => r['service_id'] == s['service_id'])) '${s['name']}',
+  ];
+  final days = {for (final h in hours) '${h['weekday']}'}.length;
+  final toConfirm = [...services, ...stations, ...groups].where((r) => r['status'] != 'confirmed').length;
+  return [
+    SetupStep(
+      Routes.adminStations,
+      'Stations',
+      stations.any(active) ? null : 'No station yet. Add where patients wait.',
+    ),
+    SetupStep(
+      Routes.adminServices,
+      'Services and their routes',
+      !services.any(active)
+          ? 'No service yet.'
+          : noRoute.isEmpty
+          ? null
+          : 'No route yet: ${noRoute.join(', ')}.',
+    ),
+    SetupStep(Routes.adminSchedules, 'RHU hours', days >= 7 ? null : '${7 - days} of 7 days have no hours yet.'),
+    SetupStep(
+      Routes.adminSchedules,
+      'Weekly schedules',
+      schedules.any(active) ? null : 'No weekly schedule yet. Add one day, then Copy to days.',
+    ),
+    SetupStep(
+      Routes.adminSchedules,
+      'Online time slots',
+      slots.any(active) ? null : 'No slot yet, so nobody can book online. Use Make slots on a schedule.',
+    ),
+    SetupStep(
+      Routes.adminServices,
+      'Confirm the values with RHU Luisiana',
+      toConfirm == 0 ? null : '$toConfirm services, stations and priority groups are still to confirm.',
+    ),
+  ];
+}
+
+/// "Setting up": the steps still to do, in order, each with what is missing and a link to its page. The steps
+/// already done are one line, so a nearly set-up RHU sees one short card.
+class _SetupCard extends StatelessWidget {
+  const _SetupCard(this.steps);
+
+  final List<SetupStep> steps;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final done = [
+      for (final s in steps)
+        if (s.missing == null) s.title,
+    ];
+    return SectionCard(
+      title: 'Setting up',
+      children: [
+        Text(
+          'In this order: each step needs the one before it. This card goes away when all are done.',
+          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        if (done.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(child: Icon(Icons.check_circle, color: scheme.primary, size: 20)),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Done: ${done.join(', ')}.', style: text.bodyMedium)),
+            ],
+          ),
+        ],
+        const SizedBox(height: 4),
+        for (final (i, step) in steps.indexed)
+          if (step.missing != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              onTap: () => context.go(step.route),
+              leading: CircleAvatar(
+                radius: 14,
+                backgroundColor: scheme.surfaceContainerHighest,
+                foregroundColor: scheme.onSurface,
+                child: Text('${i + 1}', style: text.labelLarge),
+              ),
+              title: Text(step.title, style: text.titleMedium),
+              subtitle: Text(step.missing!),
+              trailing: const Icon(Icons.chevron_right),
+            ),
+      ],
+    );
+  }
+}
+
+/// A titled card of page links, in rows of equal tiles: as many as fit, each row as tall as its tallest tile.
 class _Group extends StatelessWidget {
   const _Group(this.title, this.note, this.tiles);
 
   final String title;
   final String? note;
   final List<_Tile> tiles;
+
+  static const _gap = 12.0, _least = 240.0;
 
   @override
   Widget build(BuildContext context) => SectionCard(
@@ -156,7 +300,31 @@ class _Group extends StatelessWidget {
         ),
         const SizedBox(height: 12),
       ],
-      Wrap(spacing: 12, runSpacing: 12, children: tiles),
+      LayoutBuilder(
+        builder: (context, box) {
+          final across = ((box.maxWidth + _gap) / (_least + _gap)).floor().clamp(1, tiles.length);
+          final width = (box.maxWidth - _gap * (across - 1)) / across;
+          return Column(
+            children: [
+              for (var i = 0; i < tiles.length; i += across)
+                Padding(
+                  padding: EdgeInsets.only(bottom: i + across < tiles.length ? _gap : 0),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var j = i; j < i + across; j++) ...[
+                          if (j > i) const SizedBox(width: _gap),
+                          SizedBox(width: width, child: j < tiles.length ? tiles[j] : null),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     ],
   );
 }
@@ -173,31 +341,28 @@ class _Tile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final item = staffNavItem(route);
     final icon = item.icon, title = item.label;
-    return SizedBox(
-      width: 260,
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.all(16),
-          minimumSize: const Size(260, 88),
-        ),
-        onPressed: () => context.go(route),
-        child: Row(
-          children: [
-            Icon(icon, color: scheme.primary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(title, style: text.titleMedium),
-                  Text(subtitle, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-                ],
-              ),
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.all(16),
+        minimumSize: const Size(0, 88),
+      ),
+      onPressed: () => context.go(route),
+      child: Row(
+        children: [
+          Icon(icon, color: scheme.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, style: text.titleMedium),
+                Text(subtitle, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

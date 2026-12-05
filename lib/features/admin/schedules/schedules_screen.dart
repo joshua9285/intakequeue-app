@@ -6,6 +6,7 @@ import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
+import '../patients/patient_records_screen.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/escape_closes.dart';
 import '../widgets/record_editor.dart';
@@ -62,6 +63,25 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
   /// Goes up after slots were made or copied elsewhere on the page, so the slot table reloads.
   int _slotsVersion = 0;
 
+  /// Goes up after an Undo took weekly schedules away, so their table reloads.
+  int _schedulesVersion = 0;
+
+  /// The last Make slots or Copy to days, and how to take it back. It stays in the Weekly schedules card
+  /// until the next one, so a mistake of dozens of slots is one click to undo, not one Delete per slot.
+  ({String done, Future<void> Function() undo})? _undoable;
+  String? _undoError;
+  bool _undoing = false;
+
+  /// The cards of this page, in order, for the jump links at the top.
+  static const _sections = [
+    'RHU hours',
+    'Holidays and closures',
+    'Changes on one date',
+    'Weekly schedules',
+    'Online time slots',
+  ];
+  final _at = {for (final name in _sections) name: GlobalKey()};
+
   @override
   void initState() {
     super.initState();
@@ -75,13 +95,95 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
     _changed();
   }
 
-  /// After Copy to days or Make slots: the schedules, the slots and the lookups are all new.
-  Future<void> _afterBulk(Future<void> Function() reloadSchedules, String done) async {
+  /// After Copy to days or Make slots: the schedules, the slots and the lookups are all new. What was done
+  /// stays in view with Undo.
+  Future<void> _afterBulk(Future<void> Function() reloadSchedules, String done, Future<void> Function() undo) async {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+    setState(() {
+      _undoable = (done: done, undo: undo);
+      _undoError = null;
+    });
     await reloadSchedules();
     await loadLookups();
     if (mounted) setState(() => _slotsVersion++);
+  }
+
+  /// Takes the last Make slots or Copy to days back. A slot that was booked meanwhile stays, and says so.
+  Future<void> _undo() async {
+    final last = _undoable;
+    if (last == null) return;
+    setState(() {
+      _undoing = true;
+      _undoError = null;
+    });
+    String? error;
+    try {
+      await last.undo();
+    } on AdminException catch (e) {
+      error = 'Not undone. ${e.message}';
+    } catch (_) {
+      error = 'Not undone. Check your internet connection and try again.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _undoing = false;
+      _undoError = error;
+      if (error == null) _undoable = null;
+      _schedulesVersion++;
+      _slotsVersion++;
+    });
+    if (error == null) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Undone.')));
+    await loadLookups();
+    _changed();
+  }
+
+  /// "Made 14 slots." with Undo, in the Weekly schedules card.
+  Widget? _undoLine() {
+    final last = _undoable;
+    if (last == null) return null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Semantics(liveRegion: true, child: Text(last.done, style: Theme.of(context).textTheme.bodyLarge)),
+            if (_undoing)
+              const SavingLine(label: 'Undoing…')
+            else ...[
+              TextButton.icon(onPressed: _undo, icon: const Icon(Icons.undo), label: const Text('Undo')),
+              IconButton(
+                tooltip: 'Hide this line',
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() {
+                  _undoable = null;
+                  _undoError = null;
+                }),
+              ),
+            ],
+          ],
+        ),
+        if (_undoError != null) ...[const SizedBox(height: 8), AppNotice(_undoError!)],
+      ],
+    );
+  }
+
+  /// "8:00 AM, 8:30 AM, … 3:30 PM": every start time of a short list, the first and last of a long one.
+  String _startTimes(List<DbRow> slots) {
+    final times = [for (final s in slots) _clock(s['starts_at'])];
+    return times.length <= 12
+        ? times.join(', ')
+        : '${times.take(6).join(', ')}, … ${times.skip(times.length - 2).join(', ')}';
+  }
+
+  /// "Monday, Tuesday and Friday"
+  String _dayList(Iterable<String> days) {
+    final names = [
+      for (final (d, name) in _weekdays)
+        if (days.contains(d)) name,
+    ];
+    return names.length < 2 ? names.join() : '${names.take(names.length - 1).join(', ')} and ${names.last}';
   }
 
   String _hhmm(int minutes) =>
@@ -106,6 +208,8 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
     String? error;
     // The days copied in full, kept across a retry so each is counted once.
     final copied = <String>{};
+    // The weekly schedules this copy added (not ones that were there), for Undo.
+    final madeIds = <Object>[];
     Future<void> write() async {
       // Read again, so a retry after a failure neither copies a day twice nor skips a day whose schedule was
       // saved but whose slots were not: that day gets its slots now.
@@ -114,7 +218,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
       for (final day in picked.where((d) => !copied.contains(d))) {
         final copy =
             now.where((o) => taken([o], day)).firstOrNull ??
-            await widget.source.insertReturning('service_schedules', {
+            await _insertSchedule(madeIds, {
               for (final k in [
                 'service_id',
                 'starts_at',
@@ -177,6 +281,20 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
                               ? null
                               : (v) => set(() => v == true ? picked.add(day) : picked.remove(day)),
                         ),
+                    // What Copy will add, before it is clicked.
+                    if (picked.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          'Adds ${picked.length} weekly ${picked.length == 1 ? 'schedule' : 'schedules'}'
+                          '${slots.isEmpty ? '' : ' and ${picked.length * slots.length} slots'}: '
+                          '${nameIn(lookups!['services']!, 'service_id', service)} on ${_dayList(picked)}, '
+                          '${_clock(schedule['starts_at'])} to ${_clock(schedule['ends_at'])}. Undo takes them back.',
+                          style: Theme.of(c).textTheme.bodyLarge,
+                        ),
+                      ),
+                    ],
                     if (error != null) ...[const SizedBox(height: 12), AppNotice(error!)],
                   ],
                 ),
@@ -220,8 +338,21 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
     // A failure part-way still copied some days, so the tables are reloaded either way.
     if (ok == true || copied.isNotEmpty) {
       final n = copied.length;
-      await _afterBulk(reload, 'Copied to $n ${n == 1 ? 'day' : 'days'}.');
+      await _afterBulk(reload, 'Copied to $n ${n == 1 ? 'day' : 'days'}.', () async {
+        // Read again, so an Undo tried twice does not stop at what the first one took away.
+        final now = await widget.source.rows('service_schedules');
+        for (final id in madeIds) {
+          if (now.any((r) => r['id'] == id)) await widget.source.delete('service_schedules', {'id': id});
+        }
+      });
     }
+  }
+
+  /// Adds one weekly schedule and notes its id in [madeIds].
+  Future<DbRow> _insertSchedule(List<Object> madeIds, DbRow values) async {
+    final row = await widget.source.insertReturning('service_schedules', values);
+    madeIds.add(row['id'] as Object);
+    return row;
   }
 
   /// The slots that fit a schedule at [minutes] each: from its start to its end, around the RHU lunch break
@@ -253,7 +384,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
         ? ''
         : ', around lunch (${_clock(hours!['lunch_start'])} to ${_clock(hours['lunch_end'])})';
     final had = _slotsOf(schedule['id']).length;
-    var made = 0;
+    var made = const <DbRow>[];
     final saved = await showRecordForm(
       context,
       title: 'Make slots: ${_scheduleName(schedule['id'])}',
@@ -276,13 +407,30 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
       check: (v, _) => _newSlots(schedule, v['minutes'] as int, v['places'] as int).isEmpty
           ? ('minutes', 'No new slot of this length fits. Try fewer minutes.')
           : null,
+      // How many slots, at what times, before any is made.
+      preview: (v) {
+        final slots = _newSlots(schedule, v['minutes'] as int, v['places'] as int);
+        if (slots.isEmpty) return null;
+        final n = slots.length;
+        return 'Makes $n ${n == 1 ? 'slot' : 'slots'}, ${v['places']} online places each, starting at '
+            '${_startTimes(slots)}. Undo takes them back.';
+      },
       onSave: (v) async {
         final slots = _newSlots(schedule, v['minutes'] as int, v['places'] as int);
         await widget.source.insertAll('schedule_slots', slots);
-        made = slots.length;
+        made = slots;
       },
     );
-    if (saved != null) await _afterBulk(reload, 'Made $made ${made == 1 ? 'slot' : 'slots'}.');
+    if (saved == null) return;
+    final n = made.length;
+    await _afterBulk(reload, 'Made $n ${n == 1 ? 'slot' : 'slots'}.', () async {
+      final now = await widget.source.rows('schedule_slots', equals: {'schedule_id': schedule['id']});
+      for (final slot in now) {
+        if (made.any((m) => minutesOf(m['starts_at']) == minutesOf(slot['starts_at']))) {
+          await widget.source.delete('schedule_slots', {'id': slot['id']});
+        }
+      }
+    });
   }
 
   /// "Open 8:00 AM to 5:00 PM, lunch 12:00 PM to 1:00 PM" or "Closed", for one row of RHU hours.
@@ -529,313 +677,378 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
         else if (lookups == null)
           const PageLoading()
         else ...[
+          _JumpLinks(
+            names: _sections,
+            onPick: (name) => Scrollable.ensureVisible(
+              _at[name]!.currentContext!,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
+            ),
+          ),
           _RescheduleSection(src, lookups!['services']!, key: ValueKey(_changes)),
-          RecordSection(
-            source: src,
-            title: 'Weekly schedules',
-            table: 'service_schedules',
-            keyColumns: const ['id'],
-            orderBy: const ['service_id', 'weekday', 'starts_at'],
-            addLabel: 'Add a schedule',
-            note:
-                'The days and hours a service runs, and how many walk-ins it takes each day. '
-                'Add one day, then More, Copy to days for the rest of the week.',
-            initialForAdd: () => {'is_active': true, 'effective_from': rhuDateText()},
-            onChanged: _reloadAll,
-            warnBeforeSave: rescheduleWarningFor(src, 'service_schedules'),
-            // One "More" menu, so the table keeps its columns in view on a laptop.
-            extraActions: (r, reload) => [
-              RowMenu(
-                tooltip: 'More for ${_scheduleName(r['id'])}',
-                items: [
-                  (Icons.content_copy, 'Copy to days', () => _copyToDays(r, reload)),
-                  (Icons.view_agenda_outlined, 'Make slots', () => _makeSlots(r, reload)),
-                ],
-              ),
-            ],
-            itemName: (r) => _scheduleName(r['id']),
-            check: (v, _) =>
-                _endsAfterStarts(v) ??
-                (v['effective_to'] != null && '${v['effective_to']}'.compareTo('${v['effective_from']}') < 0
-                    ? ('effective_to', 'Effective until cannot be before Effective from')
-                    : null),
-            columns: [
-              RecordColumn('Service', (r) => nameIn(lookups!['services']!, 'service_id', r['service_id'])),
-              RecordColumn('Day', (r) => _day(r['weekday']), sortBy: (r) => r['weekday']),
-              RecordColumn('From', (r) => _clock(r['starts_at']), sortBy: (r) => shortTime(r['starts_at'])),
-              RecordColumn('To', (r) => _clock(r['ends_at']), sortBy: (r) => shortTime(r['ends_at'])),
-              RecordColumn('Walk-ins a day', (r) => '${r['walk_in_capacity']}'),
-              RecordColumn(
-                'Effective',
-                (r) =>
-                    '${_date(r['effective_from'])}${r['effective_to'] == null ? '' : ' to ${_date(r['effective_to'])}'}',
-                sortBy: (r) => '${r['effective_from']}',
-              ),
-              RecordColumn('Active', (r) => r['is_active'] == true ? 'Yes' : 'No'),
-            ],
-            fields: () => [
-              FieldSpec(
-                'service_id',
-                'Service',
-                kind: FieldKind.choice,
-                required: true,
-                choices: choicesFrom('services', 'service_id'),
-              ),
-              const FieldSpec(
-                'weekday',
-                'Day',
-                kind: FieldKind.choice,
-                required: true,
-                numericChoice: true,
-                choices: _weekdays,
-              ),
-              const FieldSpec('starts_at', 'Starts at', kind: FieldKind.time, required: true),
-              const FieldSpec('ends_at', 'Ends at', kind: FieldKind.time, required: true),
-              const FieldSpec(
-                'walk_in_capacity',
-                'Walk-ins a day',
-                kind: FieldKind.integer,
-                required: true,
-                min: 1,
-                max: 999,
-              ),
-              const FieldSpec('effective_from', 'Effective from', kind: FieldKind.date, required: true),
-              const FieldSpec('effective_to', 'Effective until (optional)', kind: FieldKind.date),
-              const FieldSpec('is_active', 'Active', kind: FieldKind.flag),
-            ],
+          KeyedSubtree(
+            key: _at['RHU hours'],
+            child: RecordSection(
+              source: src,
+              title: 'RHU hours',
+              table: 'rhu_hours',
+              keyColumns: const ['weekday'],
+              orderBy: const ['weekday'],
+              addLabel: 'Set hours for a day',
+              note:
+                  'Closed days are greyed out for patients booking online. Set one day, then More, Copy hours to days.',
+              extraActions: (r, reload) => [
+                RowMenu(
+                  tooltip: 'More for ${_day(r['weekday'])}',
+                  items: [(Icons.content_copy, 'Copy hours to days', () => _copyHours(r, reload))],
+                ),
+              ],
+              columns: [
+                RecordColumn('Day', (r) => _day(r['weekday']), sortBy: (r) => r['weekday']),
+                RecordColumn('Open', (r) => yesNo(r['is_open'])),
+                RecordColumn(
+                  'Opens',
+                  (r) => _clock(r['opens_at']),
+                  sortBy: (r) => shortTime(r['opens_at']).nullIfBlank,
+                ),
+                RecordColumn(
+                  'Closes',
+                  (r) => _clock(r['closes_at']),
+                  sortBy: (r) => shortTime(r['closes_at']).nullIfBlank,
+                ),
+                RecordColumn(
+                  'Lunch',
+                  (r) => r['lunch_start'] == null ? '' : '${_clock(r['lunch_start'])} to ${_clock(r['lunch_end'])}',
+                  sortBy: (r) => shortTime(r['lunch_start']).nullIfBlank,
+                ),
+              ],
+              initialForAdd: () => {'is_open': true},
+              check: _checkHours,
+              onChanged: _changed,
+              warnBeforeSave: rescheduleWarningFor(src, 'rhu_hours'),
+              fields: () => [
+                const FieldSpec(
+                  'weekday',
+                  'Day',
+                  kind: FieldKind.choice,
+                  required: true,
+                  lockedWhenEditing: true,
+                  lockedNote: 'Each day has its own row. Edit that day instead.',
+                  numericChoice: true,
+                  choices: _weekdays,
+                ),
+                const FieldSpec('is_open', 'Open on this day', kind: FieldKind.flag),
+                // A closed day has no hours, so they are asked only for an open one.
+                const FieldSpec('opens_at', 'Opens', kind: FieldKind.time, shownWhen: ('is_open', true)),
+                const FieldSpec('closes_at', 'Closes', kind: FieldKind.time, shownWhen: ('is_open', true)),
+                const FieldSpec(
+                  'lunch_start',
+                  'Lunch starts (optional)',
+                  kind: FieldKind.time,
+                  shownWhen: ('is_open', true),
+                ),
+                const FieldSpec(
+                  'lunch_end',
+                  'Lunch ends (optional)',
+                  kind: FieldKind.time,
+                  shownWhen: ('is_open', true),
+                ),
+              ],
+            ),
           ),
-          RecordSection(
-            key: ValueKey('slots-$_slotsVersion'),
-            source: src,
-            title: 'Online time slots',
-            table: 'schedule_slots',
-            keyColumns: const ['id'],
-            orderBy: const ['schedule_id', 'starts_at'],
-            addLabel: 'Add a slot',
-            note:
-                'The time slots patients can book. Online places are per slot, per date. '
-                'To make many at once, use More, Make slots on a weekly schedule.',
-            initialForAdd: () => {'is_active': true},
-            onChanged: _reloadAll,
-            warnBeforeSave: rescheduleWarningFor(src, 'schedule_slots'),
-            emptyText: 'No slots yet. Add a weekly schedule first, then its slots.',
-            itemName: (r) => 'the ${_clock(r['starts_at'])} to ${_clock(r['ends_at'])} slot',
-            check: _checkSlot,
-            columns: [
-              RecordColumn('Schedule', (r) => _scheduleName(r['schedule_id'])),
-              RecordColumn('From', (r) => _clock(r['starts_at']), sortBy: (r) => shortTime(r['starts_at'])),
-              RecordColumn('To', (r) => _clock(r['ends_at']), sortBy: (r) => shortTime(r['ends_at'])),
-              RecordColumn('Online places', (r) => '${r['online_capacity']}'),
-              RecordColumn('Active', (r) => r['is_active'] == true ? 'Yes' : 'No'),
-            ],
-            fields: () => [
-              FieldSpec(
-                'schedule_id',
-                'Weekly schedule',
-                numericChoice: true,
-                kind: FieldKind.choice,
-                required: true,
-                lockedWhenEditing: true,
-                lockedNote: 'To put a slot on another schedule, delete it and add a new one there.',
-                choices: [for (final s in lookups!['service_schedules']!) ('${s['id']}', _scheduleName(s['id']))],
-              ),
-              const FieldSpec('starts_at', 'Starts at', kind: FieldKind.time, required: true),
-              const FieldSpec('ends_at', 'Ends at', kind: FieldKind.time, required: true),
-              const FieldSpec(
-                'online_capacity',
-                'Online places',
-                kind: FieldKind.integer,
-                required: true,
-                min: 1,
-                max: 999,
-              ),
-              const FieldSpec('is_active', 'Active', kind: FieldKind.flag),
-            ],
+          KeyedSubtree(
+            key: _at['Holidays and closures'],
+            child: RecordSection(
+              source: src,
+              title: 'Holidays and closures',
+              table: 'calendar_exceptions',
+              keyColumns: const ['id'],
+              orderBy: const ['exception_date'],
+              addLabel: 'Add a holiday or closure',
+              canDelete: true,
+              note: 'A holiday or closure applies to the whole RHU, unless one service is chosen.',
+              emptyText: 'No holidays or closures recorded.',
+              onChanged: _changed,
+              warnBeforeSave: rescheduleWarningFor(src, 'calendar_exceptions'),
+              deleteNote: _unmarkNote,
+              itemName: (r) =>
+                  '${(_types.where((t) => t.$1 == r['exception_type']).firstOrNull?.$2 ?? 'closure').toLowerCase()} '
+                  'on ${_date(r['exception_date'])}',
+              check: _checkClosure,
+              columns: [
+                RecordColumn('Date', (r) => _date(r['exception_date']), sortBy: (r) => '${r['exception_date']}'),
+                RecordColumn(
+                  'Type',
+                  (r) => _types.where((t) => t.$1 == r['exception_type']).firstOrNull?.$2 ?? '${r['exception_type']}',
+                ),
+                RecordColumn(
+                  'Applies to',
+                  (r) => r['service_id'] == null
+                      ? 'Whole RHU'
+                      : nameIn(lookups!['services']!, 'service_id', r['service_id']),
+                ),
+                RecordColumn(
+                  'Hours',
+                  (r) => r['opens_at'] == null ? '' : '${_clock(r['opens_at'])} to ${_clock(r['closes_at'])}',
+                  sortBy: (r) => shortTime(r['opens_at']).nullIfBlank,
+                ),
+                RecordColumn('Reason', (r) => '${r['reason']}'),
+              ],
+              fields: () => [
+                const FieldSpec('exception_date', 'Date', kind: FieldKind.date, required: true),
+                const FieldSpec('exception_type', 'Type', kind: FieldKind.choice, required: true, choices: _types),
+                FieldSpec(
+                  'service_id',
+                  'Applies to',
+                  kind: FieldKind.choice,
+                  emptyChoice: 'Whole RHU',
+                  choices: choicesFrom('services', 'service_id'),
+                  helper: 'Whole RHU, or one service. Service suspended needs the service.',
+                ),
+                // Hours only mean something for Special hours, so they appear only then.
+                const FieldSpec(
+                  'opens_at',
+                  'Opens',
+                  kind: FieldKind.time,
+                  shownWhen: ('exception_type', 'special_hours'),
+                ),
+                const FieldSpec(
+                  'closes_at',
+                  'Closes',
+                  kind: FieldKind.time,
+                  shownWhen: ('exception_type', 'special_hours'),
+                ),
+                const FieldSpec('reason', 'Reason', required: true, kind: FieldKind.multiline),
+              ],
+            ),
           ),
-          RecordSection(
-            source: src,
-            title: 'Changes on one date',
-            table: 'slot_overrides',
-            keyColumns: const ['slot_id', 'slot_date'],
-            orderBy: const ['slot_date'],
-            addLabel: 'Close or change a slot',
-            canDelete: true,
-            note:
-                'Close one slot, or change its places, on one date only. To close a whole morning of one service, '
-                'like when there is no doctor, add Special hours for that service under Holidays and closures: '
-                'one form instead of one per slot. A whole day closed goes there too.',
-            emptyText: 'No changes. Every slot runs as scheduled.',
-            onChanged: _changed,
-            warnBeforeSave: rescheduleWarningFor(src, 'slot_overrides'),
-            deleteNote: _unmarkNote,
-            itemName: (r) => 'the change on ${_date(r['slot_date'])} (${_slotName(r['slot_id'])})',
-            check: _checkSlotChange,
-            columns: [
-              RecordColumn('Slot', (r) => _slotName(r['slot_id'])),
-              RecordColumn('Date', (r) => _date(r['slot_date']), sortBy: (r) => '${r['slot_date']}'),
-              RecordColumn('Slot is', (r) => r['is_open'] == true ? 'Open' : 'Closed'),
-              RecordColumn('Online places', (r) => r['online_capacity'] == null ? 'Usual' : '${r['online_capacity']}'),
-              RecordColumn('Reason', (r) => '${r['reason']}'),
-            ],
-            initialForAdd: () => {'is_open': false},
-            fields: () => [
-              FieldSpec(
-                'slot_id',
-                'Slot',
-                numericChoice: true,
-                kind: FieldKind.choice,
-                required: true,
-                lockedWhenEditing: true,
-                lockedNote: 'For another slot or date, delete this change and add a new one.',
-                helper: 'Each slot shows its service, day and time. In a long list, type part of one to narrow it.',
-                choices: [for (final s in lookups!['schedule_slots']!) ('${s['id']}', _slotName(s['id']))],
-              ),
-              const FieldSpec(
-                'slot_date',
-                'Date',
-                kind: FieldKind.date,
-                required: true,
-                lockedWhenEditing: true,
-                lockedNote: 'For another slot or date, delete this change and add a new one.',
-              ),
-              const FieldSpec('is_open', 'Slot stays open on this date', kind: FieldKind.flag),
-              const FieldSpec(
-                'online_capacity',
-                'Online places on this date',
-                kind: FieldKind.integer,
-                min: 1,
-                max: 999,
-                helper: 'Leave empty to keep the usual places.',
-              ),
-              const FieldSpec('reason', 'Reason', required: true, kind: FieldKind.multiline),
-            ],
+          KeyedSubtree(
+            key: _at['Changes on one date'],
+            child: RecordSection(
+              source: src,
+              title: 'Changes on one date',
+              table: 'slot_overrides',
+              keyColumns: const ['slot_id', 'slot_date'],
+              orderBy: const ['slot_date'],
+              addLabel: 'Close or change a slot',
+              canDelete: true,
+              note:
+                  'Close one slot, or change its places, on one date. For a whole morning or day, add Special hours '
+                  'or a closure under Holidays and closures instead.',
+              emptyText: 'No changes. Every slot runs as scheduled.',
+              onChanged: _changed,
+              warnBeforeSave: rescheduleWarningFor(src, 'slot_overrides'),
+              deleteNote: _unmarkNote,
+              itemName: (r) => 'the change on ${_date(r['slot_date'])} (${_slotName(r['slot_id'])})',
+              check: _checkSlotChange,
+              columns: [
+                RecordColumn('Slot', (r) => _slotName(r['slot_id'])),
+                RecordColumn('Date', (r) => _date(r['slot_date']), sortBy: (r) => '${r['slot_date']}'),
+                RecordColumn('Slot is', (r) => r['is_open'] == true ? 'Open' : 'Closed'),
+                RecordColumn(
+                  'Online places',
+                  (r) => r['is_open'] != true
+                      ? '—'
+                      : r['online_capacity'] == null
+                      ? 'Usual'
+                      : '${r['online_capacity']}',
+                ),
+                RecordColumn('Reason', (r) => '${r['reason']}'),
+              ],
+              initialForAdd: () => {'is_open': false},
+              fields: () => [
+                FieldSpec(
+                  'slot_id',
+                  'Slot',
+                  numericChoice: true,
+                  kind: FieldKind.choice,
+                  required: true,
+                  lockedWhenEditing: true,
+                  lockedNote: 'For another slot or date, delete this change and add a new one.',
+                  helper: 'Each slot shows its service, day and time. In a long list, type part of one to narrow it.',
+                  choices: [for (final s in lookups!['schedule_slots']!) ('${s['id']}', _slotName(s['id']))],
+                ),
+                const FieldSpec(
+                  'slot_date',
+                  'Date',
+                  kind: FieldKind.date,
+                  required: true,
+                  lockedWhenEditing: true,
+                  lockedNote: 'For another slot or date, delete this change and add a new one.',
+                ),
+                const FieldSpec('is_open', 'Slot stays open on this date', kind: FieldKind.flag),
+                const FieldSpec(
+                  'online_capacity',
+                  'Online places on this date',
+                  kind: FieldKind.integer,
+                  min: 1,
+                  max: 999,
+                  helper: 'Leave empty to keep the usual places.',
+                  // A closed slot has no places to change.
+                  shownWhen: ('is_open', true),
+                ),
+                const FieldSpec('reason', 'Reason', required: true, kind: FieldKind.multiline),
+              ],
+            ),
           ),
-          RecordSection(
-            source: src,
-            title: 'RHU hours',
-            table: 'rhu_hours',
-            keyColumns: const ['weekday'],
-            orderBy: const ['weekday'],
-            addLabel: 'Set hours for a day',
-            note:
-                'Opening hours for each weekday. Closed days are greyed out for patients booking online. '
-                'Set one day, then More, Copy hours to days for the rest of the week.',
-            extraActions: (r, reload) => [
-              RowMenu(
-                tooltip: 'More for ${_day(r['weekday'])}',
-                items: [(Icons.content_copy, 'Copy hours to days', () => _copyHours(r, reload))],
-              ),
-            ],
-            columns: [
-              RecordColumn('Day', (r) => _day(r['weekday']), sortBy: (r) => r['weekday']),
-              RecordColumn('Open', (r) => yesNo(r['is_open'])),
-              RecordColumn('Opens', (r) => _clock(r['opens_at']), sortBy: (r) => shortTime(r['opens_at']).nullIfBlank),
-              RecordColumn(
-                'Closes',
-                (r) => _clock(r['closes_at']),
-                sortBy: (r) => shortTime(r['closes_at']).nullIfBlank,
-              ),
-              RecordColumn(
-                'Lunch',
-                (r) => r['lunch_start'] == null ? '' : '${_clock(r['lunch_start'])} to ${_clock(r['lunch_end'])}',
-                sortBy: (r) => shortTime(r['lunch_start']).nullIfBlank,
-              ),
-            ],
-            initialForAdd: () => {'is_open': true},
-            check: _checkHours,
-            onChanged: _changed,
-            warnBeforeSave: rescheduleWarningFor(src, 'rhu_hours'),
-            fields: () => [
-              const FieldSpec(
-                'weekday',
-                'Day',
-                kind: FieldKind.choice,
-                required: true,
-                lockedWhenEditing: true,
-                lockedNote: 'Each day has its own row. Edit that day instead.',
-                numericChoice: true,
-                choices: _weekdays,
-              ),
-              const FieldSpec('is_open', 'Open on this day', kind: FieldKind.flag),
-              // A closed day has no hours, so they are asked only for an open one.
-              const FieldSpec('opens_at', 'Opens', kind: FieldKind.time, shownWhen: ('is_open', true)),
-              const FieldSpec('closes_at', 'Closes', kind: FieldKind.time, shownWhen: ('is_open', true)),
-              const FieldSpec(
-                'lunch_start',
-                'Lunch starts (optional)',
-                kind: FieldKind.time,
-                shownWhen: ('is_open', true),
-              ),
-              const FieldSpec('lunch_end', 'Lunch ends (optional)', kind: FieldKind.time, shownWhen: ('is_open', true)),
-            ],
+          KeyedSubtree(
+            key: _at['Weekly schedules'],
+            child: RecordSection(
+              key: ValueKey('schedules-$_schedulesVersion'),
+              source: src,
+              title: 'Weekly schedules',
+              table: 'service_schedules',
+              keyColumns: const ['id'],
+              orderBy: const ['service_id', 'weekday', 'starts_at'],
+              addLabel: 'Add a schedule',
+              canDelete: true,
+              deleteNote:
+                  'Its slots are deleted with it. If any slot has bookings, nothing is deleted: untick Active instead.',
+              lead: _undoLine(),
+              note: 'The days and hours each service runs. Add one day, then More, Copy to days.',
+              initialForAdd: () => {'is_active': true, 'effective_from': rhuDateText()},
+              onChanged: _reloadAll,
+              warnBeforeSave: rescheduleWarningFor(src, 'service_schedules'),
+              // One "More" menu, so the table keeps its columns in view on a laptop.
+              extraActions: (r, reload) => [
+                RowMenu(
+                  tooltip: 'More for ${_scheduleName(r['id'])}',
+                  items: [
+                    (Icons.content_copy, 'Copy to days', () => _copyToDays(r, reload)),
+                    (Icons.view_agenda_outlined, 'Make slots', () => _makeSlots(r, reload)),
+                  ],
+                ),
+              ],
+              itemName: (r) => _scheduleName(r['id']),
+              check: (v, _) =>
+                  _endsAfterStarts(v) ??
+                  (v['effective_to'] != null && '${v['effective_to']}'.compareTo('${v['effective_from']}') < 0
+                      ? ('effective_to', 'Effective until cannot be before Effective from')
+                      : null),
+              columns: [
+                RecordColumn('Service', (r) => nameIn(lookups!['services']!, 'service_id', r['service_id'])),
+                RecordColumn('Day', (r) => _day(r['weekday']), sortBy: (r) => r['weekday']),
+                RecordColumn('From', (r) => _clock(r['starts_at']), sortBy: (r) => shortTime(r['starts_at'])),
+                RecordColumn('To', (r) => _clock(r['ends_at']), sortBy: (r) => shortTime(r['ends_at'])),
+                RecordColumn('Walk-ins a day', (r) => '${r['walk_in_capacity']}'),
+                RecordColumn(
+                  'Effective',
+                  (r) =>
+                      '${_date(r['effective_from'])}${r['effective_to'] == null ? '' : ' to ${_date(r['effective_to'])}'}',
+                  sortBy: (r) => '${r['effective_from']}',
+                ),
+                RecordColumn('Active', (r) => r['is_active'] == true ? 'Yes' : 'No'),
+              ],
+              fields: () => [
+                FieldSpec(
+                  'service_id',
+                  'Service',
+                  kind: FieldKind.choice,
+                  required: true,
+                  choices: choicesFrom('services', 'service_id'),
+                ),
+                const FieldSpec(
+                  'weekday',
+                  'Day',
+                  kind: FieldKind.choice,
+                  required: true,
+                  numericChoice: true,
+                  choices: _weekdays,
+                ),
+                const FieldSpec('starts_at', 'Starts at', kind: FieldKind.time, required: true),
+                const FieldSpec('ends_at', 'Ends at', kind: FieldKind.time, required: true),
+                const FieldSpec(
+                  'walk_in_capacity',
+                  'Walk-ins a day',
+                  kind: FieldKind.integer,
+                  required: true,
+                  min: 1,
+                  max: 999,
+                ),
+                const FieldSpec('effective_from', 'Effective from', kind: FieldKind.date, required: true),
+                const FieldSpec('effective_to', 'Effective until (optional)', kind: FieldKind.date),
+                const FieldSpec('is_active', 'Active', kind: FieldKind.flag),
+              ],
+            ),
           ),
-          RecordSection(
-            source: src,
-            title: 'Holidays and closures',
-            table: 'calendar_exceptions',
-            keyColumns: const ['id'],
-            orderBy: const ['exception_date'],
-            addLabel: 'Add a holiday or closure',
-            canDelete: true,
-            note: 'A holiday or closure applies to the whole RHU, unless one service is chosen.',
-            emptyText: 'No holidays or closures recorded.',
-            onChanged: _changed,
-            warnBeforeSave: rescheduleWarningFor(src, 'calendar_exceptions'),
-            deleteNote: _unmarkNote,
-            itemName: (r) =>
-                '${(_types.where((t) => t.$1 == r['exception_type']).firstOrNull?.$2 ?? 'closure').toLowerCase()} '
-                'on ${_date(r['exception_date'])}',
-            check: _checkClosure,
-            columns: [
-              RecordColumn('Date', (r) => _date(r['exception_date']), sortBy: (r) => '${r['exception_date']}'),
-              RecordColumn(
-                'Type',
-                (r) => _types.where((t) => t.$1 == r['exception_type']).firstOrNull?.$2 ?? '${r['exception_type']}',
-              ),
-              RecordColumn(
-                'Applies to',
-                (r) => r['service_id'] == null
-                    ? 'Whole RHU'
-                    : nameIn(lookups!['services']!, 'service_id', r['service_id']),
-              ),
-              RecordColumn(
-                'Hours',
-                (r) => r['opens_at'] == null ? '' : '${_clock(r['opens_at'])} to ${_clock(r['closes_at'])}',
-                sortBy: (r) => shortTime(r['opens_at']).nullIfBlank,
-              ),
-              RecordColumn('Reason', (r) => '${r['reason']}'),
-            ],
-            fields: () => [
-              const FieldSpec('exception_date', 'Date', kind: FieldKind.date, required: true),
-              const FieldSpec('exception_type', 'Type', kind: FieldKind.choice, required: true, choices: _types),
-              FieldSpec(
-                'service_id',
-                'Applies to',
-                kind: FieldKind.choice,
-                emptyChoice: 'Whole RHU',
-                choices: choicesFrom('services', 'service_id'),
-                helper: 'Whole RHU, or one service. Service suspended needs the service.',
-              ),
-              // Hours only mean something for Special hours, so they appear only then.
-              const FieldSpec(
-                'opens_at',
-                'Opens',
-                kind: FieldKind.time,
-                shownWhen: ('exception_type', 'special_hours'),
-              ),
-              const FieldSpec(
-                'closes_at',
-                'Closes',
-                kind: FieldKind.time,
-                shownWhen: ('exception_type', 'special_hours'),
-              ),
-              const FieldSpec('reason', 'Reason', required: true, kind: FieldKind.multiline),
-            ],
+          KeyedSubtree(
+            key: _at['Online time slots'],
+            child: RecordSection(
+              key: ValueKey('slots-$_slotsVersion'),
+              source: src,
+              title: 'Online time slots',
+              table: 'schedule_slots',
+              keyColumns: const ['id'],
+              orderBy: const ['schedule_id', 'starts_at'],
+              addLabel: 'Add a slot',
+              canDelete: true,
+              deleteNote: 'A slot that has bookings cannot be deleted: untick Active instead.',
+              foldsAs: 'slots',
+              note: 'The times patients can book, with online places per date. To make many: More, Make slots.',
+              initialForAdd: () => {'is_active': true},
+              onChanged: _reloadAll,
+              warnBeforeSave: rescheduleWarningFor(src, 'schedule_slots'),
+              emptyText: 'No slots yet. Add a weekly schedule first, then its slots.',
+              itemName: (r) => 'the ${_clock(r['starts_at'])} to ${_clock(r['ends_at'])} slot',
+              check: _checkSlot,
+              columns: [
+                RecordColumn('Schedule', (r) => _scheduleName(r['schedule_id'])),
+                RecordColumn('From', (r) => _clock(r['starts_at']), sortBy: (r) => shortTime(r['starts_at'])),
+                RecordColumn('To', (r) => _clock(r['ends_at']), sortBy: (r) => shortTime(r['ends_at'])),
+                RecordColumn('Online places', (r) => '${r['online_capacity']}'),
+                RecordColumn('Active', (r) => r['is_active'] == true ? 'Yes' : 'No'),
+              ],
+              fields: () => [
+                FieldSpec(
+                  'schedule_id',
+                  'Weekly schedule',
+                  numericChoice: true,
+                  kind: FieldKind.choice,
+                  required: true,
+                  lockedWhenEditing: true,
+                  lockedNote: 'To put a slot on another schedule, delete it and add a new one there.',
+                  choices: [for (final s in lookups!['service_schedules']!) ('${s['id']}', _scheduleName(s['id']))],
+                ),
+                const FieldSpec('starts_at', 'Starts at', kind: FieldKind.time, required: true),
+                const FieldSpec('ends_at', 'Ends at', kind: FieldKind.time, required: true),
+                const FieldSpec(
+                  'online_capacity',
+                  'Online places',
+                  kind: FieldKind.integer,
+                  required: true,
+                  min: 1,
+                  max: 999,
+                ),
+                const FieldSpec('is_active', 'Active', kind: FieldKind.flag),
+              ],
+            ),
           ),
         ],
       ],
     );
   }
+}
+
+/// "Go to: RHU hours · Holidays and closures · …" at the top of the page, since it has six cards.
+class _JumpLinks extends StatelessWidget {
+  const _JumpLinks({required this.names, required this.onPick});
+
+  final List<String> names;
+  final void Function(String name) onPick;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text('Go to:', style: Theme.of(context).textTheme.bodyLarge),
+        for (final name in names) TextButton(onPressed: () => onPick(name), child: Text(name)),
+      ],
+    ),
+  );
 }
 
 /// Said when a closure or a change on one date is deleted: the database takes its marks away again.
@@ -922,7 +1135,7 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
       message: 'Open the record of ${p['first_name']} ${p['last_name']}',
       child: TextButton(
         style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 40)),
-        onPressed: () => context.go('${Routes.adminPatients}?no=${Uri.encodeQueryComponent('${p['patient_no']}')}'),
+        onPressed: () => context.go(patientRecordLink(p['patient_no'], from: Routes.adminSchedules)),
         child: Text(_patient(id)),
       ),
     );

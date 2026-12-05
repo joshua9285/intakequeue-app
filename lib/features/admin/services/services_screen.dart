@@ -200,6 +200,15 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
     if (mounted) setState(() => _moving = false);
   }
 
+  /// Each service has its own queue letter, or two services would hand out the same numbers.
+  (String, String)? _letterTaken(DbRow v, List<DbRow> others) {
+    final letter = '${v['queue_prefix'] ?? ''}'.trim();
+    final user = others.where((o) => '${o['queue_prefix']}' == letter).firstOrNull;
+    return letter.isEmpty || user == null
+        ? null
+        : ('queue_prefix', '$letter is already the letter of ${user['name']}. Choose another one.');
+  }
+
   @override
   Widget build(BuildContext context) {
     return AdminPage(
@@ -219,13 +228,11 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
             keyColumns: const ['service_id'],
             orderBy: const ['sort_order', 'name'],
             addLabel: 'Add a service',
-            note:
-                'Services are not deleted, so past visits keep their service. To stop one, untick Active; its '
-                'upcoming bookings are then marked Please reschedule. Route on a row shows the stations it passes.',
+            note: 'To stop a service, untick Active: past visits keep it. Route on a row shows its stations.',
             warnBeforeSave: rescheduleWarningFor(widget.source, 'services'),
             itemName: (r) => '${r['name']}',
             tracksRhuConfirmation: true,
-            check: ageRangeCheck,
+            check: (v, others) => _letterTaken(v, others) ?? ageRangeCheck(v, others),
             autoKey: nextCode('service_id', 'SV'),
             columns: [
               RecordColumn('Queue letter', (r) => '${r['queue_prefix']}'),
@@ -351,8 +358,8 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
                 addLabel: 'Add a step',
                 canDelete: true,
                 note:
-                    'Patients pass these stations in step order and keep one queue number. An optional step can be '
-                    'closed as Not needed. Move up and Move down change the order.',
+                    'Patients pass these stations in step order, with one queue number. Move up and Move down change '
+                    'the order.',
                 emptyText: 'No steps yet. Add the stations this service passes through.',
                 emptyAction:
                     _route(service['service_id']).isEmpty &&

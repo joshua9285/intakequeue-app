@@ -19,6 +19,7 @@ class AuditNames {
 
 const _tables = {
   'appointments': 'Appointment',
+  'calendar_exceptions': 'Holiday or closure',
   'consent_notices': 'Consent notice',
   'consultation_diagnoses': 'Diagnosis',
   'consultations': 'Consultation',
@@ -35,13 +36,15 @@ const _tables = {
   'ref_facility': 'Facility',
   'ref_morbidity_fhsis42': 'Diagnosis category',
   'report_exports': 'Report export',
-  'schedule_slots': 'Schedule slot',
+  'rhu_hours': 'RHU hours of a day',
+  'schedule_slots': 'Online time slot',
   'service_disruptions': 'Service delay',
-  'service_schedules': 'Service schedule',
-  'service_stations': 'Station of a service',
+  'service_schedules': 'Weekly schedule',
+  'service_stations': 'Step of a route',
   'services': 'Service',
   'simulated_datasets': 'Simulated dataset',
   'simulation_parameters': 'Simulation parameter',
+  'slot_overrides': 'Change to a slot on one date',
   'staff_profiles': 'Staff account',
   'staff_station_assignments': 'Staff station',
   'stations': 'Station',
@@ -107,9 +110,50 @@ String fieldWords(String field) {
   return f == 'id' ? 'ID' : _sentence(f);
 }
 
+/// The tables of the clinical entries health staff make, from the audit trigger's list (integrity_rules.sql).
+const _clinical = [
+  'service_encounters',
+  'vital_signs',
+  'pedia_measurements',
+  'patient_health_profiles',
+  'patient_menstrual_histories',
+  'patient_pregnancy_histories',
+  'patient_immunizations',
+  'philhealth_assessments',
+  'ncd_assessments',
+  'physical_exams',
+  'physical_exam_findings',
+  'consultations',
+  'consultation_diagnoses',
+  'referrals',
+  'dispensings',
+  'patient_medical_history',
+  'patient_medications',
+];
+
+/// The Where filter of the audit log: the pages of the staff site, by their menu names, and the tables each one
+/// changes. A dozen choices the admin knows from the menu, instead of every table by its own name.
+const auditAreas = <(String, List<String>)>[
+  ('Patient records', ['patients', 'patient_consents']),
+  ('Possible duplicates', ['patient_duplicate_flags']),
+  ('Data privacy requests', ['data_privacy_requests']),
+  ('Appointments', ['appointments']),
+  ('Queue and visits', ['visits', 'visit_services', 'queue_entries', 'service_disruptions']),
+  ('Clinical entries (health staff)', _clinical),
+  ('Staff accounts', ['staff_profiles', 'staff_station_assignments', 'user_profiles']),
+  ('Services and routes', ['services', 'service_stations']),
+  ('Stations', ['stations']),
+  (
+    'Schedules and slots',
+    ['service_schedules', 'schedule_slots', 'slot_overrides', 'rhu_hours', 'calendar_exceptions'],
+  ),
+  ('Lists', ['priority_groups', 'ref_morbidity_fhsis42', 'ref_barangay', 'visit_purposes']),
+  ('Settings', ['system_settings', 'consent_notices']),
+  ('Simulated datasets', ['simulated_datasets', 'simulation_parameters']),
+  ('Reports and reference figures', ['report_exports', 'fhsis_2024_luisiana', 'ref_data_source', 'ref_facility']),
+];
+
 /// "#2" for a numbered record, the words of a code, nothing for an account's long id.
-/// Every table the log can name, for the Record filter, so the list does not depend on what was loaded.
-Iterable<String> get auditedTables => _tables.keys;
 
 /// The record named after the table, in the words the admin pages use: "Booking window" for a setting,
 /// "General Consultation" for SV01. Internal numbers and ids say nothing to the admin, so they are left out;

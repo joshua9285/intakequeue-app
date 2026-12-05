@@ -8,7 +8,10 @@ import '../../../data/repositories/admin_repository.dart';
 import 'escape_closes.dart';
 
 /// The kinds of input an admin form can ask for.
-enum FieldKind { text, multiline, integer, decimal, flag, choice, time, date, heading }
+enum FieldKind { text, multiline, integer, decimal, flag, choice, time, date, heading, phone }
+
+/// A phone number as typed, without the spaces and dashes people put in it: "0917 123-4567" -> "09171234567".
+String phoneDigits(String typed) => typed.replaceAll(RegExp(r'[\s-]'), '');
 
 /// One input of an admin form, tied to one database column. The same description
 /// draws the form, checks it and turns the answers into the values saved.
@@ -163,7 +166,8 @@ String codeHelper(String example) => 'Leave empty and one is made, like $example
 }
 
 /// Opens the form for one record. Returns the values to save, or null when cancelled.
-/// [initial] is null when adding.
+/// [initial] is null when adding. [preview] says what Save will do with the values as typed, like "Makes 14
+/// slots: 8:00 AM, 8:30 AM …"; it is shown above the buttons and follows the typing.
 Future<DbRow?> showRecordForm(
   BuildContext context, {
   required String title,
@@ -175,6 +179,7 @@ Future<DbRow?> showRecordForm(
   CrossCheck? check,
   List<DbRow> others = const [],
   SaveWarning? warning,
+  String? Function(DbRow values)? preview,
 }) => showDialog<DbRow>(
   context: context,
   // A click beside the form must not throw away what was typed: only Cancel or Esc closes it.
@@ -189,6 +194,7 @@ Future<DbRow?> showRecordForm(
     check: check,
     others: others,
     warning: warning,
+    preview: preview,
   ),
 );
 
@@ -203,6 +209,7 @@ class _RecordDialog extends StatefulWidget {
     required this.check,
     required this.others,
     required this.warning,
+    required this.preview,
   });
   final String title, saveLabel;
   final List<FieldSpec> fields;
@@ -214,6 +221,7 @@ class _RecordDialog extends StatefulWidget {
   final CrossCheck? check;
   final List<DbRow> others;
   final SaveWarning? warning;
+  final String? Function(DbRow values)? preview;
 
   @override
   State<_RecordDialog> createState() => _RecordDialogState();
@@ -253,7 +261,11 @@ class _RecordDialogState extends State<_RecordDialog> {
       }
     }
     for (final c in _text.values) {
-      c.addListener(() => _changed = true);
+      c.addListener(() {
+        _changed = true;
+        // The preview follows the typing.
+        if (widget.preview != null && mounted) setState(() {});
+      });
     }
   }
 
@@ -266,7 +278,8 @@ class _RecordDialogState extends State<_RecordDialog> {
   }
 
   String? _check(FieldSpec f, String? raw) {
-    final v = (raw ?? '').trim();
+    final typed = (raw ?? '').trim();
+    final v = f.kind == FieldKind.phone ? phoneDigits(typed) : typed;
     // The error names the field, so a screen reader that reads only the error still says which one.
     if (v.isEmpty) return f.required ? '${f.label} is required' : null;
     if (f.pattern != null && !f.pattern!.hasMatch(v)) return f.patternMessage ?? 'Check this value';
@@ -308,6 +321,7 @@ class _RecordDialogState extends State<_RecordDialog> {
                   FieldKind.integer => int.parse(v),
                   FieldKind.decimal => double.parse(v),
                   FieldKind.time => clockValue(v),
+                  FieldKind.phone => phoneDigits(v),
                   _ => v,
                 };
       }
@@ -391,6 +405,10 @@ class _RecordDialogState extends State<_RecordDialog> {
                 children: [
                   for (final f in widget.fields)
                     if (_shown(f)) ...[_field(f), const SizedBox(height: 14)],
+                  if (_previewText() case final words?) ...[
+                    Semantics(liveRegion: true, child: Text(words, style: Theme.of(context).textTheme.bodyLarge)),
+                    const SizedBox(height: 14),
+                  ],
                   // As on the patient site: a failed save stays in view, in a box a screen reader reads out.
                   if (_error != null) AppNotice(_error!),
                 ],
@@ -404,6 +422,15 @@ class _RecordDialogState extends State<_RecordDialog> {
         ],
       ),
     );
+  }
+
+  /// What Save will do, once every typed value is valid; null otherwise.
+  String? _previewText() {
+    if (widget.preview == null) return null;
+    final typedOk = widget.fields.every(
+      (f) => !_text.containsKey(f.key) || !_shown(f) || _check(f, _text[f.key]!.text) == null,
+    );
+    return typedOk ? widget.preview!({...?widget.initial, ..._values()}) : null;
   }
 
   /// A dropdown with more choices than this can be searched by typing.
@@ -470,6 +497,7 @@ class _RecordDialogState extends State<_RecordDialog> {
           keyboardType: switch (f.kind) {
             FieldKind.integer => TextInputType.number,
             FieldKind.decimal => const TextInputType.numberWithOptions(decimal: true),
+            FieldKind.phone => TextInputType.phone,
             _ => TextInputType.text,
           },
           decoration: InputDecoration(
@@ -692,6 +720,7 @@ class RecordSection extends StatefulWidget {
     this.emptyAction,
     this.lead,
     this.notice,
+    this.foldsAs,
   });
 
   final AdminSource source;
@@ -759,6 +788,10 @@ class RecordSection extends StatefulWidget {
   /// buttons that were clicked, rather than at the top of the page out of view.
   final String? notice;
 
+  /// For a long list that is rarely needed, like every slot of every schedule: the word for its rows ("slots").
+  /// A list longer than ten then starts folded, as one line with Show, so the page stays short.
+  final String? foldsAs;
+
   @override
   State<RecordSection> createState() => RecordSectionState();
 }
@@ -785,6 +818,9 @@ class RecordSectionState extends State<RecordSection> {
 
   /// The name of the row being deleted. Every button of the table waits until it is done.
   String? _deleting;
+
+  /// True while a long list with [RecordSection.foldsAs] is folded away.
+  late bool _folded = widget.foldsAs != null;
 
   /// The rows in the order the admin picked by clicking a column header.
   List<DbRow> _sorted(List<DbRow> rows) {
@@ -989,7 +1025,29 @@ class RecordSectionState extends State<RecordSection> {
               ],
             ),
           )
+        else if (_folded && rows.length > _filterFrom)
+          Wrap(
+            spacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('${rows.length} ${widget.foldsAs}, folded to keep this page short.', style: text.bodyLarge),
+              TextButton.icon(
+                onPressed: () => setState(() => _folded = false),
+                icon: const Icon(Icons.expand_more),
+                label: Text('Show the ${rows.length} ${widget.foldsAs}'),
+              ),
+            ],
+          )
         else ...[
+          if (widget.foldsAs != null && rows.length > _filterFrom)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _folded = true),
+                icon: const Icon(Icons.expand_less),
+                label: Text('Fold the ${widget.foldsAs}'),
+              ),
+            ),
           if (_deleting != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),

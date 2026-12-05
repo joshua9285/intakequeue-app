@@ -245,7 +245,7 @@ void main() {
 
   testWidgets('a weekly schedule is copied to other days with its slots', (t) async {
     final source = await open(t, Routes.adminSchedules);
-    await tap(t, find.text('More'));
+    await tap(t, find.byTooltip('More for General Consultation, Monday 8:00 AM'));
     await tap(t, find.text('Copy to days'));
     expect(find.textContaining('and its 2 slots'), findsOneWidget);
     // Monday is the schedule itself, so it is not offered.
@@ -261,14 +261,14 @@ void main() {
     expect(find.text('Copied to 2 days.'), findsOneWidget);
 
     // Tuesday now has it: offered again, it is greyed out.
-    await tap(t, find.text('More'));
+    await tap(t, find.byTooltip('More for General Consultation, Monday 8:00 AM'));
     await tap(t, find.text('Copy to days'));
     expect(find.text('Already has this schedule'), findsNWidgets(2));
   });
 
   testWidgets('Make slots fills a schedule every so many minutes, around lunch and existing slots', (t) async {
     final source = await open(t, Routes.adminSchedules);
-    await tap(t, find.text('More'));
+    await tap(t, find.byTooltip('More for General Consultation, Monday 8:00 AM'));
     await tap(t, find.text('Make slots'));
     // 8:00 AM to 4:00 PM by the hour: 8 and 9 exist, 12 is lunch, so 10, 11, 1, 2, 3 are made.
     await t.enterText(find.widgetWithText(TextFormField, 'Minutes per slot *'), '60');
@@ -279,7 +279,7 @@ void main() {
     expect(find.text('Made 5 slots.'), findsOneWidget);
 
     // Nothing more fits: the form says so instead of making nothing.
-    await tap(t, find.text('More'));
+    await tap(t, find.byTooltip('More for General Consultation, Monday 8:00 AM'));
     await tap(t, find.text('Make slots'));
     await t.enterText(find.widgetWithText(TextFormField, 'Minutes per slot *'), '60');
     await tap(t, find.widgetWithText(FilledButton, 'Make slots'));
@@ -312,11 +312,16 @@ void main() {
 
   testWidgets('Schedules page shows schedules, slots and hours', (t) async {
     await open(t, Routes.adminSchedules);
-    expect(find.text('Weekly schedules'), findsOneWidget);
-    expect(find.text('Online time slots'), findsOneWidget);
-    expect(find.text('Changes on one date'), findsOneWidget);
-    expect(find.text('RHU hours'), findsOneWidget);
-    expect(find.text('Holidays and closures'), findsOneWidget);
+    // Each card, and its jump link at the top.
+    for (final name in [
+      'Weekly schedules',
+      'Online time slots',
+      'Changes on one date',
+      'RHU hours',
+      'Holidays and closures',
+    ]) {
+      expect(find.text(name), findsNWidgets(2), reason: name);
+    }
     expect(find.text('Monday'), findsWidgets);
   });
 

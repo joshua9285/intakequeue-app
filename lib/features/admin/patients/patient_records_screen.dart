@@ -2,10 +2,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
-
+import '../../../app/shells/staff_shell.dart';
 import '../../../core/utils/formatting.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
+import '../../../data/models/patient_portal.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/record_editor.dart';
@@ -15,12 +17,15 @@ import '../widgets/record_editor.dart';
 /// No clinical data appears here: diagnosis and vitals are corrected by the health staff who entered them.
 /// The database writes every change to the audit log.
 class PatientRecordsScreen extends StatefulWidget {
-  const PatientRecordsScreen({super.key, required this.source, this.patientNo});
+  const PatientRecordsScreen({super.key, required this.source, this.patientNo, this.backTo});
 
   final AdminSource source;
 
   /// Opens this patient at once, when another page links here (a Correct my data request).
   final String? patientNo;
+
+  /// The page that linked here, like Possible duplicates: a Back link then leads to it again.
+  final String? backTo;
 
   @override
   State<PatientRecordsScreen> createState() => _PatientRecordsScreenState();
@@ -56,6 +61,13 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
 
   /// A search shows at most this many patients; a longer list asks for a closer search.
   static const _shown = 50;
+
+  /// The visit history shows this many at first; Show all visits reads the rest.
+  static const _firstVisits = 30;
+  bool _allVisits = false;
+
+  /// The record card, to scroll it into view when a patient is picked below a long list.
+  final _detailKey = GlobalKey();
   bool _busy = false;
 
   @override
@@ -117,22 +129,36 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
     }
   }
 
-  Future<void> _select(DbRow p) async {
+  Future<void> _select(DbRow p, {bool allVisits = false}) async {
+    final other = _selected?['id'] != p['id'];
     setState(() {
       _selected = p;
       _editError = null;
       _visits = null;
       _visitsFailed = false;
-      _linkedNo = null;
-      _passwordError = null;
+      _allVisits = allVisits;
+      if (other) {
+        _linkedNo = null;
+        _passwordError = null;
+      }
     });
+    // The record opens under the list; it is brought into view, so the click visibly did something.
+    if (other) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final card = _detailKey.currentContext;
+        if (card != null && card.mounted) {
+          Scrollable.ensureVisible(card, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+        }
+      });
+    }
     try {
+      // One more than is shown, to know whether there are older ones.
       final v = await widget.source.rows(
         'visits',
         equals: {'patient_id': p['id']},
         orderBy: const ['visit_date'],
         descending: true,
-        limit: 30,
+        limit: allVisits ? null : _firstVisits + 1,
       );
       final s = _services.isEmpty ? await widget.source.rows('services') : _services;
       final linkedId = p['merged_into_patient_id'];
@@ -204,10 +230,26 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
           choices: [for (final b in _barangays) ('${b['psgc10']}', '${b['barangay_name']}')],
         ),
         const FieldSpec('street_purok', 'Street or purok'),
-        const FieldSpec('contact_number', 'Contact number'),
-        const FieldSpec('guardian_name', 'Guardian (for minors)'),
-        const FieldSpec('guardian_contact_number', 'Guardian contact number'),
+        // The same rule as the patient site and the database; a record that has a number keeps one.
+        FieldSpec(
+          'contact_number',
+          'Contact number',
+          kind: FieldKind.phone,
+          required: p['contact_number'] != null,
+          pattern: _contactPattern,
+          patternMessage: _contactMessage,
+          helper: 'Like 09171234567, or a landline with its area code',
+        ),
+        const FieldSpec('guardian_name', 'Guardian (for minors)', helper: 'Needed for a patient below 18'),
+        FieldSpec(
+          'guardian_contact_number',
+          'Guardian contact number',
+          kind: FieldKind.phone,
+          pattern: _contactPattern,
+          patternMessage: _contactMessage,
+        ),
       ],
+      check: (v, _) => checkPatientCorrection(v),
       onSave: (v) => widget.source.update('patients', {'id': p['id']}, v),
     );
     if (saved == null || !mounted) return;
@@ -284,11 +326,24 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final results = _results;
+    final back = staffNavItems.where((i) => i.route == widget.backTo).firstOrNull;
     return AdminPage(
       source: widget.source,
       title: 'Patient records',
       subtitle: 'Search a patient and correct basic information. Clinical entries are corrected by the health staff who made them.',
       children: [
+        if (back != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: TextButton.icon(
+                onPressed: () => context.go(back.route),
+                icon: const Icon(Icons.arrow_back),
+                label: Text('Back to ${back.label}'),
+              ),
+            ),
+          ),
         SectionCard(
           title: 'Search',
           children: [
@@ -301,7 +356,7 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
                     textInputAction: TextInputAction.search,
                     decoration: const InputDecoration(
                       labelText: 'Name or patient number',
-                      helperText: 'Part of a first name, last name or patient number',
+                      helperText: 'A name, like Juan Cruz or just Cruz, or a patient number',
                     ),
                     onSubmitted: (_) => _search(),
                   ),
@@ -357,6 +412,7 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
   Widget _detail(DbRow p, TextTheme text, ColorScheme scheme) {
     final barangay = _barangays.where((b) => b['psgc10'] == p['barangay_psgc10']).firstOrNull;
     return SectionCard(
+      key: _detailKey,
       title: _name(p),
       action: FilledButton.icon(
         onPressed: () => _edit(p),
@@ -418,8 +474,8 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
           const PageLoading()
         else if (_visits!.isEmpty)
           Text('No visits yet.', style: text.bodyLarge)
-        else
-          for (final v in _visits!)
+        else ...[
+          for (final v in _allVisits ? _visits! : _visits!.take(_firstVisits))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Text(
@@ -427,10 +483,52 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
                 style: text.bodyLarge,
               ),
             ),
+          // The list stops at the latest ones; it says so, and the rest is one click away.
+          if (!_allVisits && _visits!.length > _firstVisits) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('The latest $_firstVisits visits are shown.', style: text.bodyMedium),
+                TextButton(onPressed: () => _select(p, allVisits: true), child: const Text('Show all visits')),
+              ],
+            ),
+          ],
+        ],
       ],
     );
   }
 }
+
+/// Same rule as `patients.contact_number` and the patient site: a mobile or a landline. Spaces and dashes typed
+/// in it are taken out before the check and the save.
+final _contactPattern = RegExp(r'^(09\d{9}|\+639\d{9}|0[2-8]\d{7,9})$');
+const _contactMessage = 'Use 09XXXXXXXXX, +639XXXXXXXXX or a landline with its area code';
+
+/// The checks of the patient site on a corrected record: a birthdate that is not in the future, and a guardian
+/// (name and number) for a patient below 18. The database refuses both too, but only after Save, in its own words.
+(String, String)? checkPatientCorrection(DbRow v, {DateTime? today}) {
+  final born = Validators.parseDate('${v['birthdate'] ?? ''}');
+  if (born == null) return null;
+  final now = today ?? rhuToday();
+  final problem = Validators.birthdate(born, today: now);
+  if (problem != null) return ('birthdate', problem);
+  if (Validators.needsGuardian(born, today: now)) {
+    final missing = (v['missing_fields'] as Map?) ?? const {};
+    if ('${v['guardian_name'] ?? ''}'.trim().isEmpty && !missing.containsKey('guardian_name')) {
+      return ('guardian_name', 'A patient below 18 needs a parent or guardian');
+    }
+    if ('${v['guardian_contact_number'] ?? ''}'.trim().isEmpty && !missing.containsKey('guardian_contact_number')) {
+      return ('guardian_contact_number', 'A patient below 18 needs the guardian\'s contact number');
+    }
+  }
+  return null;
+}
+
+/// A link to one patient on Patient records, with Back to the page it was opened from.
+String patientRecordLink(Object? patientNo, {required String from}) =>
+    '${Routes.adminPatients}?no=${Uri.encodeQueryComponent('$patientNo')}&from=${Uri.encodeQueryComponent(from)}';
 
 String _name(DbRow p) => [
   p['first_name'],
