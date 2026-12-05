@@ -23,8 +23,9 @@ import '../widgets/staff_page.dart';
 /// filtered by service. The queue number stays the same as a patient moves from station to station.
 ///
 /// Layout: the station picker is one short row, so the number being served and its buttons are
-/// on the first screen of a laptop. What was just done shows in one line beside the title, with
-/// Undo when it can be undone, so no floating message ever covers a button.
+/// on the first screen of a laptop. What was just done (or what failed) shows in one line on the
+/// panel, under the buttons, where the eyes already are. Undo there works until the next action
+/// or for two minutes, whichever comes first, so an old Undo can never act on a later moment.
 /// Keys on a desk PC: N call next, S start service, C complete the step, R recall.
 class StationQueueScreen extends StatefulWidget {
   const StationQueueScreen({super.key, required this.source, this.stationId});
@@ -38,18 +39,22 @@ class StationQueueScreen extends StatefulWidget {
   State<StationQueueScreen> createState() => _StationQueueScreenState();
 }
 
-/// What was just done (or what went wrong), shown beside the title until the next action.
+/// What was just done (or what went wrong), shown on the panel until the next action.
+/// [actionLabel] is Undo, Put back or Try again.
 class _Note {
-  const _Note(this.text, {this.number, this.error = false, this.undoLabel, this.onUndo});
+  const _Note(this.text, {this.error = false, this.actionLabel, this.onAction});
 
   final String text;
-
-  /// The queue number in [text], drawn in the number face.
-  final String? number;
   final bool error;
-  final String? undoLabel;
-  final VoidCallback? onUndo;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  /// The same words once Undo or Try again has expired.
+  _Note withoutAction() => _Note(text, error: error);
 }
+
+/// How long Undo, Put back and Try again stay on offer.
+const _actionTime = Duration(minutes: 2);
 
 class _StationQueueScreenState extends State<StationQueueScreen> {
   List<QueueStation>? _stations;
@@ -60,6 +65,7 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
   StreamSubscription<void>? _sub;
   Timer? _timer;
   _Note? _note;
+  Timer? _noteTimer;
 
   /// One key per number on a panel, so the "2 numbers active" line can scroll to each.
   final _panelKeys = <int, GlobalKey>{};
@@ -82,6 +88,7 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
   void dispose() {
     _sub?.cancel();
     _timer?.cancel();
+    _noteTimer?.cancel();
     super.dispose();
   }
 
@@ -122,58 +129,117 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
     }
   }
 
-  /// Runs one action, then reloads. A refusal from the database is shown, never swallowed,
-  /// and any other error is shown in plain words. The buttons stay off until the reload is done,
-  /// so a quick second click never lands on the button that replaced the first one.
-  Future<void> _act(String key, Future<Object?> Function() action, {_Note? done}) async {
+  /// Shows [note]. Its Undo, Put back or Try again expires after [_actionTime].
+  void _say(_Note? note) {
+    _noteTimer?.cancel();
+    setState(() => _note = note);
+    if (note?.onAction == null) return;
+    _noteTimer = Timer(_actionTime, () {
+      if (mounted && identical(_note, note)) setState(() => _note = note!.withoutAction());
+    });
+  }
+
+  /// Runs one action, then reloads. [what] names the action for an error ("complete A-014").
+  /// Every action first clears the last note, so an Undo never outlives the moment it belongs to.
+  /// [done] is the note after success; [then] builds it from the reloaded queue instead.
+  /// A refusal from the database is shown, never swallowed; a lost connection offers Try again.
+  /// The buttons stay off until the reload is done, so a quick second click never lands on the
+  /// button that replaced the first one.
+  Future<void> _act(
+    String key,
+    Future<Object?> Function() action, {
+    required String what,
+    _Note? done,
+    _Note? Function(StationQueue queue)? then,
+  }) async {
     if (_busy) return;
-    setState(() => _working = key);
+    _noteTimer?.cancel();
+    setState(() {
+      _working = key;
+      _note = null;
+    });
+    var note = done;
+    var failed = false;
     try {
       await action();
-      if (done != null && mounted) setState(() => _note = done);
     } on Object catch (e) {
-      if (mounted) setState(() => _note = _Note(QueueActionException.unexpected(e).message, error: true));
-    } finally {
-      await _load();
-      if (mounted) setState(() => _working = null);
+      failed = true;
+      final message = QueueActionException.unexpected(e).message;
+      final retry = message == QueueActionException.offline || message == QueueActionException.unknown;
+      note = _Note(
+        switch (message) {
+          QueueActionException.offline => 'Could not $what: no connection to the server. Check it, then try again.',
+          QueueActionException.unknown => 'Could not $what. Something went wrong.',
+          _ => 'Could not $what. $message',
+        },
+        error: true,
+        actionLabel: retry ? 'Try again' : null,
+        onAction: retry ? () => _act(key, action, what: what, done: done, then: then) : null,
+      );
     }
+    await _load();
+    if (!mounted) return;
+    final queue = _queue;
+    if (!failed && then != null && queue != null) note = then(queue);
+    setState(() => _working = null);
+    _say(note);
   }
 
   // ---------------------------------------------------------------- actions (buttons and keys)
 
-  void _callNext(StationQueue queue) => _act('call', () async {
-    final called = await widget.source.callNext(queue.station.stationId);
-    if (!called && mounted) setState(() => _note = const _Note('No one is waiting.'));
-    return called;
-  });
+  /// The panel itself shows the number called, so success needs no note.
+  void _callNext(StationQueue queue) {
+    var called = true;
+    _act(
+      'call',
+      () async => called = await widget.source.callNext(queue.station.stationId),
+      what: 'call the next number',
+      then: (_) => called ? null : const _Note('No one is waiting.'),
+    );
+  }
 
+  /// The panel itself turns to "In service", so success needs no note.
   void _start(QueueEntry e) => _act(
     'start:${e.entryId}',
     () => widget.source.startService(e.entryId),
-    done: _Note('${e.queueLabel}: service started', number: e.queueLabel),
+    what: 'start service for ${e.queueLabel}',
   );
 
   void _recall(QueueEntry e) => _act(
     'recall:${e.entryId}',
     () => widget.source.recall(e.entryId),
-    done: _Note('${e.queueLabel} shown again on the display', number: e.queueLabel),
+    what: 'recall ${e.queueLabel}',
+    done: _Note('${e.queueLabel} shown again on the display'),
   );
 
-  /// Undo for a completed or transferred step (`reopen_step`): the number waits here again.
-  void _reopen(QueueEntry e, String stationName, String why) => _act(
+  /// Undo for a completed or transferred step (`reopen_step`): the number waits here again, in its
+  /// old place. It is not called back by itself, so the note says plainly where it is in line.
+  void _reopen(QueueEntry e, String why) => _act(
     'undo:${e.entryId}',
     () => widget.source.reopen(e.entryId, reason: why),
-    done: _Note('${e.queueLabel} is waiting at $stationName again, in its old place', number: e.queueLabel),
+    what: 'undo for ${e.queueLabel}',
+    then: (q) => _backInLine(q, e),
   );
 
-  void _complete(QueueEntry e, String stationName) => _act(
+  _Note _backInLine(StationQueue q, QueueEntry e) {
+    final place = q.waiting.indexWhere((w) => w.entryId == e.entryId) + 1;
+    if (place == 0) return _Note('${e.queueLabel} is back at ${q.station.name}.');
+    if (place == 1) return _Note('${e.queueLabel} is back in line here, first in line.');
+    final first = q.waiting.first;
+    return _Note(
+      '${e.queueLabel} is back in line here at place $place. '
+      'Call next calls ${first.queueLabel} first${first.isPriority ? ' (priority lane)' : ''}.',
+    );
+  }
+
+  void _complete(QueueEntry e) => _act(
     'complete:${e.entryId}',
     () => widget.source.completeStep(e.entryId),
+    what: 'complete ${e.queueLabel}',
     done: _Note(
-      '${e.queueLabel}: step completed. It goes on to its next station.',
-      number: e.queueLabel,
-      undoLabel: 'Undo',
-      onUndo: () => _reopen(e, stationName, 'Completed by mistake, undone right away'),
+      '${e.queueLabel}: step completed here. It moves on to its next station.',
+      actionLabel: 'Undo',
+      onAction: () => _reopen(e, 'Completed by mistake, undone right away'),
     ),
   );
 
@@ -182,13 +248,12 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: _NumberText('Skip ${e.queueLabel}?', number: e.queueLabel),
+        title: _NumberText('Skip ${e.queueLabel}?'),
         content: SizedBox(
           width: 420,
           child: _NumberText(
             '${e.queueLabel} leaves the display and moves to Skipped. '
             'If the patient comes back, put the number back from Skipped: it keeps its old place.',
-            number: e.queueLabel,
           ),
         ),
         actions: [
@@ -205,14 +270,15 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
     await _act(
       'skip:${e.entryId}',
       () => widget.source.skip(e.entryId),
+      what: 'skip ${e.queueLabel}',
       done: _Note(
         '${e.queueLabel} skipped',
-        number: e.queueLabel,
-        undoLabel: 'Put back',
-        onUndo: () => _act(
+        actionLabel: 'Put back',
+        onAction: () => _act(
           'putback:${e.entryId}',
           () => widget.source.putBack(e.entryId, reason: 'Skipped by mistake, put back right away'),
-          done: _Note('${e.queueLabel} is back in its old place', number: e.queueLabel),
+          what: 'put ${e.queueLabel} back',
+          done: _Note('${e.queueLabel} is back in its old place'),
         ),
       ),
     );
@@ -221,13 +287,12 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
   Future<void> _transfer(QueueEntry e, StationQueue queue, List<QueueStation> stations) async {
     final r = await _askStationAndReason(
       'Transfer ${e.queueLabel} to the correct station',
-      number: e.queueLabel,
       yes: 'Transfer',
       note:
           '${e.queueLabel} keeps its number. It joins the end of the line at the station you choose '
           '(the priority lane still goes first).',
-      reasonHint: 'For example: needs Laboratory first',
-      presets: const ['Needs Laboratory first', 'Wrong service chosen', 'Sent back by the doctor'],
+      reasonHint: 'For example: wrong service chosen',
+      presets: const ['Wrong service chosen', 'Skipped a station', 'Sent back by the doctor'],
       stations: [
         for (final s in stations)
           if (s.stationId != queue.station.stationId) s,
@@ -235,15 +300,14 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
     );
     if (r == null) return;
     final to = stations.where((s) => s.stationId == r.station).firstOrNull;
-    final here = queue.station.name;
     await _act(
       'transfer:${e.entryId}',
       () => widget.source.transfer(e.entryId, r.station!, reason: r.reason),
+      what: 'transfer ${e.queueLabel}',
       done: _Note(
         '${e.queueLabel} transferred to ${to?.name ?? 'the other station'}, same number',
-        number: e.queueLabel,
-        undoLabel: 'Undo',
-        onUndo: () => _reopen(e, here, 'Transferred by mistake, undone right away'),
+        actionLabel: 'Undo',
+        onAction: () => _reopen(e, 'Transferred by mistake, undone right away'),
       ),
     );
   }
@@ -260,7 +324,8 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
     await _act(
       'putback:${e.entryId}',
       () => widget.source.putBack(e.entryId, reason: reason),
-      done: _Note('${e.queueLabel} is back in its old place', number: e.queueLabel),
+      what: 'put ${e.queueLabel} back',
+      done: _Note('${e.queueLabel} is back in its old place'),
     );
   }
 
@@ -269,7 +334,6 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
   Future<({String reason, String? station})?> _askStationAndReason(
     String title, {
     required String yes,
-    String? number,
     List<QueueStation>? stations,
     List<QueueStation>? moveTo,
     String? note,
@@ -282,7 +346,7 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: _NumberText(title, number: number),
+        title: _NumberText(title),
         content: SizedBox(
           width: 440,
           child: Form(
@@ -291,7 +355,7 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (note != null) ...[_NumberText(note, number: number), const SizedBox(height: 16)],
+                if (note != null) ...[_NumberText(note), const SizedBox(height: 16)],
                 if (stations != null) ...[
                   // First field, so it gets the focus first.
                   DropdownButtonFormField<String>(
@@ -357,7 +421,9 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
     final r = await _askStationAndReason(
       'Pause $name',
       yes: 'Pause station',
-      note: 'Calling stops here. Waiting patients keep their place, and the display shows Paused.',
+      note:
+          'Calling stops here. A patient being served now can still be completed. '
+          'Waiting patients keep their place, and the display shows Paused.',
       reasonHint: 'For example: staff on break',
       presets: const ['Staff on break', 'Lunch break', 'Equipment problem'],
       moveTo: _canMoveWaiting && queue.waiting.isNotEmpty
@@ -369,32 +435,40 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
     );
     if (r == null) return;
     final to = stations.where((s) => s.stationId == r.station).firstOrNull;
-    await _act('pause', () async {
-      final moved = await widget.source.pause(queue.station.stationId, reason: r.reason, moveTo: r.station);
-      if (mounted) {
-        setState(
-          () => _note = _Note(
-            to == null
-                ? '$name is paused'
-                : '$name is paused. $moved waiting ${moved == 1 ? 'patient' : 'patients'} moved to ${to.name}.',
-          ),
-        );
-      }
-      return moved;
-    });
+    var moved = 0;
+    await _act(
+      'pause',
+      () async => moved = await widget.source.pause(queue.station.stationId, reason: r.reason, moveTo: r.station),
+      what: 'pause $name',
+      then: (_) => _Note(
+        to == null
+            ? '$name is paused'
+            : '$name is paused. $moved waiting ${moved == 1 ? 'patient' : 'patients'} moved to ${to.name}.',
+      ),
+    );
   }
 
   Future<void> _resume(StationQueue queue) async {
     final name = queue.station.name;
     if (await askConfirm(context, title: 'Resume $name?', yes: 'Resume station')) {
-      await _act('resume', () => widget.source.resume(queue.station.stationId), done: _Note('$name is open again'));
+      await _act(
+        'resume',
+        () => widget.source.resume(queue.station.stationId),
+        what: 'resume $name',
+        done: _Note('$name is open again'),
+      );
     }
   }
 
   /// Why Call next is off, if it is. The database does not stop a second call, so the screen does.
+  /// A paused station says so (with since when and why) to everyone, even with no one waiting.
   String? _callBlocked(StationQueue queue, bool canAct) {
+    final s = queue.station;
+    if (s.isPaused) {
+      final since = s.pausedAt == null ? 'Paused' : 'Paused since ${Fmt.time(s.pausedAt!)}';
+      return '${[since, ?s.pauseReason].join(' · ')}. Calling is off; waiting patients keep their place.';
+    }
     if (!canAct || queue.waiting.isEmpty) return null;
-    if (queue.station.isPaused) return 'Calling is off while the station is paused.';
     if (queue.hasRoom) return null;
     final active = queue.active;
     return active.length == 1
@@ -414,7 +488,7 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
       if (called != null) const SingleActivator(LogicalKeyboardKey.keyS): () => _start(called),
       if (called != null && (limit == null || called.recallCount < limit))
         const SingleActivator(LogicalKeyboardKey.keyR): () => _recall(called),
-      if (serving != null) const SingleActivator(LogicalKeyboardKey.keyC): () => _complete(serving, queue.station.name),
+      if (serving != null) const SingleActivator(LogicalKeyboardKey.keyC): () => _complete(serving),
     };
   }
 
@@ -465,24 +539,8 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
         autofocus: true,
         child: StaffPage(
           title: 'Station queues',
-          // Always as tall as the Undo button, so the band does not grow when the last-action line appears.
-          status: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 48),
-              Flexible(
-                child: Wrap(
-                  spacing: 16,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (_note != null) _NoteLine(_note!, enabled: !_busy),
-                    LiveChip(sample: widget.source.isSample, reconnecting: _error != null),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          // The last action is on the panel, not here, so the band never changes height.
+          status: LiveChip(sample: widget.source.isSample, reconnecting: _error != null),
           bandChildren: [
             _StationPicker(
               stations: stations,
@@ -491,28 +549,33 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
               canAct: _canAct,
               isMine: _isMine,
               onPick: (id) => context.go(Routes.station(id)),
-              action: canAct && !queue.station.isPaused
-                  ? Tooltip(
+              // Pause and Resume share one place, so pausing never pushes the panel down.
+              action: !canAct
+                  ? null
+                  : queue.station.isPaused
+                  ? FilledButton.icon(
+                      onPressed: _busy ? null : () => _resume(queue),
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: const Text('Resume station'),
+                    )
+                  : Tooltip(
                       message: 'Pause ${queue.station.name}',
                       child: OutlinedButton.icon(
                         onPressed: _busy ? null : () => _pause(queue, stations),
                         icon: const Icon(Icons.pause_circle_outline),
                         label: const Text('Pause station'),
                       ),
-                    )
-                  : null,
+                    ),
             ),
           ],
           children: [
-            if (queue.station.isPaused)
-              _PausedBanner(station: queue.station, onResume: canAct && !_busy ? () => _resume(queue) : null),
-            if (queue.station.isPaused && !canAct) const SizedBox(height: 12),
-            if (!canAct)
+            if (!canAct) ...[
               const _Banner(
                 icon: Icons.visibility_outlined,
                 text: 'View only. You are not assigned to this station, so you cannot call or change numbers here.',
               ),
-            if (queue.station.isPaused || !canAct) const SizedBox(height: 16),
+              const SizedBox(height: 16),
+            ],
             LayoutBuilder(
               builder: (context, size) {
                 final left = _NowServing(
@@ -524,11 +587,12 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
                   panelKeys: _panelKeys,
                   callNext: callNext,
                   blocked: blocked,
+                  note: _note == null ? null : _NoteLine(_note!, enabled: !_busy),
                   onShow: _show,
                   onStart: _start,
                   onRecall: _recall,
                   onSkip: _skip,
-                  onComplete: (e) => _complete(e, queue.station.name),
+                  onComplete: _complete,
                   onTransfer: (e) => _transfer(e, queue, stations),
                   onOpenRecord: (e) => context.go(Routes.stationVisit(queue.station.stationId, '${e.visitId}')),
                 );
@@ -540,7 +604,11 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
                       filter: filter,
                       onFilter: (letter) => setState(() => _serviceFilter = letter),
                       // With no one at the station, Call next is on the panel, where the eyes are.
-                      callNext: queue.active.isEmpty ? null : callNext,
+                      // While someone is served, it shows here only when it can be used (a station
+                      // with two staff); otherwise the sentence alone says why calling waits.
+                      callNext: queue.active.isNotEmpty && canAct && queue.waiting.isNotEmpty && blocked == null
+                          ? callNext
+                          : null,
                       blocked: queue.active.isEmpty ? null : blocked,
                     ),
                     if (queue.skipped.isNotEmpty) ...[
@@ -577,35 +645,37 @@ class _StationQueueScreenState extends State<StationQueueScreen> {
 /// Queue numbers everywhere use the display face, so a zero looks the same in a sentence as on the big panel.
 const _numberStyle = TextStyle(fontFamily: AppTheme.displayFont, fontFeatures: [FontFeature.tabularFigures()]);
 
-/// A sentence with a queue number in it: the number is drawn in the number face, the rest as usual.
+/// A queue number inside a sentence, such as A-014.
+final _queueLabel = RegExp(r'\b[A-Z]{1,3}-\d{2,4}\b');
+
+/// A sentence with queue numbers in it: each number is drawn in the number face, the rest as usual.
 class _NumberText extends StatelessWidget {
-  const _NumberText(this.text, {this.number, this.style});
+  const _NumberText(this.text, {this.style});
 
   final String text;
-  final String? number;
   final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
-    final n = number;
-    if (n == null || !text.contains(n)) return Text(text, style: style);
-    final parts = text.split(n);
-    return Text.rich(
-      TextSpan(
-        children: [
-          for (final (i, part) in parts.indexed) ...[
-            if (i > 0) TextSpan(text: n, style: _numberStyle),
-            TextSpan(text: part),
-          ],
-        ],
-      ),
-      style: style,
+    final spans = <TextSpan>[];
+    text.splitMapJoin(
+      _queueLabel,
+      onMatch: (m) {
+        spans.add(TextSpan(text: m[0], style: _numberStyle));
+        return '';
+      },
+      onNonMatch: (t) {
+        if (t.isNotEmpty) spans.add(TextSpan(text: t));
+        return '';
+      },
     );
+    return Text.rich(TextSpan(children: spans), style: style);
   }
 }
 
-/// The last action, beside the title: what was done, and Undo or Put back when it can be undone.
-/// It stays until the next action, so nothing floats over the buttons.
+/// The last action, on the panel under its buttons: what was done (or what failed), with Undo,
+/// Put back or Try again while that still makes sense. Only the words are announced to a screen
+/// reader; the button is read as a button.
 class _NoteLine extends StatelessWidget {
   const _NoteLine(this.note, {required this.enabled});
 
@@ -617,35 +687,35 @@ class _NoteLine extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final color = note.error ? scheme.error : scheme.onSurface;
-    return Semantics(
-      liveRegion: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ExcludeSemantics(
-              child: Icon(note.error ? Icons.error_outline : Icons.check_circle_outline, color: color, size: 22),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: _NumberText(
-                note.text,
-                number: note.number,
-                style: text.bodyLarge?.copyWith(color: color, fontWeight: FontWeight.w700),
+    return Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(note.error ? Icons.error_outline : Icons.check_circle_outline, color: color, size: 22),
+                ),
               ),
-            ),
-            if (note.onUndo != null) ...[
               const SizedBox(width: 8),
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: scheme.secondary),
-                onPressed: enabled ? note.onUndo : null,
-                child: Text(note.undoLabel ?? 'Undo'),
+              Flexible(
+                child: _NumberText(
+                  note.text,
+                  style: text.bodyLarge?.copyWith(color: color, fontWeight: FontWeight.w700),
+                ),
               ),
             ],
-          ],
+          ),
         ),
-      ),
+        if (note.onAction != null)
+          TextButton(onPressed: enabled ? note.onAction : null, child: Text(note.actionLabel ?? 'Undo')),
+      ],
     );
   }
 }
@@ -676,23 +746,26 @@ class _StationPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    /// Everything a tab shows, in words: for a screen reader, and for the list at large text sizes.
+    String summary(QueueStation s, {bool long = true}) {
+      final extra = s.stationId == selectedId ? extraActive : 0;
+      return [
+        long ? 'Station ${s.stepOrder} of ${stations.length}, ${s.name}' : '${s.stepOrder}. ${s.name}',
+        '${s.waitingCount} waiting',
+        if (s.nowServing == null) 'no one called' else 'serving ${s.nowServing}${extra > 0 ? ' and $extra more' : ''}',
+        if (s.isPaused) 'paused',
+        if (isMine(s.stationId)) 'yours',
+        if (!canAct(s.stationId)) 'view only',
+      ].join(long ? ', ' : ' · ');
+    }
+
     Widget tab(QueueStation s) {
       final selected = s.stationId == selectedId;
       final extra = selected ? extraActive : 0;
       return Semantics(
         button: true,
         selected: selected,
-        label: [
-          'Station ${s.stepOrder} of ${stations.length}, ${s.name}',
-          '${s.waitingCount} waiting',
-          if (s.nowServing == null)
-            'no one called'
-          else
-            'serving ${s.nowServing}${extra > 0 ? ' and $extra more' : ''}',
-          if (s.isPaused) 'paused',
-          if (isMine(s.stationId)) 'yours',
-          if (!canAct(s.stationId)) 'view only',
-        ].join(', '),
+        label: summary(s),
         onTap: () => onPick(s.stationId),
         child: ExcludeSemantics(
           child: _StationTab(
@@ -710,6 +783,37 @@ class _StationPicker extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, size) {
         const gap = 8.0;
+        // With large text, tabs would break words in the middle and push the panel down, so the
+        // stations become one list field: one line tall, every word whole.
+        if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+          return Wrap(
+            spacing: 16,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey('station-$selectedId'),
+                  initialValue: selectedId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Station', isDense: true),
+                  items: [
+                    for (final s in stations)
+                      DropdownMenuItem(
+                        value: s.stationId,
+                        child: Text(summary(s, long: false), overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (id) {
+                    if (id != null && id != selectedId) onPick(id);
+                  },
+                ),
+              ),
+              ?action,
+            ],
+          );
+        }
         // One row with Pause at the end on a desk PC or laptop; two columns, then Pause under them, on a small screen.
         if (size.maxWidth >= 860) {
           return IntrinsicHeight(
@@ -895,81 +999,10 @@ class _Services extends StatelessWidget {
   }
 }
 
-/// The station is paused: why, since when, and Resume.
-class _PausedBanner extends StatelessWidget {
-  const _PausedBanner({required this.station, required this.onResume});
-
-  final QueueStation station;
-  final VoidCallback? onResume;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final amber = Theme.of(context).extension<QueueStatusColors>()!.called;
-    final since = station.pausedAt == null ? 'Paused' : 'Paused since ${Fmt.time(station.pausedAt!)}';
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-        decoration: BoxDecoration(
-          color: amber.withValues(alpha: .12),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: amber),
-        ),
-        child: LayoutBuilder(
-          builder: (context, size) {
-            final words = Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ExcludeSemantics(child: Icon(Icons.pause_circle_outline, color: amber)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        [since, ?station.pauseReason].join(' · '),
-                        style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const Text('Calling is off. Waiting patients keep their place, and the display shows Paused.'),
-                    ],
-                  ),
-                ),
-              ],
-            );
-            final resume = onResume == null
-                ? null
-                : FilledButton.icon(
-                    onPressed: onResume,
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('Resume station'),
-                  );
-            // Button beside the words when there is room, under them on a phone.
-            if (size.maxWidth >= 640) {
-              return Row(
-                children: [
-                  Expanded(child: words),
-                  if (resume != null) ...[const SizedBox(width: 16), resume],
-                ],
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                words,
-                if (resume != null) ...[const SizedBox(height: 12), resume],
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
 /// The patients being called or served, each on the staff "door" panel of the landing page.
 /// With no one at the station, the panel holds Call next itself. With two numbers active at once
 /// (two staff calling at the same moment), a line at the top names both, so neither is missed.
+/// The last action's [note] sits at the bottom of the first panel, under the buttons just used.
 class _NowServing extends StatelessWidget {
   const _NowServing({
     required this.queue,
@@ -980,6 +1013,7 @@ class _NowServing extends StatelessWidget {
     required this.panelKeys,
     required this.callNext,
     required this.blocked,
+    required this.note,
     required this.onShow,
     required this.onStart,
     required this.onRecall,
@@ -995,7 +1029,18 @@ class _NowServing extends StatelessWidget {
   final Map<int, GlobalKey> panelKeys;
   final Widget callNext;
   final String? blocked;
+  final Widget? note;
   final ValueChanged<QueueEntry> onShow, onStart, onRecall, onSkip, onComplete, onTransfer, onOpenRecord;
+
+  /// The note under a thin line, so "what just happened" stays apart from the buttons.
+  List<Widget> _noteBelow(BuildContext context) => [
+    if (note != null) ...[
+      const SizedBox(height: 16),
+      Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant),
+      const SizedBox(height: 8),
+      note!,
+    ],
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -1009,21 +1054,18 @@ class _NowServing extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Now serving', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                Text('Now calling', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
                 Text('No one yet', style: text.displaySmall),
                 const SizedBox(height: 8),
                 if (next == null)
                   Text('New numbers show up in the waiting list by themselves.', style: text.bodyLarge)
                 else ...[
-                  _NumberText(
-                    'Next in line: ${next.queueLabel} · ${next.serviceName}',
-                    number: next.queueLabel,
-                    style: text.bodyLarge,
-                  ),
+                  _NumberText('Next in line: ${next.queueLabel} · ${next.serviceName}', style: text.bodyLarge),
                   if (!viewOnly) ...[const SizedBox(height: 16), callNext],
-                  if (blocked != null) ...[const SizedBox(height: 8), Text(blocked!, style: text.bodyMedium)],
                 ],
+                if (blocked != null) ...[const SizedBox(height: 8), _NumberText(blocked!, style: text.bodyMedium)],
+                ..._noteBelow(context),
               ],
             );
           },
@@ -1077,29 +1119,27 @@ class _NowServing extends StatelessWidget {
   }
 
   /// One number being called or served, with the actions its status allows, right under the number.
+  /// View only shows no action buttons at all, only the service record.
   Widget _currentBody(BuildContext context, QueueEntry e, {required bool first}) {
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     final c = Theme.of(context).extension<QueueStatusColors>()!;
     final calling = e.status == 'called';
     final color = c.forStatus(e.status);
     final limit = queue.recallLimit;
     final atLimit = limit != null && e.recallCount >= limit;
-    final danger = FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError);
+    // The keys act on the first number in each state (see _keys), so only that panel shows them.
+    final keysHere = showKeys && canAct && queue.active.firstWhere((a) => a.status == e.status).entryId == e.entryId;
     Widget icon(String key, IconData data) => working == '$key:${e.entryId}'
         ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.5))
         : Icon(data);
+    final start = _Label(atLimit ? 'Start service' : 'Patient is here: start service', 'S', keysHere);
     final recall = OutlinedButton.icon(
       onPressed: canAct ? () => onRecall(e) : null,
       icon: icon('recall', Icons.campaign_outlined),
       label: Semantics(
         label: limit == null ? 'Recall, used ${e.recallCount} times' : 'Recall, used ${e.recallCount} of $limit times',
         child: ExcludeSemantics(
-          child: _Label(
-            limit == null ? 'Recall ${e.recallCount}' : 'Recall ${e.recallCount}/$limit',
-            'R',
-            showKeys && canAct,
-          ),
+          child: _Label(limit == null ? 'Recall ${e.recallCount}' : 'Recall ${e.recallCount}/$limit', 'R', keysHere),
         ),
       ),
     );
@@ -1108,6 +1148,11 @@ class _NowServing extends StatelessWidget {
       onPressed: canAct ? () => onSkip(e) : null,
       icon: icon('skip', Icons.skip_next_outlined),
       label: const Text('Skip'),
+    );
+    final record = OutlinedButton.icon(
+      onPressed: () => onOpenRecord(e),
+      icon: const Icon(Icons.assignment_outlined),
+      label: Text(viewOnly ? 'View service record' : 'Open service record'),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1143,16 +1188,14 @@ class _NowServing extends StatelessWidget {
                 ],
               ),
             ),
-            if (canAct)
-              Semantics(
-                button: true,
-                label: 'Wrong station: transfer ${e.queueLabel}',
-                child: ExcludeSemantics(
-                  child: TextButton.icon(
-                    onPressed: () => onTransfer(e),
-                    icon: icon('transfer', Icons.swap_horiz),
-                    label: const Text('Transfer'),
-                  ),
+            if (!viewOnly)
+              TextButton.icon(
+                onPressed: canAct ? () => onTransfer(e) : null,
+                icon: icon('transfer', Icons.swap_horiz),
+                // The button keeps its own tap and focus for a screen reader; only the words are fuller.
+                label: Semantics(
+                  label: 'Wrong station: transfer ${e.queueLabel}',
+                  child: const ExcludeSemantics(child: Text('Transfer')),
                 ),
               ),
           ],
@@ -1162,6 +1205,8 @@ class _NowServing extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: Text(
             e.queueLabel,
+            // Already very large; it does not grow with the text size, so the buttons stay on the first screen.
+            textScaler: TextScaler.noScaling,
             style: text.displayLarge?.copyWith(
               fontSize: 80,
               height: 1.1,
@@ -1188,57 +1233,56 @@ class _NowServing extends StatelessWidget {
         // Said once, on the first panel; staff read it all day.
         if (first) ...[
           const SizedBox(height: 4),
-          Text('Check the number and name privately. Never call out the name.', style: text.bodySmall),
+          Text('Check the number and name privately. Never call out the name.', style: text.bodyMedium),
         ],
-        const SizedBox(height: 16),
-        if (calling && atLimit) ...[
-          // The patient did not come after every recall: Skip is the next step, so it leads.
+        if (viewOnly) ...[
+          if (!calling) ...[const SizedBox(height: 16), record],
+        ] else if (calling && atLimit) ...[
+          // The patient did not come after every recall: Skip is the next step, so it leads. Calm amber
+          // words, not an alarm; both buttons on one row so neither drops below the fold.
+          const SizedBox(height: 12),
           Text(
-            'Recall limit reached. Skip this number; it can be put back later.',
-            style: text.bodyMedium?.copyWith(color: _panelRed, fontWeight: FontWeight.w700),
+            'Recall limit reached. Skip, or start if the patient is here.',
+            style: text.bodyMedium?.copyWith(color: c.called, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
-          FilledButton.icon(
-            style: danger,
-            onPressed: canAct ? () => onSkip(e) : null,
-            icon: icon('skip', Icons.skip_next_outlined),
-            label: Text('Skip ${e.queueLabel}'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: canAct ? () => onStart(e) : null,
-            icon: icon('start', Icons.how_to_reg_outlined),
-            label: _Label('Patient is here: start service', 'S', showKeys && canAct),
+          _Pair(
+            FilledButton.icon(
+              onPressed: canAct ? () => onSkip(e) : null,
+              icon: icon('skip', Icons.skip_next_outlined),
+              label: Text('Skip ${e.queueLabel}'),
+            ),
+            OutlinedButton.icon(
+              onPressed: canAct ? () => onStart(e) : null,
+              icon: icon('start', Icons.how_to_reg_outlined),
+              label: start,
+            ),
           ),
         ] else if (calling) ...[
           // The step that moves the patient on is the widest button; the others are under it.
+          const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: canAct ? () => onStart(e) : null,
             icon: icon('start', Icons.how_to_reg_outlined),
-            label: _Label('Patient is here: start service', 'S', showKeys && canAct),
+            label: start,
           ),
           const SizedBox(height: 12),
           _Pair(recall, skip),
         ] else ...[
+          const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: canAct ? () => onComplete(e) : null,
             icon: icon('complete', Icons.check),
-            label: _Label('Complete this step', 'C', showKeys && canAct),
+            label: _Label('Complete this step', 'C', keysHere),
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () => onOpenRecord(e),
-            icon: const Icon(Icons.assignment_outlined),
-            label: Text(viewOnly ? 'View service record' : 'Open service record'),
-          ),
+          record,
         ],
+        if (first) ..._noteBelow(context),
       ],
     );
   }
 }
-
-/// Red text on the ink panel: lighter than the theme's red so it reads at 4.5:1 or more.
-const _panelRed = Color(0xFFFCA5A5);
 
 /// A button's words, with its key (N, S, C, R) after them on a desk PC. No key box on a button
 /// that is off, so it never suggests a key that does nothing.
@@ -1361,14 +1405,7 @@ class _WaitingList extends StatelessWidget {
                 ?callNext,
               ],
             ),
-            if (blocked != null) ...[
-              const SizedBox(height: 8),
-              _NumberText(
-                blocked!,
-                number: queue.active.length == 1 ? queue.active.first.queueLabel : null,
-                style: text.bodyMedium,
-              ),
-            ],
+            if (blocked != null) ...[const SizedBox(height: 8), _NumberText(blocked!, style: text.bodyMedium)],
             if (letters.length > 1) ...[
               const SizedBox(height: 12),
               // One field with the full service names: compact, and nothing needs a mouse hover.
@@ -1378,7 +1415,8 @@ class _WaitingList extends StatelessWidget {
                   key: ValueKey('filter-${queue.station.stationId}-$filter'),
                   initialValue: filter,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Show'),
+                  // Dense: a light control over a short list, not a form field that outweighs it.
+                  decoration: const InputDecoration(labelText: 'Show', isDense: true),
                   items: [
                     DropdownMenuItem(child: Text('All services (${all.length})')),
                     for (final l in letters)

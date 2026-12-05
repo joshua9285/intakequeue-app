@@ -170,11 +170,73 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(_button('Complete this step'));
       await tester.pumpAndSettle();
-      expect(find.text('A-014: step completed. It goes on to its next station.'), findsOneWidget);
+      expect(find.text('A-014: step completed here. It moves on to its next station.'), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, 'Undo'));
       await tester.pumpAndSettle();
-      expect(find.text('A-014 is waiting at Vital Signs again, in its old place'), findsOneWidget);
+      // Not called back by itself: the note says where it is and who Call next takes first.
+      expect(
+        find.text('A-014 is back in line here at place 2. Call next calls A-015 first (priority lane).'),
+        findsOneWidget,
+      );
       expect(find.text('No one yet'), findsOneWidget);
+    });
+
+    testWidgets('Undo ends with the next action, so it never acts on a later moment', (tester) async {
+      _wide(tester);
+      await tester.pumpWidget(_app(SampleStationQueueSource(), station: 'ST1'));
+      await tester.pumpAndSettle();
+      await tester.tap(_button('Complete this step'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextButton, 'Undo'), findsOneWidget);
+      await tester.tap(_button('Call next'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextButton, 'Undo'), findsNothing);
+      expect(find.textContaining('step completed'), findsNothing);
+    });
+
+    testWidgets('Undo expires after two minutes; the words stay', (tester) async {
+      _wide(tester);
+      await tester.pumpWidget(_app(SampleStationQueueSource(), station: 'ST1'));
+      await tester.pumpAndSettle();
+      await tester.tap(_button('Complete this step'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(minutes: 2));
+      expect(find.widgetWithText(TextButton, 'Undo'), findsNothing);
+      expect(find.textContaining('step completed'), findsOneWidget);
+    });
+
+    testWidgets('only the panel the keys act on shows them', (tester) async {
+      _wide(tester);
+      final source = SampleStationQueueSource();
+      // Two numbers called at once (the race two staff can cause), besides A-014 in service.
+      await source.callNext('ST1');
+      await source.callNext('ST1');
+      final q = await source.queue('ST1');
+      expect(q.active.where((e) => e.status == 'called').length, 2);
+      await tester.pumpWidget(_app(source, station: 'ST1'));
+      await tester.pumpAndSettle();
+      expect(find.text('S'), findsOneWidget);
+      expect(find.text('R'), findsOneWidget);
+    });
+
+    testWidgets('a screen reader can press Transfer', (tester) async {
+      _wide(tester);
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(_app(SampleStationQueueSource(), station: 'ST2'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Wrong station: transfer B-007')),
+        matchesSemantics(
+          label: 'Wrong station: transfer B-007',
+          isButton: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          isEnabled: true,
+          hasEnabledState: true,
+          isFocusable: true,
+        ),
+      );
+      semantics.dispose();
     });
 
     testWidgets('keys on a desk PC: N calls next, S starts, C completes', (tester) async {
@@ -232,7 +294,10 @@ void main() {
       expect(find.text('B-007 transferred to Consultation, same number'), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, 'Undo'));
       await tester.pumpAndSettle();
-      expect(find.text('B-007 is waiting at PhilHealth and Assessment again, in its old place'), findsOneWidget);
+      expect(
+        find.text('B-007 is back in line here at place 2. Call next calls K-005 first (priority lane).'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('no key hint on a button that is off', (tester) async {
@@ -281,9 +346,10 @@ void main() {
       await tester.pumpAndSettle();
       // Asked for ST1 but may only work ST3: still opens ST1 to look, with actions off.
       expect(find.textContaining('View only. You are not assigned'), findsOneWidget);
-      final call = _button('Patient is here: start service');
-      expect(call, findsNothing); // ST1 is serving A-014 (in service), so the complete button is shown instead
-      expect(tester.widget<ButtonStyleButton>(_button('Complete this step')).onPressed, isNull);
+      // No action buttons drawn at all, only the record to read.
+      expect(_button('Complete this step'), findsNothing);
+      expect(_button('Transfer'), findsNothing);
+      expect(_button('View service record'), findsOneWidget);
     });
 
     testWidgets('fits a phone without overflow', (tester) async {
@@ -309,12 +375,11 @@ void main() {
       await tester.enterText(find.byType(TextFormField), '  Staff on break ');
       await tester.tap(find.widgetWithText(FilledButton, 'Pause station'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Staff on break'), findsOneWidget);
-      expect(find.text('Calling is off while the station is paused.'), findsOneWidget);
+      expect(find.textContaining('Staff on break. Calling is off; waiting patients keep their place.'), findsOneWidget);
       expect(_button('Pause station'), findsNothing);
       await tester.tap(_button('Resume station'));
       await tester.pumpAndSettle();
-      // The dialog's button; the banner's one is behind it.
+      // The dialog's button; the band's one is behind it.
       await tester.tap(find.widgetWithText(FilledButton, 'Resume station').last);
       await tester.pumpAndSettle();
       expect(find.textContaining('Staff on break'), findsNothing);
@@ -362,7 +427,8 @@ void main() {
       _wide(tester);
       await tester.pumpWidget(_app(SampleStationQueueSource(), station: 'ST1'));
       await tester.pumpAndSettle();
-      expect(tester.widget<ButtonStyleButton>(_button('Call next')).onPressed, isNull);
+      // No grey button taking space: the sentence alone says why calling waits.
+      expect(_button('Call next'), findsNothing);
       expect(find.text('Finish or skip A-014 before calling the next number.'), findsOneWidget);
     });
 
@@ -419,7 +485,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(_button('Call next'));
       await tester.pumpAndSettle();
-      expect(find.text(QueueActionException.unknown), findsOneWidget);
+      // Names the action that failed, and offers Try again.
+      expect(find.text('Could not call the next number. Something went wrong.'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Try again'), findsOneWidget);
       expect(find.textContaining('boom'), findsNothing);
     });
   });
