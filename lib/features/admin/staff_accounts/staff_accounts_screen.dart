@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/widgets/app_dropdown.dart';
+import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/staff_role.dart';
 import '../../../data/repositories/admin_repository.dart';
@@ -74,16 +75,23 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
 
   void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
+  /// Why the last action on the page did not work. It stays at the top until the next action, as on the
+  /// patient site; a snackbar would be gone in four seconds.
+  String? _actionError;
+
   /// Runs a change that has no form of its own to stay open in, with the buttons of every account off.
   Future<void> _run(StaffAccount a, Future<void> Function() action, String done) async {
-    setState(() => _busy = a.id);
+    setState(() {
+      _busy = a.id;
+      _actionError = null;
+    });
     try {
       await action();
       if (mounted) _say(done);
     } on AdminException catch (e) {
-      if (mounted) _say(e.message);
+      if (mounted) setState(() => _actionError = e.message);
     } catch (_) {
-      if (mounted) _say(notSavedOffline);
+      if (mounted) setState(() => _actionError = notSavedOffline);
     }
     await _load();
     if (mounted) setState(() => _busy = null);
@@ -218,15 +226,10 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
                         label: 'Role',
                         value: chosen,
                         items: [for (final r in StaffRole.values) (r, r.label)],
+                        helper: chosen == null ? 'Choose the role that matches their work.' : _roleMeaning(chosen!),
                         onChanged: (v) => set(() => chosen = v),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                        child: Text(
-                          chosen == null ? 'Choose the role that matches their work.' : _roleMeaning(chosen!),
-                          style: hint,
-                        ),
-                      ),
+
                       if (health) ...[
                         CheckboxListTile(
                           contentPadding: EdgeInsets.zero,
@@ -249,7 +252,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
                         if (missingStation)
                           Text('Pick at least one station, so their queue page is not empty.', style: hint),
                       ],
-                      if (error != null) ...[const SizedBox(height: 12), _errorText(c, error!)],
+                      if (error != null) ...[const SizedBox(height: 12), AppNotice(error!)],
                     ],
                   ),
                 ),
@@ -297,11 +300,6 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
     return ok == true ? chosen : null;
   }
 
-  Widget _errorText(BuildContext c, String message) => Text(
-    message,
-    style: TextStyle(color: Theme.of(c).colorScheme.error, fontWeight: FontWeight.w600),
-  );
-
   Future<void> _reject(StaffAccount a) async {
     final v = await showRecordForm(
       context,
@@ -346,7 +344,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
                         () => v == true ? picked.add('${st['station_id']}') : picked.remove('${st['station_id']}'),
                       ),
                     ),
-                  if (error != null) ...[const SizedBox(height: 12), _errorText(c, error!)],
+                  if (error != null) ...[const SizedBox(height: 12), AppNotice(error!)],
                 ],
               ),
             ),
@@ -436,6 +434,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
       subtitle: 'Staff ask for an account on the staff sign-up page. Approve it and choose the role here.',
       sample: widget.source?.isSample ?? false,
       children: [
+        if (_actionError != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_actionError!)),
         if (_error != null)
           PageError(_error!, onRetry: _load)
         else if (accounts == null)

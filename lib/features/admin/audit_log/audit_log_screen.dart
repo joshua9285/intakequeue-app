@@ -306,9 +306,9 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
             ),
           ],
         ),
-        if (_filterProblem != null)
-          PageBanner(_filterProblem!, icon: Icons.info_outline)
-        else if (_error != null)
+        // A filter that cannot be applied says why above the entries, which stay as they were.
+        if (_filterProblem != null) PageBanner(_filterProblem!, icon: Icons.info_outline),
+        if (_error != null)
           PageError(_error!, onRetry: _load)
         else if (entries == null)
           const PageLoading()
@@ -397,7 +397,7 @@ class _EntryState extends State<_Entry> {
         ),
       ),
       title: Text(
-        '${_actionWords(r['action'])} · ${tableWords(r['table_name'])}${recordWords(r['record_id'])}'
+        '${_actionWords(r['action'])} · ${tableWords(r['table_name'])}${recordWords(r['record_id'], table: r['table_name'], names: widget.names)}'
         '${widget.patientNos[r['patient_id']] == null ? '' : ' · ${widget.patientNos[r['patient_id']]}'}',
         style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
       ),

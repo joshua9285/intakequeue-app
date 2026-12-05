@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/formatting.dart';
+import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/escape_closes.dart';
-import '../widgets/record_cells.dart';
 import '../widgets/record_editor.dart';
 import 'booking_impact.dart';
 
@@ -162,11 +162,7 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
                               ? null
                               : (v) => set(() => v == true ? picked.add(day) : picked.remove(day)),
                         ),
-                    if (error != null)
-                      Text(
-                        error!,
-                        style: TextStyle(color: Theme.of(c).colorScheme.error, fontWeight: FontWeight.w600),
-                      ),
+                    if (error != null) ...[const SizedBox(height: 12), AppNotice(error!)],
                   ],
                 ),
               ),
@@ -732,18 +728,37 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
           style: muted,
         ),
         const SizedBox(height: 12),
-        RecordTable(
-          columns: const ['Date', 'Time', 'Service', 'Patient', 'Why'],
-          rows: [
-            for (final b in list)
-              [
-                _date(b['appointment_date']),
-                _clock(b['starts_at']),
-                nameIn(widget.services, 'service_id', b['service_id']),
-                _patient(b['patient_id']),
-                '${b['needs_reschedule_reason'] ?? 'Schedule changed by the RHU'}',
-              ],
-          ],
+        // The same table look as the other sections of this page, and as wide as the card.
+        LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: box.maxWidth),
+              child: DataTable(
+                columnSpacing: 28,
+                horizontalMargin: 16,
+                columns: const [
+                  DataColumn(label: Text('Date')),
+                  DataColumn(label: Text('Time')),
+                  DataColumn(label: Text('Service')),
+                  DataColumn(label: Text('Patient')),
+                  DataColumn(label: Text('Why'), columnWidth: IntrinsicColumnWidth(flex: 1)),
+                ],
+                rows: [
+                  for (final b in list)
+                    DataRow(
+                      cells: [
+                        DataCell(Text(_date(b['appointment_date']))),
+                        DataCell(Text(_clock(b['starts_at']))),
+                        DataCell(Text(nameIn(widget.services, 'service_id', b['service_id']))),
+                        DataCell(Text(_patient(b['patient_id']))),
+                        DataCell(Text('${b['needs_reschedule_reason'] ?? 'Schedule changed by the RHU'}')),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
         ),
       ],
     );

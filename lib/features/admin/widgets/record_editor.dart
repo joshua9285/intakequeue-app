@@ -2,12 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_dropdown.dart';
+import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import 'escape_closes.dart';
 
 /// The kinds of input an admin form can ask for.
-enum FieldKind { text, multiline, integer, decimal, flag, choice, time, date }
+enum FieldKind { text, multiline, integer, decimal, flag, choice, time, date, heading }
 
 /// One input of an admin form, tied to one database column. The same description
 /// draws the form, checks it and turns the answers into the values saved.
@@ -27,6 +28,21 @@ class FieldSpec {
     this.lockedWhenEditing = false,
     this.numericChoice = false,
   });
+
+  /// A small heading that groups the fields after it in a long form, like "Booking". Not saved.
+  const FieldSpec.heading(this.label)
+    : key = '',
+      kind = FieldKind.heading,
+      required = false,
+      choices = const [],
+      helper = null,
+      pattern = null,
+      patternMessage = null,
+      min = null,
+      max = null,
+      initial = null,
+      lockedWhenEditing = false,
+      numericChoice = false;
 
   /// Column name.
   final String key;
@@ -69,6 +85,35 @@ typedef CrossCheck = (String field, String message)? Function(DbRow values, List
 /// see first, like bookings marked Please reschedule. Returns what will happen, or null when nothing will.
 /// The admin then chooses Save anyway or Go back; Go back keeps the form as typed.
 typedef SaveWarning = Future<String?> Function(DbRow values);
+
+/// The next code in a numbered series: "SV04" after SV01 to SV03, "M43" after M42. [width] pads the number.
+String Function(DbRow, List<DbRow>) nextCode(String column, String prefix, {int width = 2}) => (values, rows) {
+  var top = 0;
+  for (final r in rows) {
+    final m = RegExp('^${RegExp.escape(prefix)}(\\d+)\$').firstMatch('${r[column]}');
+    if (m != null && int.parse(m[1]!) > top) top = int.parse(m[1]!);
+  }
+  return '$prefix${'${top + 1}'.padLeft(width, '0')}';
+};
+
+/// A code made from a name: "Person with disability" -> "person_with_disability", or capitals with [upper].
+/// A number is added when the code is already used.
+String Function(DbRow, List<DbRow>) codeFromName(String column, String nameKey, {bool upper = false}) =>
+    (values, rows) {
+      var base = '${values[nameKey] ?? ''}'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+      base = base.replaceAll(RegExp(r'^_+|_+$'), '');
+      if (base.isEmpty) base = 'item';
+      if (upper) base = base.toUpperCase();
+      final used = {for (final r in rows) '${r[column]}'};
+      var code = base;
+      for (var n = 2; used.contains(code); n++) {
+        code = '${base}_$n';
+      }
+      return code;
+    };
+
+/// Helper for a code that is made when left empty.
+String codeHelper(String example) => 'Leave empty and one is made, like $example. It cannot change later.';
 
 /// The maximum age, when given, is not below the minimum age (services and priority groups).
 (String, String)? ageRangeCheck(DbRow v, List<DbRow> others) {
@@ -153,7 +198,7 @@ class _RecordDialogState extends State<_RecordDialog> {
   @override
   void initState() {
     super.initState();
-    for (final f in widget.fields) {
+    for (final f in widget.fields.where((f) => f.kind != FieldKind.heading)) {
       final start = widget.initial != null && widget.initial!.containsKey(f.key) ? widget.initial![f.key] : f.initial;
       switch (f.kind) {
         case FieldKind.flag:
@@ -204,7 +249,7 @@ class _RecordDialogState extends State<_RecordDialog> {
   DbRow _values() {
     final out = <String, dynamic>{};
     for (final f in widget.fields) {
-      if (_editing && f.lockedWhenEditing) continue;
+      if (f.kind == FieldKind.heading || (_editing && f.lockedWhenEditing)) continue;
       switch (f.kind) {
         case FieldKind.flag:
           out[f.key] = _picked[f.key] == true;
@@ -286,7 +331,6 @@ class _RecordDialogState extends State<_RecordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return EscapeCloses(
       hasChanges: () => _changed,
       child: AlertDialog(
@@ -301,11 +345,8 @@ class _RecordDialogState extends State<_RecordDialog> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final f in widget.fields) ...[_field(f), const SizedBox(height: 14)],
-                  if (_error != null)
-                    Text(
-                      _error!,
-                      style: TextStyle(color: scheme.error, fontWeight: FontWeight.w600),
-                    ),
+                  // As on the patient site: a failed save stays in view, in a box a screen reader reads out.
+                  if (_error != null) AppNotice(_error!),
                 ],
               ),
             ),
@@ -322,6 +363,11 @@ class _RecordDialogState extends State<_RecordDialog> {
   Widget _field(FieldSpec f) {
     final locked = _editing && f.lockedWhenEditing;
     switch (f.kind) {
+      case FieldKind.heading:
+        return Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Semantics(header: true, child: Text(f.label, style: Theme.of(context).textTheme.titleSmall)),
+        );
       case FieldKind.flag:
         return CheckboxListTile(
           contentPadding: EdgeInsets.zero,
@@ -335,31 +381,17 @@ class _RecordDialogState extends State<_RecordDialog> {
           subtitle: f.helper == null ? null : Text(f.helper!),
         );
       case FieldKind.choice:
-        final dropdown = AppDropdown<String>(
+        // The helper wraps in full under the field, as on the patient site.
+        return AppDropdown<String>(
           label: f.required ? '${f.label} *' : f.label,
           value: _picked[f.key] as String?,
           items: f.choices,
+          helper: f.helper,
           onChanged: (v) {
             _picked[f.key] = v;
             _changed = true;
           },
           validator: (v) => f.required && v == null ? '${f.label}: choose one' : _crossErrors[f.key],
-        );
-        // The dropdown has no helper line of its own.
-        if (f.helper == null) return dropdown;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            dropdown,
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-              child: Text(
-                f.helper!,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-              ),
-            ),
-          ],
         );
       default:
         return TextFormField(
@@ -535,6 +567,7 @@ class RecordSection extends StatefulWidget {
     this.fixedForAdd = const {},
     this.warnBeforeSave,
     this.deleteNote,
+    this.autoKey,
   });
 
   final AdminSource source;
@@ -585,6 +618,10 @@ class RecordSection extends StatefulWidget {
   /// Said in "Delete …?" after "It is removed from …", like what happens to the bookings it marked.
   final String? deleteNote;
 
+  /// Makes the code of a new row when the admin leaves it empty, like SV04 after SV03. Gets the form's values
+  /// and the rows there are. The code field is then optional, so nobody has to invent a database key.
+  final String Function(DbRow values, List<DbRow> rows)? autoKey;
+
   @override
   State<RecordSection> createState() => RecordSectionState();
 }
@@ -592,6 +629,9 @@ class RecordSection extends StatefulWidget {
 class RecordSectionState extends State<RecordSection> {
   List<DbRow>? _rows;
   String? _error;
+
+  /// Why a delete did not happen. It stays above the table until the next action, as on the patient site.
+  String? _actionError;
 
   /// For the scrollbar under a table wider than the card, so it is clear there are more columns.
   final _sideways = ScrollController();
@@ -608,6 +648,57 @@ class RecordSectionState extends State<RecordSection> {
     _filter.dispose();
     super.dispose();
   }
+
+  /// The table itself. Actions come first, so Edit is never scrolled out of sight on a narrow screen or with
+  /// large text; each button names its row for screen readers. The last column takes the spare width.
+  Widget _table(List<DbRow> rows, ColorScheme scheme) => DataTable(
+    // Tighter than the default so the Actions column fits in the card on a laptop.
+    columnSpacing: 28,
+    horizontalMargin: 16,
+    columns: [
+      const DataColumn(label: Text('Actions')),
+      for (final (i, c) in widget.columns.indexed)
+        DataColumn(
+          label: Text(c.label),
+          columnWidth: i == widget.columns.length - 1 ? const IntrinsicColumnWidth(flex: 1) : null,
+        ),
+    ],
+    rows: [
+      for (final r in rows)
+        DataRow(
+          cells: [
+            DataCell(
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // The tooltip names the row, so a screen reader says "Edit Vital Signs", not "Edit" on every line.
+                  Tooltip(
+                    message: 'Edit ${_name(r)}',
+                    child: TextButton.icon(
+                      onPressed: () => _edit(r),
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                      label: const Text('Edit'),
+                    ),
+                  ),
+                  if (widget.canDelete)
+                    Tooltip(
+                      message: 'Delete ${_name(r)}',
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: scheme.error),
+                        onPressed: () => _delete(r),
+                        icon: const Icon(Icons.delete_outline, size: 20),
+                        label: const Text('Delete'),
+                      ),
+                    ),
+                  ...?widget.extraActions?.call(r, reload),
+                ],
+              ),
+            ),
+            for (final c in widget.columns) DataCell(Text(c.cell(r))),
+          ],
+        ),
+    ],
+  );
 
   /// The rows with the filter words in any column.
   List<DbRow> _matching(List<DbRow> rows) {
@@ -644,7 +735,16 @@ class RecordSectionState extends State<RecordSection> {
 
   String _name(DbRow r) => widget.itemName?.call(r) ?? widget.columns.first.cell(r);
 
+  /// The code for a new row whose code field was left empty, when [RecordSection.autoKey] makes one.
+  DbRow _madeKey(DbRow values) {
+    final key = widget.keyColumns.first;
+    final typed = '${values[key] ?? ''}'.trim();
+    if (widget.autoKey == null || typed.isNotEmpty) return const {};
+    return {key: widget.autoKey!(values, _rows ?? const [])};
+  }
+
   Future<void> _edit(DbRow? row) async {
+    setState(() => _actionError = null);
     final saved = await showRecordForm(
       context,
       title: row == null ? widget.addLabel : 'Edit ${_name(row)}',
@@ -655,7 +755,7 @@ class RecordSectionState extends State<RecordSection> {
       warning: widget.warnBeforeSave,
       others: [...?_rows?.where((r) => !identical(r, row))],
       onSave: (values) => row == null
-          ? widget.source.insert(widget.table, {...widget.fixedForAdd, ...values})
+          ? widget.source.insert(widget.table, {...widget.fixedForAdd, ...values, ..._madeKey(values)})
           : widget.source.update(widget.table, _key(row), values),
     );
     if (saved == null || !mounted) return;
@@ -674,6 +774,7 @@ class RecordSectionState extends State<RecordSection> {
       danger: true,
     );
     if (!sure) return;
+    setState(() => _actionError = null);
     try {
       await widget.source.delete(widget.table, _key(row));
       if (!mounted) return;
@@ -681,7 +782,9 @@ class RecordSectionState extends State<RecordSection> {
       await reload();
       widget.onChanged?.call();
     } on AdminException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) setState(() => _actionError = 'Not deleted. ${e.message}');
+    } catch (_) {
+      if (mounted) setState(() => _actionError = 'Not deleted. Check your internet connection and try again.');
     }
   }
 
@@ -701,6 +804,7 @@ class RecordSectionState extends State<RecordSection> {
           Text(widget.note!, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(height: 8),
         ],
+        if (_actionError != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_actionError!)),
         if (_error != null)
           PageError(_error!, onRetry: reload)
         else if (rows == null)
@@ -754,59 +858,20 @@ class RecordSectionState extends State<RecordSection> {
               child: Text('Nothing in this list matches "${_filter.text.trim()}".', style: text.bodyLarge),
             )
           else
-            Scrollbar(
-              controller: _sideways,
-              thumbVisibility: true,
-              child: SingleChildScrollView(
+            // At least as wide as the card, so a short table does not stop part-way across it.
+            LayoutBuilder(
+              builder: (context, box) => Scrollbar(
                 controller: _sideways,
-                scrollDirection: Axis.horizontal,
-                // Room for the scrollbar under the last row.
-                padding: const EdgeInsets.only(bottom: 14),
-                child: DataTable(
-                  // Tighter than the default so the Actions column fits in the card on a laptop.
-                  columnSpacing: 28,
-                  horizontalMargin: 16,
-                  // Actions come first, so Edit is never scrolled out of sight on a narrow screen.
-                  columns: [
-                    const DataColumn(label: Text('Actions')),
-                    for (final c in widget.columns) DataColumn(label: Text(c.label)),
-                  ],
-                  rows: [
-                    for (final r in _matching(rows))
-                      DataRow(
-                        cells: [
-                          DataCell(
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                // The tooltip names the row, so a screen reader says "Edit Vital Signs",
-                                // not "Edit" on every line.
-                                Tooltip(
-                                  message: 'Edit ${_name(r)}',
-                                  child: TextButton.icon(
-                                    onPressed: () => _edit(r),
-                                    icon: const Icon(Icons.edit_outlined, size: 20),
-                                    label: const Text('Edit'),
-                                  ),
-                                ),
-                                if (widget.canDelete)
-                                  Tooltip(
-                                    message: 'Delete ${_name(r)}',
-                                    child: TextButton.icon(
-                                      style: TextButton.styleFrom(foregroundColor: scheme.error),
-                                      onPressed: () => _delete(r),
-                                      icon: const Icon(Icons.delete_outline, size: 20),
-                                      label: const Text('Delete'),
-                                    ),
-                                  ),
-                                ...?widget.extraActions?.call(r, reload),
-                              ],
-                            ),
-                          ),
-                          for (final c in widget.columns) DataCell(Text(c.cell(r))),
-                        ],
-                      ),
-                  ],
+                thumbVisibility: true,
+                child: SingleChildScrollView(
+                  controller: _sideways,
+                  scrollDirection: Axis.horizontal,
+                  // Room for the scrollbar under the last row.
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: box.maxWidth),
+                    child: _table(_matching(rows), scheme),
+                  ),
                 ),
               ),
             ),
@@ -834,6 +899,9 @@ class RhuConfirmationLine extends StatefulWidget {
 class _RhuConfirmationLineState extends State<RhuConfirmationLine> {
   bool _saving = false;
 
+  /// Why Mark all confirmed did not finish; it stays in view, as on the patient site.
+  String? _error;
+
   Future<void> _confirmAll(List<DbRow> open) async {
     final names = open.map(widget.name).join(', ');
     final sure = await confirmAction(
@@ -843,19 +911,27 @@ class _RhuConfirmationLineState extends State<RhuConfirmationLine> {
       yes: 'Mark confirmed',
     );
     if (!sure || !mounted) return;
-    setState(() => _saving = true);
-    String message;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    String? error;
     try {
       await widget.confirmAll(open);
-      message = open.length == 1 ? 'Marked as confirmed.' : 'All ${open.length} marked as confirmed.';
     } on AdminException catch (e) {
-      message = e.message;
+      error = 'Not all were marked. ${e.message}';
     } catch (_) {
-      message = notSavedOffline;
+      error = 'Not all were marked. Check your internet connection and try again.';
     }
     if (!mounted) return;
-    setState(() => _saving = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    setState(() {
+      _saving = false;
+      _error = error;
+    });
+    if (error == null) {
+      final done = open.length == 1 ? 'Marked as confirmed.' : 'All ${open.length} marked as confirmed.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+    }
   }
 
   @override
@@ -869,34 +945,41 @@ class _RhuConfirmationLineState extends State<RhuConfirmationLine> {
         : open.length == rows.length
         ? 'None confirmed by RHU Luisiana yet.'
         : '${open.length} of ${rows.length} still to confirm with RHU Luisiana: ${open.map(widget.name).join(', ')}.';
+    final line = Wrap(
+      spacing: 12,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExcludeSemantics(
+              child: Icon(
+                open.isEmpty ? Icons.verified_outlined : Icons.pending_outlined,
+                size: 20,
+                color: scheme.secondary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Flexible(child: Text(message, style: text.bodyMedium)),
+          ],
+        ),
+        if (open.isNotEmpty)
+          _saving
+              ? const SavingLine()
+              : TextButton(
+                  onPressed: () => _confirmAll(open),
+                  child: Text(open.length == 1 ? 'Mark confirmed' : 'Mark all confirmed'),
+                ),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ExcludeSemantics(
-                child: Icon(
-                  open.isEmpty ? Icons.verified_outlined : Icons.pending_outlined,
-                  size: 20,
-                  color: scheme.secondary,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(child: Text(message, style: text.bodyMedium)),
-            ],
-          ),
-          if (open.isNotEmpty)
-            _saving
-                ? const SavingLine()
-                : TextButton(
-                    onPressed: () => _confirmAll(open),
-                    child: Text(open.length == 1 ? 'Mark confirmed' : 'Mark all confirmed'),
-                  ),
+          line,
+          if (_error != null) ...[const SizedBox(height: 8), AppNotice(_error!)],
         ],
       ),
     );

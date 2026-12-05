@@ -6,6 +6,7 @@ import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/record_editor.dart';
+import 'setting_rules.dart';
 
 /// Settings (Fig. 16). Owner: Jane Arianne A. Gaela.
 ///
@@ -51,10 +52,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final current = row['setting_value'];
     final isFlag = current is bool;
     final isNumber = current is num;
-    final rule = _rules[row['setting_key']];
+    final rule = settingRules[row['setting_key']];
     final saved = await showRecordForm(
       context,
-      title: rule?.title ?? _readable(row['setting_key']),
+      title: settingTitle(row['setting_key']),
       editing: true,
       initial: {
         'value': isFlag ? (current ? 'yes' : 'no') : (current is String ? current : jsonEncode(current)),
@@ -154,7 +155,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 }
 
 extension on _SettingsScreenState {
-  String _title(Map<String, dynamic> r) => _rules[r['setting_key']]?.title ?? _readable(r['setting_key']);
+  String _title(Map<String, dynamic> r) => settingTitle(r['setting_key']);
 
   /// One rule. The value and the Edit button sit beside the text on a wide screen and under it on a phone
   /// or with large text, where a side-by-side tile would run out of room (WCAG 1.4.4).
@@ -165,7 +166,15 @@ extension on _SettingsScreenState {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(_withUnit(r['setting_key'], r['setting_value']), style: text.titleMedium),
-        OutlinedButton(onPressed: () => _edit(r), child: const Text('Edit')),
+        // The same Edit as in the admin tables, naming the rule for screen readers.
+        Tooltip(
+          message: 'Edit ${_title(r)}',
+          child: TextButton.icon(
+            onPressed: () => _edit(r),
+            icon: const Icon(Icons.edit_outlined, size: 20),
+            label: const Text('Edit'),
+          ),
+        ),
       ],
     );
     final detail = Text('${r['description']}', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant));
@@ -183,28 +192,10 @@ extension on _SettingsScreenState {
   }
 }
 
-/// The known number rules: a plain title, the unit the admin types, and realistic limits.
-/// A setting not listed here still works, as "Value" from 0 to 99999.
-typedef _Rule = ({String title, String unit, String word, int min, int max});
-
-const Map<String, _Rule> _rules = {
-  'booking_window_days': (title: 'Booking window', unit: 'Days ahead', word: 'days', min: 1, max: 365),
-  'late_grace_minutes': (title: 'Grace period for late patients', unit: 'Minutes', word: 'minutes', min: 0, max: 240),
-  'no_show_cutoff_minutes': (title: 'No-show cutoff', unit: 'Minutes', word: 'minutes', min: 0, max: 240),
-  'recall_limit': (title: 'Recall limit', unit: 'Times', word: 'times', min: 1, max: 10),
-  'small_count_threshold': (title: 'Hide small report counts', unit: 'Smallest count shown', word: '', min: 0, max: 50),
-};
-
 /// "30 days", "3 times"; other values as they are.
 String _withUnit(Object? key, Object? value) {
-  final word = _rules[key]?.word ?? '';
+  final word = settingRules[key]?.word ?? '';
   return value is num && word.isNotEmpty ? '${_show(value)} $word' : _show(value);
-}
-
-/// "booking_window_days" -> "Booking window days"
-String _readable(Object? key) {
-  final s = '$key'.replaceAll('_', ' ');
-  return s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 }
 
 String _show(Object? v) => switch (v) {

@@ -345,10 +345,12 @@ Map<String, List<DbRow>> _sample() => {
   ],
   'simulated_weekly_counts': <DbRow>[],
   'system_settings': [
+    // The same five as supabase/samples/1_setup.sql. Whether a diagnosis is needed is set per service.
     _setting('booking_window_days', 30, 'How many days ahead a patient may book.'),
+    _setting('late_grace_minutes', 15, 'Minutes a late patient still keeps the booked place.'),
     _setting('no_show_cutoff_minutes', 30, 'Minutes after the slot start when a booking counts as a no-show.'),
     _setting('recall_limit', 3, 'How many times a patient is recalled before being skipped.'),
-    _setting('require_diagnosis_at_consult', true, 'Consultation cannot be completed without a diagnosis category.'),
+    _setting('small_count_threshold', 0, 'Report counts below this number are hidden; 0 hides nothing.'),
   ],
 };
 

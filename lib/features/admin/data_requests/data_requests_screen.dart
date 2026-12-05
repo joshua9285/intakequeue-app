@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
 import '../../../core/utils/formatting.dart';
+import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
@@ -83,6 +84,11 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
   }
 
   void _say(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  /// Why the last action did not work. It stays at the top until the next action, as on the patient site.
+  String? _actionError;
+
+  void _failed(String m) => setState(() => _actionError = m);
 
   /// The kinds of ID an admin may check. Only the kind is kept, never the ID number.
   static const _idKinds = [
@@ -188,7 +194,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
       // A person registered twice and linked: the copy covers every record of that person.
       final asked = await widget.source.rows('patients', equals: {'id': id}, limit: 1);
       if (asked.isEmpty) {
-        _say('This record could not be found.');
+        _failed('This record could not be found.');
         return;
       }
       final kept = (asked.first['merged_into_patient_id'] ?? id) as Object;
@@ -203,7 +209,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
         widget.source.rows('ref_barangay'),
       ]);
       if (results[0].isEmpty) {
-        _say('This record could not be found.');
+        _failed('This record could not be found.');
         return;
       }
       final copy = buildCopyOfRecord(
@@ -240,9 +246,9 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
         ),
       );
     } on AdminException catch (e) {
-      if (mounted) _say(e.message);
+      if (mounted) _failed(e.message);
     } catch (_) {
-      if (mounted) _say('The record could not be read. Check your internet connection.');
+      if (mounted) _failed('The record could not be read. Check your internet connection.');
     }
   }
 
@@ -268,14 +274,17 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
 
   /// Runs a change that has no form of its own to stay open in, with every button off until it is done.
   Future<void> _save(DbRow r, Future<void> Function() action, String done) async {
-    setState(() => _busy = r['id']);
+    setState(() {
+      _busy = r['id'];
+      _actionError = null;
+    });
     try {
       await action();
       if (mounted) _say(done);
     } on AdminException catch (e) {
-      if (mounted) _say(e.message);
+      if (mounted) _failed(e.message);
     } catch (_) {
-      if (mounted) _say(notSavedOffline);
+      if (mounted) _failed(notSavedOffline);
     }
     await _load();
     if (mounted) setState(() => _busy = null);
@@ -293,6 +302,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
       title: 'Data privacy requests',
       subtitle: 'Requests under the Data Privacy Act (RA 10173). Verify identity first.',
       children: [
+        if (_actionError != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_actionError!)),
         if (_error != null)
           PageError(_error!, onRetry: _load)
         else if (all == null)
@@ -331,7 +341,18 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
           '${r['requested_by_name']}${r['requested_by_relationship'] == null ? '' : ' (${r['requested_by_relationship']})'}',
         ),
         InfoRow('Received', at == null ? '' : '${Fmt.date(at)}, ${Fmt.time(at)}'),
-        InfoRow('Status', _statuses[status] ?? status),
+        // The same pill the patient sees for this request on their Privacy page: grey once declined.
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: StatusPill(_statuses[status] ?? status, switch (status) {
+              'completed' => scheme.primary,
+              'rejected' => scheme.onSurfaceVariant,
+              _ => scheme.secondary,
+            }),
+          ),
+        ),
         if (r['notes'] != null) InfoRow('Note', '${r['notes']}'),
         if (open) ...[
           const SizedBox(height: 8),

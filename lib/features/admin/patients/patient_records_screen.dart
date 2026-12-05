@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/routes.dart';
 
 import '../../../core/utils/formatting.dart';
+import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
@@ -39,6 +40,9 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
   String? _linkedNo;
   List<DbRow> _services = [];
   String? _error;
+
+  /// Why a temporary password could not be given; it stays under the button, as on the patient site.
+  String? _passwordError;
   bool _busy = false;
 
   @override
@@ -108,6 +112,7 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
       _visits = null;
       _visitsFailed = false;
       _linkedNo = null;
+      _passwordError = null;
     });
     try {
       final v = await widget.source.rows(
@@ -193,6 +198,7 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
       ),
     );
     if (ok != true || !mounted) return;
+    setState(() => _passwordError = null);
     try {
       final password = await widget.source.temporaryPassword(p['id'] as int);
       if (!mounted) return;
@@ -217,7 +223,11 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
         ),
       );
     } on AdminException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) setState(() => _passwordError = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _passwordError = 'No password was made. Check your internet connection and try again.');
+      }
     }
   }
 
@@ -327,6 +337,7 @@ class _PatientRecordsScreenState extends State<PatientRecordsScreen> {
               label: const Text('Give a temporary password'),
             ),
           ),
+          if (_passwordError != null) ...[const SizedBox(height: 8), AppNotice(_passwordError!)],
         ],
         const Divider(height: 28),
         Text('Visit history', style: text.titleMedium),

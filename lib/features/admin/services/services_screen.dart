@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../schedules/booking_impact.dart';
@@ -74,6 +75,9 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
   /// True while a step is moving: every Move button waits, so two clicks cannot mix up the numbers.
   bool _moving = false;
 
+  /// Why the last move did not work. It stays at the top until the next move, as on the patient site.
+  String? _moveError;
+
   /// Swaps a step with the one above ([by] -1) or below (+1).
   Future<void> _move(DbRow step, int by, Future<void> Function() reload) async {
     final route = _route(step['service_id']);
@@ -83,15 +87,17 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
     final aStep = a['step_order'], bStep = b['step_order'];
     DbRow key(DbRow r) => {'service_id': r['service_id'], 'station_id': r['station_id']};
     Future<void> set(DbRow r, Object? n) => widget.source.update('service_stations', key(r), {'step_order': n});
-    String message;
-    setState(() => _moving = true);
+    String? failed;
+    setState(() {
+      _moving = true;
+      _moveError = null;
+    });
     try {
       // A service cannot have two steps with one number, so one step waits on a free number (900+)
       // while the other takes its place. These are three saves.
       await set(a, 900 + (aStep as num).toInt());
       await set(b, aStep);
       await set(a, bStep);
-      message = 'Moved ${_stationName(a)}.';
     } catch (e) {
       // If one of the three failed, both steps go back to their old numbers, so a route never keeps a
       // step 9xx. Each put-back is tried on its own.
@@ -100,9 +106,15 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
           await set(r, n);
         } catch (_) {}
       }
-      message = 'Not moved. ${e is AdminException ? e.message : notSavedOffline}';
+      failed = 'Not moved. ${e is AdminException ? e.message : notSavedOffline}';
     }
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    if (mounted) {
+      if (failed == null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Moved ${_stationName(a)}.')));
+      } else {
+        setState(() => _moveError = failed);
+      }
+    }
     await reload();
     await loadLookups();
     if (mounted) setState(() => _moving = false);
@@ -115,6 +127,7 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
       title: 'Services and routes',
       subtitle: 'The programs patients can avail and the stations each one passes through. To be confirmed with RHU Luisiana.',
       children: [
+        if (_moveError != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_moveError!)),
         if (lookupError != null)
           PageError(lookupError!, onRetry: loadLookups)
         else if (lookups == null)
@@ -134,6 +147,7 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
             itemName: (r) => '${r['name']}',
             tracksRhuConfirmation: true,
             check: ageRangeCheck,
+            autoKey: nextCode('service_id', 'SV'),
             columns: [
               RecordColumn('Queue letter', (r) => '${r['queue_prefix']}'),
               RecordColumn('Service', (r) => '${r['name']}'),
@@ -144,12 +158,12 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
             initialForAdd: () => {'is_online_bookable': true, 'is_active': true, 'status': 'to_confirm'},
             onChanged: loadLookups,
             fields: () => [
+              const FieldSpec.heading('Name and queue'),
               FieldSpec(
                 'service_id',
                 'Service code',
-                required: true,
                 lockedWhenEditing: true,
-                helper: 'Short and fixed, like SV01. It cannot change later.',
+                helper: codeHelper('SV04'),
                 pattern: RegExp(r'^[A-Za-z0-9_-]+$'),
                 patternMessage: 'Letters, numbers, dash or underscore only',
               ),
@@ -163,6 +177,7 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
                 patternMessage: 'One or two capital letters',
               ),
               const FieldSpec('description', 'Description', kind: FieldKind.multiline),
+              const FieldSpec.heading('Booking'),
               const FieldSpec(
                 'schedule_note',
                 'Posted schedule (words)',
@@ -170,9 +185,25 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
               ),
               const FieldSpec('min_age_years', 'Minimum age', kind: FieldKind.integer, min: 0, max: 130),
               const FieldSpec('max_age_years', 'Maximum age', kind: FieldKind.integer, min: 0, max: 130),
-              const FieldSpec('sort_order', 'Order on screen', kind: FieldKind.integer, min: 0, max: 999, initial: 0),
+              const FieldSpec(
+                'sort_order',
+                'Order on screen',
+                kind: FieldKind.integer,
+                min: 0,
+                max: 999,
+                initial: 0,
+                helper: 'Lower numbers come first in the patient\'s list of services.',
+              ),
               const FieldSpec('is_online_bookable', 'Patients can book this online', kind: FieldKind.flag),
-              const FieldSpec('requires_diagnosis', 'Consultation needs a diagnosis category', kind: FieldKind.flag),
+              const FieldSpec.heading('Consultation and urgency'),
+              const FieldSpec(
+                'requires_diagnosis',
+                'Consultation needs a diagnosis category',
+                kind: FieldKind.flag,
+                helper:
+                    'Set here for each service; there is no other switch. Leave it off for, e.g., immunization '
+                    'of a healthy baby.',
+              ),
               const FieldSpec(
                 'is_urgent',
                 'Urgent service',
@@ -184,6 +215,7 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
                 'Urgent message',
                 helper: 'Shown to the patient, like: Please come to the RHU at once.',
               ),
+              const FieldSpec.heading('Status'),
               const FieldSpec(
                 'status',
                 'RHU confirmation',

@@ -394,8 +394,9 @@ void main() {
 
   testWidgets('audit log shows entries and hides clinical values', (t) async {
     await open(t, Routes.adminAuditLog);
-    expect(find.text('Changed · System setting: Booking window days'), findsOneWidget);
-    await tap(t, find.text('Changed · System setting: Booking window days'));
+    // The setting has the name Settings gives it.
+    expect(find.text('Changed · System setting: Booking window'), findsOneWidget);
+    await tap(t, find.text('Changed · System setting: Booking window'));
     for (final w in ['Setting value', 'Before', 'After', '30', '45']) {
       expect(find.text(w), findsOneWidget);
     }
@@ -415,7 +416,8 @@ void main() {
     await t.enterText(field, 'P-0099');
     await tap(t, button('Apply'));
     expect(find.text('No patient has the number P-0099. Check it on Patient records.'), findsOneWidget);
-    expect(find.text('2 entries'), findsNothing);
+    // The entries already shown stay; only the message says the new filter was not applied.
+    expect(find.text('2 entries'), findsOneWidget);
 
     // Small letters are fine; the count names the filter.
     await t.enterText(field, 'p-0003');

@@ -32,6 +32,17 @@ void main() {
     expect(fieldWords('barangay_psgc10'), 'Barangay');
     expect(fieldWords('appointment_id'), 'Appointment ID');
     expect(recordWords('2'), '', reason: 'an internal number says nothing to the admin');
+    // The names the admin pages use, not the stored keys.
+    expect(recordWords('booking_window_days', table: 'system_settings'), ': Booking window');
+    expect(
+      recordWords(
+        'SV01',
+        table: 'services',
+        names: const AuditNames(services: {'SV01': 'General Consultation'}),
+      ),
+      ': General Consultation',
+    );
+    expect(recordWords('SV09', table: 'services'), ': SV09', reason: 'a code with no known name stays as it is');
     expect(recordWords(admin), '');
   });
 

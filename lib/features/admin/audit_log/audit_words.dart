@@ -1,5 +1,6 @@
 import '../../../core/utils/formatting.dart';
 import '../../../data/repositories/admin_repository.dart';
+import '../settings/setting_rules.dart';
 
 /// Turns what the audit log stores (table, column and code names) into words the admin can read.
 /// Pure functions, so they are tested without a screen.
@@ -110,13 +111,21 @@ String fieldWords(String field) {
 /// Every table the log can name, for the Record filter, so the list does not depend on what was loaded.
 Iterable<String> get auditedTables => _tables.keys;
 
-/// The record named after the table: a setting key or code in words. Internal numbers and ids say nothing
-/// to the admin, so they are left out; the screen adds the patient number when there is one.
-String recordWords(Object? id) {
+/// The record named after the table, in the words the admin pages use: "Booking window" for a setting,
+/// "General Consultation" for SV01. Internal numbers and ids say nothing to the admin, so they are left out;
+/// the screen adds the patient number when there is one.
+String recordWords(Object? id, {Object? table, AuditNames names = const AuditNames()}) {
   if (id == null || _uuid.hasMatch('$id')) return '';
   final t = '$id';
   if (int.tryParse(t) != null) return '';
-  return ': ${t.contains('_') ? _sentence(t) : t}';
+  final named = switch ('$table') {
+    'system_settings' => settingTitle(t),
+    'services' => names.services[t],
+    'stations' => names.stations[t],
+    'ref_barangay' => names.barangays[t],
+    _ => null,
+  };
+  return ': ${named ?? (t.contains('_') ? _sentence(t) : t)}';
 }
 
 final _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', caseSensitive: false);

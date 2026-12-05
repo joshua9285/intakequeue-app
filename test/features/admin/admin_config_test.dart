@@ -55,13 +55,17 @@ void main() {
     expect(find.text('Sample data · nothing is saved'), findsOneWidget);
   });
 
-  testWidgets('a new service needs a code and a queue letter, then is saved', (t) async {
+  testWidgets('a new service needs a name and a queue letter; its code is made when left empty', (t) async {
     final source = await open(t, Routes.adminServices);
     await tapButton(t, 'Add a service');
+    // The long form is grouped under small headings.
+    for (final h in ['Name and queue', 'Booking', 'Consultation and urgency', 'Status']) {
+      expect(find.text(h), findsOneWidget);
+    }
     await tapButton(t, 'Save');
-    expect(find.text('Service code is required'), findsOneWidget);
+    expect(find.text('Name is required'), findsOneWidget);
+    expect(find.text('Service code is required'), findsNothing);
 
-    await t.enterText(find.widgetWithText(TextFormField, 'Service code *'), 'SV09');
     await t.enterText(find.widgetWithText(TextFormField, 'Name *'), 'Dental');
     await t.enterText(find.widgetWithText(TextFormField, 'Queue letter *'), 'dd');
     await tapButton(t, 'Save');
@@ -69,7 +73,8 @@ void main() {
 
     await t.enterText(find.widgetWithText(TextFormField, 'Queue letter *'), 'D');
     await tapButton(t, 'Save');
-    final saved = (await source.rows('services')).where((r) => r['service_id'] == 'SV09');
+    // SV01 to SV03 exist, so the next code is SV04.
+    final saved = (await source.rows('services')).where((r) => r['service_id'] == 'SV04');
     expect(saved.single['queue_prefix'], 'D');
     expect(saved.single['is_online_bookable'], isTrue);
     expect(find.text('Dental'), findsOneWidget);
@@ -197,12 +202,12 @@ void main() {
   testWidgets('Mark all confirmed asks first, then confirms every open value at once', (t) async {
     final source = await open(t, Routes.adminSettings);
     await tapButton(t, 'Mark all confirmed');
-    expect(find.text('Mark all 4 as confirmed?'), findsOneWidget);
+    expect(find.text('Mark all 5 as confirmed?'), findsOneWidget);
     expect(find.textContaining('Only when RHU Luisiana has confirmed each of these'), findsOneWidget);
     await tapButton(t, 'Mark confirmed');
     final statuses = {for (final r in await source.rows('system_settings')) r['status']};
     expect(statuses, {'confirmed'});
-    expect(find.text('All 4 confirmed by RHU Luisiana.'), findsOneWidget);
+    expect(find.text('All 5 confirmed by RHU Luisiana.'), findsOneWidget);
     expect(find.text('Mark all confirmed'), findsNothing);
   });
 
@@ -322,7 +327,7 @@ void main() {
     // The RHU status is one line above the rules, not words beside each value.
     expect(find.text('None confirmed by RHU Luisiana yet.'), findsOneWidget);
     expect(find.text('To confirm'), findsNothing);
-    await t.tap(find.widgetWithText(OutlinedButton, 'Edit').first);
+    await t.tap(find.byTooltip('Edit Booking window'));
     await t.pumpAndSettle();
     await t.enterText(find.widgetWithText(TextFormField, 'Days ahead *'), '500');
     await tapButton(t, 'Save');
@@ -370,7 +375,7 @@ void main() {
 
   testWidgets('Enter in a one-line field saves the form', (t) async {
     final source = await open(t, Routes.adminSettings);
-    await t.tap(find.widgetWithText(OutlinedButton, 'Edit').first);
+    await t.tap(find.byTooltip('Edit Booking window'));
     await t.pumpAndSettle();
     await t.enterText(find.widgetWithText(TextFormField, 'Days ahead *'), '60');
     await t.testTextInput.receiveAction(TextInputAction.done);

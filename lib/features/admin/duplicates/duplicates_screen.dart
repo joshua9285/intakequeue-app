@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/formatting.dart';
+import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../widgets/admin_page.dart';
@@ -68,6 +69,9 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
   }
 
   void _say(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+
+  /// Why the last Link did not work. It stays at the top until the next action, as on the patient site.
+  String? _actionError;
 
   /// Writes the decision on a flag; a link first points the other record at the one that is kept.
   Future<void> _write(DbRow flag, String status, String note, {DbRow? alsoUpdatePatient, Object? patientId}) async {
@@ -140,7 +144,10 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     );
     if (keep == null) return;
     final linked = identical(keep, a) ? b : a;
-    setState(() => _busy = flag['id']);
+    setState(() {
+      _busy = flag['id'];
+      _actionError = null;
+    });
     try {
       await _write(
         flag,
@@ -151,9 +158,9 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
       );
       if (mounted) _say('Linked under one patient ID.');
     } on AdminException catch (e) {
-      if (mounted) _say(e.message);
+      if (mounted) setState(() => _actionError = 'Not linked. ${e.message}');
     } catch (_) {
-      if (mounted) _say(notSavedOffline);
+      if (mounted) setState(() => _actionError = 'Not linked. $notSavedOffline');
     }
     await _load();
     if (mounted) setState(() => _busy = null);
@@ -170,6 +177,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
       title: 'Possible duplicates',
       subtitle: 'Records with the same name and birthdate. Nothing merges automatically; you decide.',
       children: [
+        if (_actionError != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: AppNotice(_actionError!)),
         if (_error != null)
           PageError(_error!, onRetry: _load)
         else if (flags == null)
