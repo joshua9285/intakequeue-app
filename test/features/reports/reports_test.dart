@@ -23,9 +23,9 @@ class _Fake extends SampleReportsSource {
   const _Fake({this.counts = const []});
   final List<BarangayCount> counts;
   @override
-  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data) async => [];
+  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data, {ReportWho who = ReportWho.everyone}) async => [];
   @override
-  Future<List<BarangayCount>> barangayCounts(DateTime from, DateTime to, ReportData data) async => counts;
+  Future<List<BarangayCount>> barangayCounts(DateTime from, DateTime to, ReportData data, {ReportWho who = ReportWho.everyone}) async => counts;
   @override
   Future<List<WeeklyCount>> weeklyCounts(ReportData data) async => const [WeeklyCount('Zone 1', 'Flu', 2026, 1, 2)];
 }

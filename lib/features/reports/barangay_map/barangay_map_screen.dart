@@ -10,6 +10,7 @@ import '../widgets/charts.dart';
 import '../widgets/report_document.dart';
 import '../widgets/report_export.dart';
 import '../widgets/report_page.dart';
+import '../widgets/who_filter.dart';
 import 'heat_map.dart';
 
 /// Barangay health service map (Fig. 18, Objective 2). Descriptive only: where patients come from and
@@ -30,6 +31,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
   List<BarangayCount>? _counts;
   List<int> _years = const [];
   String? _service, _selected;
+  ReportWho _who = ReportWho.everyone;
   bool _table = false, _showAll = false, _failed = false;
   int _request = 0;
   final _hovered = ValueNotifier<String?>(null);
@@ -55,7 +57,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
     try {
       final (choices, counts, months) = await (
         widget.source.visitData(),
-        widget.source.barangayCounts(_span.from, _span.to, _data),
+        widget.source.barangayCounts(_span.from, _span.to, _data, who: _who),
         widget.source.months(_data),
       ).wait;
       if (!mounted || request != _request) return;
@@ -107,10 +109,12 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
       period: _span.label,
       dataName: _data.name,
       simulated: _data.isSimulated,
-      notes: const [
+      notes: [
         'Counts of patients per service availed. Not rates.',
+        if (!_who.isEveryone) 'Only patients counted by the Sex and Age group filters: ${_who.label}.',
         'A count below the privacy limit is hidden: "few" stands for a hidden count, and a number with + means at least that many.',
       ],
+      facts: [('Sex', _who.sex?.label ?? 'All'), ('Age group', _who.ageGroup?.label ?? 'All ages')],
       tables: [ExportTable(heading: 'Patients by barangay and service availed', columns: columns, rows: rows)],
     );
   }
@@ -120,8 +124,14 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
     doc: _document(),
     fileName: 'intakequeue-barangay-map-${_span.from.toIso8601String().substring(0, 10)}',
     format: format,
-    log: (code) =>
-        widget.source.logExport('barangay_map', from: _span.from, to: _span.to, simulated: _data.isSimulated, format: code),
+    log: (code) => widget.source.logExport(
+      'barangay_map',
+      from: _span.from,
+      to: _span.to,
+      simulated: _data.isSimulated,
+      format: code,
+      filters: _who.isEveryone ? const {} : _who.logged,
+    ),
   );
 
   @override
@@ -149,6 +159,14 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
           value: _service ?? '',
           items: [('', 'All services'), for (final s in _services) (s, s)],
           onChanged: (s) => setState(() => _service = s == '' ? null : s),
+        ),
+        ...whoFilters(
+          value: _who,
+          onChanged: (w) {
+            if (w == _who) return;
+            _who = w;
+            _load();
+          },
         ),
         DataFilter(
           choices: _choices,
@@ -203,6 +221,7 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
         : '${thousands(total)} ${total == 1 ? 'patient' : 'patients'} from $reached of 23 barangays';
     final note =
         '${_service ?? 'All services'}, ${_span.label}. '
+        '${_who.isEveryone ? '' : '${_who.label}. '}'
         '${_service == null ? 'A patient who availed two services is counted once in each. ' : ''}'
         '${totals.values.any((t) => t.hidden) ? 'Small counts are hidden: "few", or a + after the number.' : ''}';
 

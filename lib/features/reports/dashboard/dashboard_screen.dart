@@ -10,6 +10,7 @@ import '../../../data/models/staff_role.dart';
 import '../../../data/repositories/reports_source.dart';
 import '../widgets/charts.dart';
 import '../widgets/report_page.dart';
+import '../widgets/who_filter.dart';
 import '../widgets/report_document.dart';
 import '../widgets/report_export.dart';
 import 'compare_years.dart';
@@ -39,6 +40,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Grain? _grain;
   int? _noShows;
   String? _service, _station;
+  ReportWho _who = ReportWho.everyone;
   bool _failed = false;
   int _request = 0;
 
@@ -60,7 +62,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final stations = await widget.source.stations();
       final (choices, visits, simulated, months, noShows) = await (
         widget.source.visitData(),
-        data.isSimulated ? Future.value(const <VisitRecord>[]) : widget.source.visits(_span.from, _span.to, data),
+        data.isSimulated
+            ? Future.value(const <VisitRecord>[])
+            : widget.source.visits(_span.from, _span.to, data, who: _who),
         data.isSimulated
             ? widget.source.simulatedFigures(
                 _span.from,
@@ -72,6 +76,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
                 service: _service,
                 station: _station,
+                who: _who,
               )
             : Future<DashboardFigures?>.value(),
         widget.source.months(data),
@@ -95,6 +100,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void _show(DateSpan span) {
     _span = span;
     _grain = null;
+    _load();
+  }
+
+  void _changeWho(ReportWho who) {
+    if (who == _who) return;
+    _who = who;
     _load();
   }
 
@@ -144,10 +155,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       period: _span.label,
       dataName: _data.name,
       simulated: _data.isSimulated,
-      notes: const ['Wait is from joining the line to being called. Emergencies and outage records are not timed.'],
+      notes: [
+        'Wait is from joining the line to being called. Emergencies and outage records are not timed.',
+        if (!_who.isEveryone) 'Only patients counted by the Sex and Age group filters. No-show bookings are left out.',
+      ],
       facts: [
         ('Service', _service == null ? 'All services' : _serviceName(f)),
         ('Station', _station == null ? 'All stations' : _stations.where((s) => s.id == _station).firstOrNull?.name),
+        ('Sex', _who.sex?.label ?? 'All'),
+        ('Age group', _who.ageGroup?.label ?? 'All ages'),
         ('Patients', f.patients),
         ('Booked', f.booked),
         ('Walk-in', f.walkIns),
@@ -195,11 +211,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     doc: _document(),
     fileName: 'intakequeue-dashboard-${_span.from.toIso8601String().substring(0, 10)}',
     format: format,
-    log: (code) =>
-        widget.source.logExport('operational', from: _span.from, to: _span.to, simulated: _data.isSimulated, format: code),
+    log: (code) => widget.source.logExport(
+      'operational',
+      from: _span.from,
+      to: _span.to,
+      simulated: _data.isSimulated,
+      format: code,
+      filters: _who.isEveryone ? const {} : _who.logged,
+    ),
   );
 
-  /// The one-page summary for the whole RHU: the service and station filters do not apply to it.
+  /// The one-page summary for the whole RHU: the service, station, sex and age filters do not apply to it.
   Future<void> _exportPilotSummary() async {
     final data = _data;
     final DashboardFigures figures;
@@ -207,7 +229,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // The figures on screen may be filtered; the summary asks again for all services and stations.
       figures = await widget.source.simulatedFigures(_span.from, _span.to, data, _stations);
     } else {
-      figures = DashboardFigures(_visits!, _stations, _span.from, _span.to);
+      figures = DashboardFigures(
+        _who.isEveryone ? _visits! : await widget.source.visits(_span.from, _span.to, data),
+        _stations,
+        _span.from,
+        _span.to,
+      );
     }
     final (noShows, outages) = await (
       widget.source.noShows(_span.from, _span.to, data),
@@ -245,7 +272,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ('Emergency', f.emergencies),
     ('Encoded after outage', f.outage),
     // Bookings have no service steps, so the filters cannot apply to them.
-    if (_noShows != null && _service == null && _station == null) ('No-show bookings', _noShows!),
+    if (_noShows != null && _service == null && _station == null && _who.isEveryone) ('No-show bookings', _noShows!),
   ];
 
   @override
@@ -283,6 +310,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           items: [('', 'All stations'), for (final s in _stations) (s.id, s.name)],
           onChanged: (s) => _filter(() => _station = s == '' ? null : s),
         ),
+        ...whoFilters(value: _who, onChanged: _changeWho),
         DataFilter(
           choices: _choices,
           value: _data,

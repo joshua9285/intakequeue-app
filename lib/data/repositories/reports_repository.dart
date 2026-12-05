@@ -57,8 +57,16 @@ class SupabaseReportsSource implements ReportsSource {
 
   /// The same totals for every staff member: the database sends when and where, never who.
   @override
-  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data) async {
-    final rows = await _client.rpc<List<dynamic>>('report_visits', params: {'p_from': _day(from), 'p_to': _day(to)});
+  Future<List<VisitRecord>> visits(
+    DateTime from,
+    DateTime to,
+    ReportData data, {
+    ReportWho who = ReportWho.everyone,
+  }) async {
+    final rows = await _client.rpc<List<dynamic>>(
+      'report_visits',
+      params: {'p_from': _day(from), 'p_to': _day(to), ...who.params},
+    );
     return [for (final r in rows) visitFromRow(r as Map<String, dynamic>)];
   }
 
@@ -94,6 +102,7 @@ class SupabaseReportsSource implements ReportsSource {
     List<StationInfo> stations, {
     String? service,
     String? station,
+    ReportWho who = ReportWho.everyone,
   }) async {
     final json = await _client.rpc<Map<String, dynamic>>(
       'simulated_dashboard',
@@ -103,6 +112,7 @@ class SupabaseReportsSource implements ReportsSource {
         'p_to': _day(to),
         'p_service': service,
         'p_station': station,
+        ...who.params,
       },
     );
     return SimulatedFigures(json, stations, from, to);
@@ -156,12 +166,17 @@ class SupabaseReportsSource implements ReportsSource {
   }
 
   @override
-  Future<List<BarangayCount>> barangayCounts(DateTime from, DateTime to, ReportData data) async {
+  Future<List<BarangayCount>> barangayCounts(
+    DateTime from,
+    DateTime to,
+    ReportData data, {
+    ReportWho who = ReportWho.everyone,
+  }) async {
     final names = await _barangayNames();
     if (data.isSimulated) {
       final rows = await _client.rpc<List<dynamic>>(
         'simulated_barangay_counts',
-        params: {'p_dataset': data.id, 'p_from': _day(from), 'p_to': _day(to)},
+        params: {'p_dataset': data.id, 'p_from': _day(from), 'p_to': _day(to), ...who.params},
       );
       return [for (final r in rows) BarangayCount(names[r[0]] ?? unknownBarangay, r[1] as String, r[2] as int)];
     }
@@ -172,7 +187,7 @@ class SupabaseReportsSource implements ReportsSource {
     // The database hides counts that are too small (system_settings.small_count_threshold).
     final rows = await _client.rpc<List<dynamic>>(
       'barangay_service_counts',
-      params: {'p_from': _day(from), 'p_to': _day(to)},
+      params: {'p_from': _day(from), 'p_to': _day(to), ...who.params},
     );
     return [
       for (final r in rows)

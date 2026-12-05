@@ -13,7 +13,8 @@ abstract class ReportsSource {
   Future<List<StationInfo>> stations();
 
   /// Pilot visits from [from] to [to], both included. Row level security limits what each role gets.
-  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data);
+  /// [who] limits them to one sex and/or age group; the database does it.
+  Future<List<VisitRecord>> visits(DateTime from, DateTime to, ReportData data, {ReportWho who = ReportWho.everyone});
 
   /// The dashboard figures of a simulated dataset, added up in the database.
   Future<DashboardFigures> simulatedFigures(
@@ -23,6 +24,7 @@ abstract class ReportsSource {
     List<StationInfo> stations, {
     String? service,
     String? station,
+    ReportWho who = ReportWho.everyone,
   });
 
   /// Patients per month and service of a simulated dataset, to compare the years. Empty for the pilot records.
@@ -38,7 +40,13 @@ abstract class ReportsSource {
   Future<OutageSummary?> outages(DateTime from, DateTime to, ReportData data);
 
   /// Patients per barangay and service availed.
-  Future<List<BarangayCount>> barangayCounts(DateTime from, DateTime to, ReportData data);
+  /// Small counts are hidden after [who] is applied.
+  Future<List<BarangayCount>> barangayCounts(
+    DateTime from,
+    DateTime to,
+    ReportData data, {
+    ReportWho who = ReportWho.everyone,
+  });
 
   Future<List<WeeklyCount>> weeklyCounts(ReportData data);
 
