@@ -16,7 +16,18 @@ class SampleAdminSource implements AdminSource {
   final calls = <(String, DbRow)>[];
 
   @override
-  Future<void> rpc(String name, DbRow params) async => calls.add((name, params));
+  Future<void> rpc(String name, DbRow params) async {
+    calls.add((name, params));
+    // The one call whose result a screen shows right away: the booking is marked called, as the database does.
+    if (name == 'record_reschedule_call') {
+      for (final a in _tables['appointments'] ?? const <DbRow>[]) {
+        if (a['id'] == params['p_appointment_id']) {
+          a['reschedule_called_at'] = DateTime.now().toUtc().toIso8601String();
+          a['reschedule_called_by'] = userId;
+        }
+      }
+    }
+  }
 
   @override
   Future<List<DbRow>> rows(

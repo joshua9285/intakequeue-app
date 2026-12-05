@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/routes.dart';
 import '../../../app/shells/nav_tile.dart';
 import '../../../app/shells/staff_shell.dart';
+import '../../../app/shells/waiting_counts.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../schedules/schedules_screen.dart';
@@ -21,7 +22,7 @@ class AdminHomeScreen extends StatefulWidget {
 }
 
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
-  /// Null until loaded. Keys: staff, duplicates, requests, reschedule.
+  /// Null until loaded. Keys: the menu routes of [waitingCounts], and 'reschedule'.
   Map<String, int>? _counts;
 
   /// The setup steps in the order they depend on each other, each with what is still missing (null when done).
@@ -38,21 +39,15 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     setState(() => _failed = false);
     try {
       final src = widget.source;
-      final staff = await src.rows('staff_profiles', equals: {'approval_status': 'pending'});
-      final dups = await src.rows('patient_duplicate_flags', equals: {'status': 'open'});
-      final requests = await src.rows('data_privacy_requests');
-      // Only bookings still booked for today or later; Schedules and slots lists the same ones.
-      final reschedule = await bookingsToReschedule(src);
+      // The same numbers as beside the pages in the menu.
+      final waiting = await waitingCounts(src);
+      // Only bookings still booked for today or later that nobody has phoned yet; Schedules and slots lists them all.
+      final reschedule = (await bookingsToReschedule(src)).where(notCalledYet).length;
       final steps = await setupSteps(src);
       if (!mounted) return;
       setState(() {
         _steps = steps;
-        _counts = {
-          'staff': staff.length,
-          'duplicates': dups.length,
-          'requests': requests.where((r) => r['status'] == 'received' || r['status'] == 'identity_verified').length,
-          'reschedule': reschedule.length,
-        };
+        _counts = {...waiting, 'reschedule': reschedule};
       });
     } catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -84,26 +79,26 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           SectionCard(
             title: 'Needs attention',
             children: [
-              _Attention('Staff accounts waiting for approval', c['staff']!, Routes.adminStaff),
+              _Attention('Staff accounts waiting for approval', c[Routes.adminStaff]!, Routes.adminStaff),
               // These two pages are under Records in the menu; the line says so, so the jump is expected.
               _Attention(
                 'Possible duplicate patient records',
-                c['duplicates']!,
+                c[Routes.adminDuplicates]!,
                 Routes.adminDuplicates,
                 waiting: 'Open to review. Under Records in the menu.',
               ),
               _Attention(
                 'Data privacy requests to handle',
-                c['requests']!,
+                c[Routes.adminDataRequests]!,
                 Routes.adminDataRequests,
-                waiting: 'Open to review. Under Records in the menu.',
+                waiting: 'Open to review, oldest first. Under Records in the menu.',
               ),
-              // Read-only list: the patients pick the new time themselves.
+              // The patients pick the new time themselves; the RHU phones those who may not check, then marks it.
               _Attention(
-                'Bookings marked Please reschedule',
+                'Bookings to reschedule, patient not called yet',
                 c['reschedule']!,
                 Routes.adminSchedules,
-                waiting: 'See the list. Patients pick a new time.',
+                waiting: 'Call each patient, then Mark called.',
               ),
             ],
           ),
@@ -125,7 +120,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         const _Group('Records', 'These pages are under Records in the menu, at the left.', [
           _Tile(Routes.adminPatients, 'Search and correct basic information'),
           _Tile(Routes.adminDuplicates, 'Compare and link or clear flagged records'),
-          _Tile(Routes.adminDataRequests, 'Withdraw consent, erase, correct, copy'),
+          _Tile(Routes.adminDataRequests, 'Withdraw consent, delete, correct, copy'),
           _Tile(Routes.adminAuditLog, 'Who changed what, and when'),
         ]),
       ],
@@ -163,15 +158,18 @@ class _Attention extends StatelessWidget {
 }
 
 /// One setup step on Admin home: its page, its words, and what is still missing (null when done).
+/// A step done on several pages, like confirming values with the RHU, lists them in [pages]: each with its
+/// menu route and what is still open there. The step then opens the first of them.
 class SetupStep {
-  const SetupStep(this.route, this.title, this.missing);
+  const SetupStep(this.route, this.title, this.missing, {this.pages = const []});
   final String route, title;
   final String? missing;
+  final List<(String route, String open)> pages;
 }
 
 /// The setup an RHU needs before patients can book, in the order each step needs the one before it.
 Future<List<SetupStep>> setupSteps(AdminSource src) async {
-  final [stations, services, routes, hours, schedules, slots, groups] = await Future.wait([
+  final [stations, services, routes, hours, schedules, slots, groups, settings] = await Future.wait([
     for (final t in [
       'stations',
       'services',
@@ -180,16 +178,29 @@ Future<List<SetupStep>> setupSteps(AdminSource src) async {
       'service_schedules',
       'schedule_slots',
       'priority_groups',
+      'system_settings',
     ])
       src.rows(t),
   ]);
   bool active(DbRow r) => r['is_active'] == true;
+  // A route whose stations are all switched off is no route: the visit could not be queued anywhere.
   final noRoute = [
     for (final s in services.where(active))
-      if (!routes.any((r) => r['service_id'] == s['service_id'])) '${s['name']}',
+      if (!routes.any(
+        (r) => r['service_id'] == s['service_id'] && stations.any((st) => st['station_id'] == r['station_id'] && active(st)),
+      ))
+        '${s['name']}',
   ];
   final days = {for (final h in hours) '${h['weekday']}'}.length;
-  final toConfirm = [...services, ...stations, ...groups].where((r) => r['status'] != 'confirmed').length;
+  // Every value that waits for RHU Luisiana's word, by the page it is confirmed on.
+  int open(List<DbRow> rows) => rows.where((r) => r['status'] != 'confirmed').length;
+  String count(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+  final toConfirm = <(String, String)>[
+    if (open(services) > 0) (Routes.adminServices, count(open(services), 'service', 'services')),
+    if (open(stations) > 0) (Routes.adminStations, count(open(stations), 'station', 'stations')),
+    if (open(groups) > 0) (Routes.adminLists, count(open(groups), 'priority group', 'priority groups')),
+    if (open(settings) > 0) (Routes.adminSettings, count(open(settings), 'setting', 'settings')),
+  ];
   return [
     SetupStep(
       Routes.adminStations,
@@ -203,7 +214,7 @@ Future<List<SetupStep>> setupSteps(AdminSource src) async {
           ? 'No service yet.'
           : noRoute.isEmpty
           ? null
-          : 'No route yet: ${noRoute.join(', ')}.',
+          : 'No route with an active station yet: ${noRoute.join(', ')}.',
     ),
     SetupStep(Routes.adminSchedules, 'RHU hours', days >= 7 ? null : '${7 - days} of 7 days have no hours yet.'),
     SetupStep(
@@ -217,9 +228,10 @@ Future<List<SetupStep>> setupSteps(AdminSource src) async {
       slots.any(active) ? null : 'No slot yet, so nobody can book online. Use Make slots on a schedule.',
     ),
     SetupStep(
-      Routes.adminServices,
+      toConfirm.firstOrNull?.$1 ?? Routes.adminServices,
       'Confirm the values with RHU Luisiana',
-      toConfirm == 0 ? null : '$toConfirm services, stations and priority groups are still to confirm.',
+      toConfirm.isEmpty ? null : 'Still to confirm: ${toConfirm.map((p) => p.$2).join(', ')}.',
+      pages: toConfirm,
     ),
   ];
 }
@@ -262,7 +274,8 @@ class _SetupCard extends StatelessWidget {
           if (step.missing != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              onTap: () => context.go(step.route),
+              // A step on several pages has a link to each instead, so no page is out of reach.
+              onTap: step.pages.length > 1 ? null : () => context.go(step.route),
               leading: CircleAvatar(
                 radius: 14,
                 backgroundColor: scheme.surfaceContainerHighest,
@@ -270,8 +283,28 @@ class _SetupCard extends StatelessWidget {
                 child: Text('${i + 1}', style: text.labelLarge),
               ),
               title: Text(step.title, style: text.titleMedium),
-              subtitle: Text(step.missing!),
-              trailing: const Icon(Icons.chevron_right),
+              subtitle: step.pages.length > 1
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(step.missing!),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (final (route, open) in step.pages)
+                              TextButton.icon(
+                                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                                onPressed: () => context.go(route),
+                                icon: const Icon(Icons.arrow_forward, size: 18),
+                                label: Text('${staffNavItem(route).label}: $open'),
+                              ),
+                          ],
+                        ),
+                      ],
+                    )
+                  : Text(step.missing!),
+              trailing: step.pages.length > 1 ? null : const Icon(Icons.chevron_right),
             ),
       ],
     );

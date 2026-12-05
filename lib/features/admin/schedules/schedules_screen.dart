@@ -68,7 +68,9 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
 
   /// The last Make slots or Copy to days, and how to take it back. It stays in the Weekly schedules card
   /// until the next one, so a mistake of dozens of slots is one click to undo, not one Delete per slot.
-  ({String done, Future<void> Function() undo})? _undoable;
+  /// The undo returns the slots it had to keep because patients booked them meanwhile. After an Undo that
+  /// kept some, [undo] is null and [done] says which stayed.
+  ({String done, Future<List<DbRow>> Function()? undo})? _undoable;
   String? _undoError;
   bool _undoing = false;
 
@@ -97,7 +99,11 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
 
   /// After Copy to days or Make slots: the schedules, the slots and the lookups are all new. What was done
   /// stays in view with Undo.
-  Future<void> _afterBulk(Future<void> Function() reloadSchedules, String done, Future<void> Function() undo) async {
+  Future<void> _afterBulk(
+    Future<void> Function() reloadSchedules,
+    String done,
+    Future<List<DbRow>> Function() undo,
+  ) async {
     if (!mounted) return;
     setState(() {
       _undoable = (done: done, undo: undo);
@@ -108,17 +114,20 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
     if (mounted) setState(() => _slotsVersion++);
   }
 
-  /// Takes the last Make slots or Copy to days back. A slot that was booked meanwhile stays, and says so.
+  /// Takes the last Make slots or Copy to days back. A slot that a patient booked meanwhile cannot be deleted
+  /// (the booking needs it), so it stays and the rest is still taken back; the line then names what stayed.
+  /// A retry after a failure part-way reads again and does only what is left.
   Future<void> _undo() async {
-    final last = _undoable;
-    if (last == null) return;
+    final undo = _undoable?.undo;
+    if (undo == null) return;
     setState(() {
       _undoing = true;
       _undoError = null;
     });
     String? error;
+    var kept = const <DbRow>[];
     try {
-      await last.undo();
+      kept = await undo();
     } on AdminException catch (e) {
       error = 'Not undone. ${e.message}';
     } catch (_) {
@@ -128,13 +137,46 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
     setState(() {
       _undoing = false;
       _undoError = error;
-      if (error == null) _undoable = null;
+      if (error == null) _undoable = kept.isEmpty ? null : (done: _keptText(kept), undo: null);
       _schedulesVersion++;
       _slotsVersion++;
     });
-    if (error == null) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Undone.')));
+    if (error == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(kept.isEmpty ? 'Undone.' : 'Undone, except booked slots.')));
+    }
     await loadLookups();
     _changed();
+  }
+
+  /// What an Undo kept, and how to move those patients if the slots must go.
+  String _keptText(List<DbRow> kept) {
+    final one = kept.length == 1;
+    final names = [for (final s in kept) '${_scheduleName(s['schedule_id'])}, ${_clock(s['starts_at'])}'];
+    return 'Undone, except ${kept.length} ${one ? 'slot' : 'slots'} that patients booked meanwhile: '
+        '${names.join('; ')}. ${one ? 'It stays' : 'They stay'} so the bookings keep their time. To move those '
+        'patients, turn the slot off under Online time slots: they are then asked to pick a new time.';
+  }
+
+  /// Deletes [slots], except those with a booking: a booking keeps its slot. Returns the slots kept.
+  Future<List<DbRow>> _deleteUnbooked(List<DbRow> slots) async {
+    if (slots.isEmpty) return const [];
+    final booked = {
+      for (final b in await widget.source.rows(
+        'appointments',
+        oneOf: ('slot_id', [for (final s in slots) s['id'] as Object]),
+      ))
+        '${b['slot_id']}',
+    };
+    final kept = <DbRow>[];
+    for (final slot in slots) {
+      if (booked.contains('${slot['id']}')) {
+        kept.add(slot);
+      } else {
+        await widget.source.delete('schedule_slots', {'id': slot['id']});
+      }
+    }
+    return kept;
   }
 
   /// "Made 14 slots." with Undo, in the Weekly schedules card.
@@ -152,7 +194,8 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
             if (_undoing)
               const SavingLine(label: 'Undoing…')
             else ...[
-              TextButton.icon(onPressed: _undo, icon: const Icon(Icons.undo), label: const Text('Undo')),
+              if (last.undo != null)
+                TextButton.icon(onPressed: _undo, icon: const Icon(Icons.undo), label: const Text('Undo')),
               IconButton(
                 tooltip: 'Hide this line',
                 icon: const Icon(Icons.close),
@@ -339,11 +382,21 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
     if (ok == true || copied.isNotEmpty) {
       final n = copied.length;
       await _afterBulk(reload, 'Copied to $n ${n == 1 ? 'day' : 'days'}.', () async {
-        // Read again, so an Undo tried twice does not stop at what the first one took away.
+        // Read again, so a retry only does what the last try left. A copy keeps its schedule only while a
+        // booked slot of it stays.
         final now = await widget.source.rows('service_schedules');
-        for (final id in madeIds) {
-          if (now.any((r) => r['id'] == id)) await widget.source.delete('service_schedules', {'id': id});
+        final kept = <DbRow>[];
+        for (final id in madeIds.where((id) => now.any((r) => r['id'] == id))) {
+          final keptHere = await _deleteUnbooked(
+            await widget.source.rows('schedule_slots', equals: {'schedule_id': id}),
+          );
+          if (keptHere.isEmpty) {
+            await widget.source.delete('service_schedules', {'id': id});
+          } else {
+            kept.addAll(keptHere);
+          }
         }
+        return kept;
       });
     }
   }
@@ -424,12 +477,12 @@ class _SchedulesScreenState extends State<SchedulesScreen> with LookupLoader {
     if (saved == null) return;
     final n = made.length;
     await _afterBulk(reload, 'Made $n ${n == 1 ? 'slot' : 'slots'}.', () async {
+      // Read again, so a retry only does what the last try left.
       final now = await widget.source.rows('schedule_slots', equals: {'schedule_id': schedule['id']});
-      for (final slot in now) {
-        if (made.any((m) => minutesOf(m['starts_at']) == minutesOf(slot['starts_at']))) {
-          await widget.source.delete('schedule_slots', {'id': slot['id']});
-        }
-      }
+      return _deleteUnbooked([
+        for (final slot in now)
+          if (made.any((m) => minutesOf(m['starts_at']) == minutesOf(slot['starts_at']))) slot,
+      ]);
     });
   }
 
@@ -1076,8 +1129,12 @@ Future<List<DbRow>> bookingsToReschedule(AdminSource source) async {
   ];
 }
 
-/// The bookings a schedule change affected, so the admin sees what a closure did. Read-only: the patient
-/// picks a new time on My appointments and the desk sees the mark at check-in. Hidden when there are none.
+/// True when nobody has phoned the patient about this booking's Please reschedule yet. Admin home counts these.
+bool notCalledYet(DbRow booking) => booking['reschedule_called_at'] == null;
+
+/// The bookings a schedule change affected, so the admin sees what a closure did. The patient picks a new time
+/// on My appointments and the desk sees the mark at check-in; the admin can only note that the patient was
+/// phoned (Mark called), so Admin home stops listing it. Hidden when there are none.
 class _RescheduleSection extends StatefulWidget {
   const _RescheduleSection(this.source, this.services, {super.key});
 
@@ -1092,6 +1149,43 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
   List<DbRow>? _bookings;
   Map<Object?, DbRow> _patients = const {};
   bool _failed = false;
+
+  /// The booking whose call is being saved; every Mark called waits until it is done.
+  Object? _saving;
+
+  /// Why the last Mark called did not save. It stays in the card until the next one.
+  String? _error;
+
+  Future<void> _markCalled(DbRow b) async {
+    setState(() {
+      _saving = b['id'];
+      _error = null;
+    });
+    try {
+      await widget.source.rpc('record_reschedule_call', {'p_appointment_id': b['id']});
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Marked called: ${_patient(b['patient_id'])}.')));
+      }
+    } on AdminException catch (e) {
+      if (mounted) setState(() => _error = 'Not saved. ${e.message}');
+    } catch (_) {
+      if (mounted) setState(() => _error = notSavedOffline);
+    }
+    await _load();
+    if (mounted) setState(() => _saving = null);
+  }
+
+  /// "Called 5 Dec, 9:12 AM", or the Mark called button.
+  Widget _called(DbRow b) {
+    final at = DateTime.tryParse('${b['reschedule_called_at'] ?? ''}')?.toLocal();
+    if (at != null) return Text('Called ${Fmt.date(at)}, ${Fmt.time(at)}');
+    if (_saving == b['id']) return const SavingLine();
+    return Tooltip(
+      message: 'Mark that ${_patient(b['patient_id'])} was phoned',
+      child: OutlinedButton(onPressed: _saving == null ? () => _markCalled(b) : null, child: const Text('Mark called')),
+    );
+  }
 
   @override
   void initState() {
@@ -1149,14 +1243,20 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
     final muted = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
     return SectionCard(
-      title: 'Bookings to reschedule (${list.length})',
+      title: switch (list.where(notCalledYet).length) {
+        0 => 'Bookings to reschedule (${list.length}, all called)',
+        final n when n == list.length => 'Bookings to reschedule (${list.length})',
+        final n => 'Bookings to reschedule (${list.length}, $n not called yet)',
+      },
       children: [
         Text(
           'These bookings fall on a slot, day or service that was closed or changed. The patient sees '
           'Please reschedule on My appointments and picks a new time; the front desk sees it at check-in. '
-          'No SMS is sent: call those who may not check, like older patients.',
+          'No SMS is sent: call those who may not check, like older patients, then Mark called. A booking '
+          'leaves this list when the patient picks a new time.',
           style: muted,
         ),
+        if (_error != null) ...[const SizedBox(height: 12), AppNotice(_error!)],
         const SizedBox(height: 12),
         // The same table look as the other sections of this page, and as wide as the card.
         LayoutBuilder(
@@ -1173,6 +1273,7 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
                   DataColumn(label: Text('Service')),
                   DataColumn(label: Text('Patient')),
                   DataColumn(label: Text('Contact')),
+                  DataColumn(label: Text('Called')),
                   DataColumn(label: Text('Why'), columnWidth: IntrinsicColumnWidth(flex: 1)),
                 ],
                 rows: [
@@ -1184,6 +1285,7 @@ class _RescheduleSectionState extends State<_RescheduleSection> {
                         DataCell(Text(nameIn(widget.services, 'service_id', b['service_id']))),
                         DataCell(_patientLink(b['patient_id'])),
                         DataCell(Text(_contact(b['patient_id']))),
+                        DataCell(_called(b)),
                         DataCell(Text('${b['needs_reschedule_reason'] ?? 'Schedule changed by the RHU'}')),
                       ],
                     ),

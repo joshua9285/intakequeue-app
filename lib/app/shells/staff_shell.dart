@@ -4,12 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/widgets/app_logo.dart';
 import '../../core/widgets/confirm_log_out.dart';
 import '../../core/widgets/display_settings.dart';
+import '../../data/models/staff_role.dart';
+import '../../data/repositories/admin_repository.dart';
 import '../role_guard.dart';
 import '../routes.dart';
 import '../session.dart';
 import '../theme.dart';
 import 'nav_item.dart';
 import 'nav_tile.dart';
+import 'waiting_counts.dart';
 
 /// Every staff menu entry. Items the user's role cannot open are hidden (role_guard.canOpen).
 /// Each label is also the title of its page, and Admin home links use the same label and icon.
@@ -51,14 +54,59 @@ const _areaIcons = {
 
 /// Frame of the staff site, reports and admin. Two steps, so a list is never longer than a screen:
 /// the work area (Queue, Reports, Records, Admin), then the pages of that area.
-class StaffShell extends StatelessWidget {
-  const StaffShell({super.key, required this.location, required this.child});
+/// For an admin, the pages with work waiting (staff to approve, privacy requests, possible duplicates) show
+/// how many beside their name, and so does their work area, so the work is seen from any page.
+class StaffShell extends StatefulWidget {
+  const StaffShell({super.key, required this.location, required this.child, this.admin});
 
   final String location;
   final Widget child;
 
+  /// Where the waiting counts are read. Without it the menu shows no counts.
+  final AdminSource? admin;
+
+  @override
+  State<StaffShell> createState() => _StaffShellState();
+}
+
+class _StaffShellState extends State<StaffShell> {
+  /// Only for an admin; null for other roles.
+  WaitingCounts? _counts;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final wanted = widget.admin != null && SessionScope.of(context).snapshot.role == StaffRole.admin;
+    if (wanted && _counts == null) {
+      _counts = WaitingCounts(widget.admin!)..refresh();
+    } else if (!wanted && _counts != null) {
+      _counts!.dispose();
+      _counts = null;
+    }
+  }
+
+  @override
+  void didUpdateWidget(StaffShell old) {
+    super.didUpdateWidget(old);
+    // Each page change reads the counts again, so they are never older than the page.
+    if (old.location != widget.location) _counts?.refresh();
+  }
+
+  @override
+  void dispose() {
+    _counts?.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final counts = _counts;
+    final frame = _frame(context);
+    return counts == null ? frame : WaitingCountsScope(counts: counts, child: frame);
+  }
+
+  Widget _frame(BuildContext context) {
+    final location = widget.location, child = widget.child;
     final session = SessionScope.of(context).snapshot;
     final items = staffNavItems.where((i) => canOpen(i.route, session)).toList();
     final selected = selectedNavIndex(items, location);
@@ -165,6 +213,59 @@ String _whereAmI(List<NavItem> items, int selected, String area) =>
 
 List<String> _areasOf(List<NavItem> items) => {for (final i in items) i.group!}.toList();
 
+/// The style of an area's word under its icon.
+TextStyle? _areaStyle(BuildContext context, {required bool selected, required Color color}) =>
+    Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: color, height: 1.2, fontWeight: selected ? FontWeight.w700 : FontWeight.w400);
+
+/// How wide the widest area word is at the chosen text size, in bold. The area buttons are made at least this
+/// wide, so a larger text size makes the words larger instead of shrinking them back to fit.
+double _widestArea(BuildContext context, List<String> areas) {
+  var widest = 0.0;
+  for (final a in areas) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: a,
+        style: _areaStyle(context, selected: true, color: Palette.mist),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    if (painter.width > widest) widest = painter.width;
+    painter.dispose();
+  }
+  return widest;
+}
+
+/// How much work waits in one area: the sum of its pages' counts.
+int _waitingIn(WaitingCounts? counts, List<NavItem> items, String area) =>
+    counts == null ? 0 : items.where((i) => i.group == area).fold(0, (sum, i) => sum + counts.of(i.route));
+
+/// A small count beside a menu word: filled, like the open page, so it reads as a number, not as an alarm.
+class _CountPill extends StatelessWidget {
+  const _CountPill(this.count, {required this.background, required this.foreground});
+
+  final int count;
+  final Color background, foreground;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$count waiting',
+    excludeSemantics: true,
+    child: Container(
+      constraints: const BoxConstraints(minWidth: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(12)),
+      child: Text(
+        '$count',
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(color: foreground, fontWeight: FontWeight.w700),
+      ),
+    ),
+  );
+}
+
 /// The work areas, dark at the left edge, each with an icon and a word.
 class _AreaRail extends StatelessWidget {
   const _AreaRail({required this.items, required this.area});
@@ -175,20 +276,25 @@ class _AreaRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final areas = _areasOf(items);
+    final counts = WaitingCountsScope.of(context);
+    // 8 on each side of the rail and 8 inside each button.
+    final width = (_widestArea(context, areas) + 32).clamp(navWidth(context, 96), double.infinity);
     return ColoredBox(
       color: dark ? Palette.headerDark : Palette.ink,
       child: SizedBox(
-        width: navWidth(context, 96),
+        width: width,
         child: ListView(
           primary: false,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
           children: [
-            for (final a in _areasOf(items))
+            for (final a in areas)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: _AreaButton(
                   area: a,
                   selected: a == area,
+                  waiting: _waitingIn(counts, items, a),
                   onTap: () => context.go(items.firstWhere((i) => i.group == a).route),
                 ),
               ),
@@ -200,18 +306,24 @@ class _AreaRail extends StatelessWidget {
 }
 
 class _AreaButton extends StatelessWidget {
-  const _AreaButton({required this.area, required this.selected, required this.onTap});
+  const _AreaButton({required this.area, required this.selected, required this.onTap, this.waiting = 0});
 
   final String area;
   final bool selected;
   final VoidCallback onTap;
 
+  /// Work waiting on the pages of this area, shown on its icon.
+  final int waiting;
+
   @override
   Widget build(BuildContext context) {
     final color = selected ? Palette.night : Palette.mist;
+    final icon = Icon(_areaIcons[area], color: color, size: 28);
+    // Read as "Records, 3 waiting": the word first, then the count, though the count is drawn above it.
     return Semantics(
       button: true,
       selected: selected,
+      label: waiting == 0 ? area : '$area, $waiting waiting',
       child: Material(
         color: selected ? Palette.sky : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
@@ -224,24 +336,34 @@ class _AreaButton extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 72),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(_areaIcons[area], color: color, size: 28),
-                  const SizedBox(height: 4),
-                  // Four words share the width of a phone menu, so a very large one shrinks to fit.
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      area,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: color,
-                        height: 1.2,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+              child: ExcludeSemantics(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (waiting == 0)
+                      icon
+                    else
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          icon,
+                          const SizedBox(width: 4),
+                          _CountPill(
+                            waiting,
+                            background: selected ? Palette.ink : Palette.mist,
+                            foreground: selected ? Palette.mist : Palette.ink,
+                          ),
+                        ],
                       ),
+                    const SizedBox(height: 4),
+                    // The rail and the phone menu are made wide enough for the widest word, so it never shrinks.
+                    Text(
+                      area,
+                      textAlign: TextAlign.center,
+                      style: _areaStyle(context, selected: selected, color: color),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -264,12 +386,14 @@ class _AreaPages extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final counts = WaitingCountsScope.of(context);
     final pages = [
       for (final (i, item) in items.indexed)
         if (item.group == area)
           NavTile(
             item: item,
             selected: i == selected,
+            count: counts?.of(item.route) ?? 0,
             onTap: () {
               beforeGo?.call();
               context.go(item.route);
@@ -303,6 +427,16 @@ class _StaffDrawerState extends State<_StaffDrawer> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final areas = _areasOf(widget.items);
     final navigator = Navigator.of(context);
+    final counts = WaitingCountsScope.of(context);
+    // Four areas share one row of the 320-wide menu (12 padding each side). When the chosen text size makes a
+    // word wider than a quarter, the areas go two to a row instead of shrinking the words.
+    final perRow = _widestArea(context, areas) + 16 <= (320 - 24) / areas.length ? areas.length : 2;
+    Widget button(String a) => _AreaButton(
+      area: a,
+      selected: a == _area,
+      waiting: _waitingIn(counts, widget.items, a),
+      onTap: () => setState(() => _area = a),
+    );
     return Drawer(
       width: 320,
       child: ListView(
@@ -312,11 +446,14 @@ class _StaffDrawerState extends State<_StaffDrawer> {
             color: dark ? Palette.headerDark : Palette.ink,
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Row(
+              child: Column(
                 children: [
-                  for (final a in areas)
-                    Expanded(
-                      child: _AreaButton(area: a, selected: a == _area, onTap: () => setState(() => _area = a)),
+                  for (var i = 0; i < areas.length; i += perRow)
+                    Row(
+                      children: [
+                        for (var j = i; j < i + perRow; j++)
+                          Expanded(child: j < areas.length ? button(areas[j]) : const SizedBox.shrink()),
+                      ],
                     ),
                 ],
               ),

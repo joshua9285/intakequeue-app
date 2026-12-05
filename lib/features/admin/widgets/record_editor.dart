@@ -125,7 +125,8 @@ typedef CrossCheck = (String field, String message)? Function(DbRow values, List
 
 /// Run on Save after every check passed, for a save that is allowed but has a side effect the admin should
 /// see first, like bookings marked Please reschedule. Returns what will happen, or null when nothing will.
-/// The admin then chooses Save anyway or Go back; Go back keeps the form as typed.
+/// The admin then chooses Save anyway or Go back; Go back keeps the form as typed. The question's title is
+/// [RecordSection.warningTitle].
 typedef SaveWarning = Future<String?> Function(DbRow values);
 
 /// The next code in a numbered series: "SV04" after SV01 to SV03, "M43" after M42. [width] pads the number.
@@ -179,6 +180,7 @@ Future<DbRow?> showRecordForm(
   CrossCheck? check,
   List<DbRow> others = const [],
   SaveWarning? warning,
+  String warningTitle = rescheduleTitle,
   String? Function(DbRow values)? preview,
 }) => showDialog<DbRow>(
   context: context,
@@ -194,9 +196,13 @@ Future<DbRow?> showRecordForm(
     check: check,
     others: others,
     warning: warning,
+    warningTitle: warningTitle,
     preview: preview,
   ),
 );
+
+/// The title of the question a [SaveWarning] asks, when the save would mark bookings Please reschedule.
+const rescheduleTitle = 'Bookings will need a new time';
 
 class _RecordDialog extends StatefulWidget {
   const _RecordDialog({
@@ -209,9 +215,10 @@ class _RecordDialog extends StatefulWidget {
     required this.check,
     required this.others,
     required this.warning,
+    required this.warningTitle,
     required this.preview,
   });
-  final String title, saveLabel;
+  final String title, saveLabel, warningTitle;
   final List<FieldSpec> fields;
   final DbRow? initial;
 
@@ -358,7 +365,7 @@ class _RecordDialogState extends State<_RecordDialog> {
       if (warning != null) {
         final go = await confirmAction(
           context,
-          'Bookings will need a new time',
+          widget.warningTitle,
           warning,
           yes: 'Save anyway',
           no: 'Go back',
@@ -714,6 +721,7 @@ class RecordSection extends StatefulWidget {
     this.check,
     this.fixedForAdd = const {},
     this.warnBeforeSave,
+    this.warningTitle = rescheduleTitle,
     this.deleteNote,
     this.autoKey,
     this.sortable = true,
@@ -767,6 +775,9 @@ class RecordSection extends StatefulWidget {
 
   /// Says what a save will do besides saving, like marking bookings Please reschedule. See [SaveWarning].
   final SaveWarning? warnBeforeSave;
+
+  /// The title of the question [warnBeforeSave] asks, like "Patients will skip this station".
+  final String warningTitle;
 
   /// Said in "Delete …?" after "It is removed from …", like what happens to the bookings it marked.
   final String? deleteNote;
@@ -951,6 +962,7 @@ class RecordSectionState extends State<RecordSection> {
       editing: row != null,
       check: widget.check,
       warning: widget.warnBeforeSave,
+      warningTitle: widget.warningTitle,
       others: [...?_rows?.where((r) => !identical(r, row))],
       onSave: (values) => row == null
           ? widget.source.insert(widget.table, {...widget.fixedForAdd, ...values, ..._madeKey(values)})

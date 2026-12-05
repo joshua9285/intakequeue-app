@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
+import '../../../app/shells/waiting_counts.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
@@ -16,7 +17,7 @@ import 'copy_of_record_form.dart';
 
 /// Data privacy requests (Fig. 17, RA 10173). Owner: Jane Arianne A. Gaela.
 ///
-/// A patient or guardian may ask to withdraw consent, have their data erased, correct it or get a copy.
+/// A patient or guardian may ask to withdraw consent, have their data deleted, correct it or get a copy.
 /// The admin first verifies identity; only then can the request be completed. Completing it runs the
 /// database function `complete_privacy_request`, which does the work:
 ///   withdraw consent: the account is deactivated and no new data is collected; past counts stay.
@@ -65,7 +66,8 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
 
   Future<void> _load() async {
     try {
-      final rows = await widget.source.rows('data_privacy_requests', orderBy: const ['requested_at'], descending: true);
+      // Oldest first, so the request that has waited longest is at the top. Closed ones show newest first.
+      final rows = await widget.source.rows('data_privacy_requests', orderBy: const ['requested_at']);
       final ids = <Object>{for (final r in rows) r['patient_id'] as Object}.toList();
       final patients = ids.isEmpty ? <DbRow>[] : await widget.source.rows('patients', oneOf: ('id', ids));
       if (!mounted) return;
@@ -74,12 +76,14 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
         _names = {
           for (final p in patients)
             p['id']: p['anonymized_at'] != null
-                ? 'Erased record ${p['patient_no']}'
+                ? 'Deleted record ${p['patient_no']}'
                 : [p['first_name'], p['last_name']].where((x) => x != null).join(' '),
         };
         _numbers = {for (final p in patients) p['id']: '${p['patient_no']}'};
         _error = null;
       });
+      // The count beside Data privacy requests in the menu follows this list.
+      WaitingCountsScope.refresh(context);
     } on AdminException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -88,6 +92,16 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
   }
 
   void _say(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  /// " · waiting 4 days" after the date an open request came in, so the one waiting longest stands out.
+  static String _waited(DateTime at) {
+    final days = DateTime.now().difference(at).inDays;
+    return switch (days) {
+      0 => ' · came in today',
+      1 => ' · waiting 1 day',
+      _ => ' · waiting $days days',
+    };
+  }
 
   /// Why the last action did not work. It stays until the next action, as on the patient site.
   String? _actionError;
@@ -191,7 +205,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
         'p_request_id': r['id'],
         'p_notes': _withEarlierNote(r, note),
       }),
-      'Personal details of $number erased.',
+      'Personal details of $number deleted.',
     );
   }
 
@@ -320,8 +334,8 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
     final all = _requests;
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final open = all?.where((r) => r['status'] == 'received' || r['status'] == 'identity_verified').toList();
-    final closed = all?.where((r) => !open!.contains(r)).toList();
+    final open = all?.where(isOpenPrivacyRequest).toList();
+    final closed = all?.where((r) => !isOpenPrivacyRequest(r)).toList().reversed.toList();
     return AdminPage(
       source: widget.source,
       title: 'Data privacy requests',
@@ -365,7 +379,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
           'Asked by',
           '${r['requested_by_name']}${r['requested_by_relationship'] == null ? '' : ' (${r['requested_by_relationship']})'}',
         ),
-        InfoRow('Received', at == null ? '' : '${Fmt.date(at)}, ${Fmt.time(at)}'),
+        InfoRow('Received', at == null ? '' : '${Fmt.date(at)}, ${Fmt.time(at)}${open ? _waited(at) : ''}'),
         // The same pill the patient sees for this request on their Privacy page: grey once declined.
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -407,7 +421,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
                     style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
                     onPressed: when(() => _complete(r)),
                     icon: const Icon(Icons.delete_forever_outlined),
-                    label: const Text('Erase personal details…'),
+                    label: const Text('Delete personal details…'),
                   )
                 else if (correcting)
                   OutlinedButton(onPressed: when(() => _complete(r)), child: const Text('Complete request'))
@@ -426,7 +440,7 @@ class _DataRequestsScreenState extends State<DataRequestsScreen> {
 }
 
 /// The last step of a "Delete my data" request. Returns the admin's note ('' when none),
-/// or null when cancelled. Erase stays locked until the patient number is typed.
+/// or null when cancelled. Delete stays locked until the patient number is typed.
 class _EraseDialog extends StatefulWidget {
   const _EraseDialog({required this.name, required this.number});
 
@@ -468,7 +482,7 @@ class _EraseDialogState extends State<_EraseDialog> {
       hasChanges: () => _typed.text.isNotEmpty || _note.text.trim().isNotEmpty,
       child: AlertDialog(
         icon: Icon(Icons.delete_forever_outlined, color: scheme.error),
-        title: Text('Erase the personal details of ${widget.name} (${widget.number})?'),
+        title: Text('Delete the personal details of ${widget.name} (${widget.number})?'),
         content: SizedBox(
           width: 480,
           child: SingleChildScrollView(
@@ -514,7 +528,7 @@ class _EraseDialogState extends State<_EraseDialog> {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
             onPressed: _matches ? () => Navigator.pop(context, _note.text.trim()) : null,
-            child: const Text('Erase personal details'),
+            child: const Text('Delete personal details'),
           ),
         ],
       ),

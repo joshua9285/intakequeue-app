@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/shells/waiting_counts.dart';
 import '../../../app/theme.dart';
 import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/app_notice.dart';
@@ -11,7 +12,7 @@ import '../widgets/escape_closes.dart';
 import '../widgets/record_editor.dart';
 
 /// Staff accounts (Fig. 16). Owner: Jane Arianne A. Gaela.
-/// List, approve with a role, reject; and, when [source] is given, change role, assign stations,
+/// List, approve with a role, decline; and, when [source] is given, change role, assign stations,
 /// deactivate and reactivate. Deactivating keeps all past records (flowchart Fig. 16).
 /// Creating an account and resetting a password need the Supabase service key, which never goes in the app:
 /// staff sign up themselves, the admin approves, and a forgotten password is reset by the staff member
@@ -23,7 +24,7 @@ class StaffAccountsScreen extends StatefulWidget {
   /// Replaced in tests.
   final StaffRepository? repository;
 
-  /// For the extra actions. Without it only approve and reject are offered.
+  /// For the extra actions. Without it only approve and decline are offered.
   final AdminSource? source;
 
   @override
@@ -66,6 +67,8 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
         _accounts = list;
         _error = null;
       });
+      // The count beside Staff accounts in the menu follows this list.
+      WaitingCountsScope.refresh(context);
     } on AdminException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -130,23 +133,49 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
   /// True for the admin's own account, which cannot lose its access by mistake.
   bool _isMe(StaffAccount a) => widget.source?.userId == a.id;
 
-  /// Approves a waiting account, or a rejected one after all. No role is chosen for the admin: the sign-up
+  /// Approves a waiting account, or a declined one after all. No role is chosen for the admin: the sign-up
   /// only says what the person asked for. Health staff get their stations in the same step, so a new nurse
   /// does not log in to an empty queue page.
+  ///
+  /// Approving and saving the stations are two saves. When the first worked and the second did not, the dialog
+  /// says the account is already approved; a retry saves what is still missing, and Cancel still shows the account
+  /// as approved (it can log in), with how to add the stations later.
   Future<void> _approve(StaffAccount a) async {
     final src = widget.source;
+    StaffRole? approvedAs;
     final ok = await _roleDialog(
       a,
       title: a.status == 'rejected' ? 'Approve ${a.name} after all' : 'Approve ${a.name}',
       intro: 'Asked for: ${a.position}',
       saveLabel: 'Approve account',
       write: (role, diagnosis, stations) async {
+        // Saving the approval again on a retry is harmless: it only sets the same values.
         await _repository.approve(a.id, role, canEnterDiagnosis: diagnosis);
+        approvedAs = role;
         if (role != StaffRole.healthWorker || src == null) return;
-        await _saveStations(src, a, stations);
+        try {
+          await _saveStations(src, a, stations);
+        } catch (e) {
+          throw AdminException(
+            '${a.name} is approved and can log in, but the stations were not saved. '
+            '${e is AdminException ? e.message : 'Check your internet connection.'} '
+            'Try again, or Cancel and use Stations on their account later.',
+          );
+        }
       },
     );
-    if (ok != null) await _saved('${a.name} can now log in as ${ok.label}.');
+    if (ok != null) {
+      await _saved('${a.name} can now log in as ${ok.label}.');
+    } else if (approvedAs != null && mounted) {
+      // Cancelled after the approval saved: show the account where it now is, not as still waiting.
+      setState(() {
+        _actionError =
+            '${a.name} is approved as ${approvedAs!.label} and can log in, but has no station yet. '
+            'Use Stations below to add them.';
+        _errorAt = a.id;
+      });
+      await _load();
+    }
   }
 
   /// Changes the role of an approved account, in the same dialog as Approve.
@@ -315,17 +344,18 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
     return ok == true ? chosen : null;
   }
 
-  Future<void> _reject(StaffAccount a) async {
+  /// "Decline", the same word as on Data privacy requests and on the patient site.
+  Future<void> _decline(StaffAccount a) async {
     final v = await showRecordForm(
       context,
-      title: 'Reject ${a.name}',
-      saveLabel: 'Reject account',
+      title: 'Decline ${a.name}',
+      saveLabel: 'Decline account',
       fields: const [
         FieldSpec('reason', 'Reason', required: true, helper: 'They cannot log in. Tell them the reason in person.'),
       ],
       onSave: (v) => _repository.reject(a.id, '${v['reason']}'),
     );
-    if (v != null) await _saved('${a.name} was not approved.');
+    if (v != null) await _saved('${a.name} was declined.');
   }
 
   Future<void> _assignStations(StaffAccount a) async {
@@ -448,7 +478,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
           _group('Waiting for approval', waiting!, empty: 'No accounts are waiting for approval.'),
           _group('Active', active!),
           if (off!.isNotEmpty) _group('Deactivated', off),
-          if (rejected!.isNotEmpty) _group('Not approved', rejected),
+          if (rejected!.isNotEmpty) _group('Declined', rejected),
         ],
       ],
     );
@@ -480,9 +510,9 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
     final actions = <Widget>[
       if (a.status == 'pending') ...[
         FilledButton(onPressed: when(() => _approve(a)), child: const Text('Approve')),
-        OutlinedButton(onPressed: when(() => _reject(a)), child: const Text('Reject')),
+        OutlinedButton(onPressed: when(() => _decline(a)), child: const Text('Decline')),
       ],
-      // A Reject by mistake can be put right here, without a new sign-up.
+      // A Decline by mistake can be put right here, without a new sign-up.
       if (a.status == 'rejected' && widget.source != null)
         OutlinedButton(onPressed: when(() => _approve(a)), child: const Text('Approve after all')),
       if (canManage) ...[
@@ -519,7 +549,7 @@ class _StaffAccountsScreenState extends State<StaffAccountsScreen> {
   String _statusOf(StaffAccount a) => switch (a.status) {
     // The group title already says the status, so say what happens next instead.
     'pending' => 'No access yet. You choose the role when you approve.',
-    'rejected' => 'No access. The request was not approved; Approve after all if that was a mistake.',
+    'rejected' => 'No access. The request was declined; Approve after all if that was a mistake.',
     _ when !a.active => 'Deactivated${a.role == null ? '' : ' · was ${a.role!.label}'}',
     // Labelled like the Stations line under it.
     _ => a.role == null ? 'Approved, no role yet' : 'Role: ${a.role!.label}',

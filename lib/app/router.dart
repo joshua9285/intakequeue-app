@@ -185,7 +185,7 @@ GoRouter buildRouter(
       // ---------------------------------------------------------- staff, reports, admin
       page(Routes.staffChangePassword, (_) => _Plain(child: ChangePasswordScreen(source: ownPassword))),
       ShellRoute(
-        builder: (context, state, child) => StaffShell(location: state.uri.path, child: child),
+        builder: (context, state, child) => StaffShell(location: state.uri.path, admin: admin, child: child),
         routes: [
           // Mark Joshua: desk and stations
           // "My station" opens the station queue, which has every station one tap away.

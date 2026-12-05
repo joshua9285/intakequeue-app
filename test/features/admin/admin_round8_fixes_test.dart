@@ -44,7 +44,7 @@ String where(WidgetTester t) => GoRouter.of(t.element(find.byType(Scaffold).firs
 
 const _monday = 'More for General Consultation, Monday 8:00 AM';
 
-/// Sample data where the three tables RHU Luisiana confirms are all confirmed.
+/// Sample data where the four tables RHU Luisiana confirms are all confirmed.
 class _AllConfirmed extends SampleAdminSource {
   @override
   Future<List<DbRow>> rows(
@@ -67,7 +67,7 @@ class _AllConfirmed extends SampleAdminSource {
       search: search,
       between: between,
     );
-    const confirmed = {'services', 'stations', 'priority_groups'};
+    const confirmed = {'services', 'stations', 'priority_groups', 'system_settings'};
     return confirmed.contains(table)
         ? [
             for (final r in list) {...r, 'status': 'confirmed'},
@@ -327,7 +327,7 @@ void main() {
         find.text('Done: Stations, Services and their routes, RHU hours, Weekly schedules, Online time slots.'),
         findsOneWidget,
       );
-      expect(find.textContaining('still to confirm'), findsOneWidget);
+      expect(find.textContaining('Still to confirm'), findsOneWidget);
       // Patients can already book, so the daily list comes first.
       expect(t.getTopLeft(find.text('Needs attention')).dy, lessThan(t.getTopLeft(find.text('Setting up')).dy));
       // Duplicates and privacy requests say where they are in the menu.

@@ -4,6 +4,7 @@ import '../../../core/widgets/app_dropdown.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/repositories/admin_repository.dart';
 import '../schedules/booking_impact.dart';
+import '../stations/station_skips.dart';
 import '../widgets/admin_page.dart';
 import '../widgets/record_editor.dart';
 
@@ -119,6 +120,34 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
   }
 
   String _stationName(DbRow r) => nameIn(lookups!['stations']!, 'station_id', r['station_id']);
+
+  DbRow? _station(Object? id) => lookups!['stations']!.where((s) => s['station_id'] == id).firstOrNull;
+
+  bool _stationOff(DbRow step) => _station(step['station_id'])?['is_active'] != true;
+
+  /// The station of a step, and "not active: skipped" when new patients pass it by.
+  String _stationCell(DbRow step) =>
+      _stationOff(step) ? '${_stationName(step)} (not active: skipped)' : _stationName(step);
+
+  /// A step's usual minutes: its own, or else the station's, which is then used.
+  String _minutesCell(DbRow step) {
+    if (step['expected_minutes'] != null) return '${step['expected_minutes']}';
+    final own = _station(step['station_id'])?['expected_service_minutes'];
+    return own == null ? 'Not set' : '$own (from Stations)';
+  }
+
+  /// Said above a route that passes a station that is off, so the table does not read as a normal route.
+  String? _skipNotice(DbRow service) {
+    final off = [
+      for (final step in _route(service['service_id']))
+        if (_stationOff(step)) _stationName(step),
+    ];
+    if (off.isEmpty) return null;
+    final one = off.length == 1;
+    final path = walkedPath(service['service_id'], steps: lookups!['service_stations']!, stations: lookups!['stations']!);
+    return '${off.join(' and ')} ${one ? 'is' : 'are'} not active, so new patients of ${service['name']} skip '
+        '${one ? 'it' : 'them'} and go: $path. Tick Active on Stations to bring ${one ? 'it' : 'them'} back.';
+  }
 
   /// The steps of one service, in order.
   List<DbRow> _route(Object? serviceId) => [
@@ -345,7 +374,7 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
                     ),
                   ),
                 ),
-                notice: _moveError,
+                notice: _moveError ?? _skipNotice(service),
                 sortable: false,
                 source: widget.source,
                 title: 'Route of ${service['name']}',
@@ -394,12 +423,9 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
                 ],
                 columns: [
                   RecordColumn('Step', (r) => '${r['step_order']}'),
-                  RecordColumn('Station', _stationName),
+                  RecordColumn('Station', _stationCell),
                   RecordColumn('Optional', (r) => yesNo(r['is_optional'])),
-                  RecordColumn(
-                    'Usual minutes',
-                    (r) => r['expected_minutes'] == null ? 'Not set' : '${r['expected_minutes']}',
-                  ),
+                  RecordColumn('Usual minutes', _minutesCell),
                 ],
                 fields: () => [
                   FieldSpec(
@@ -409,7 +435,13 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
                     required: true,
                     lockedWhenEditing: true,
                     lockedNote: 'To use another station here, delete this step and add a new one.',
-                    choices: choicesFrom('stations', 'station_id'),
+                    choices: [
+                      for (final st in lookups!['stations']!)
+                        (
+                          '${st['station_id']}',
+                          st['is_active'] == true ? '${st['name']}' : '${st['name']} (not active: skipped)',
+                        ),
+                    ],
                   ),
                   const FieldSpec(
                     'step_order',
@@ -425,7 +457,9 @@ class _ServicesScreenState extends State<ServicesScreen> with LookupLoader {
                     kind: FieldKind.decimal,
                     min: 0.1,
                     max: 999,
-                    helper: 'Optional. Real averages replace it later.',
+                    helper:
+                        'Optional. For this service, used instead of the usual minutes on Stations. Real averages '
+                        'replace both once 10 patients are done here.',
                   ),
                   const FieldSpec('is_optional', 'Optional step', kind: FieldKind.flag),
                 ],

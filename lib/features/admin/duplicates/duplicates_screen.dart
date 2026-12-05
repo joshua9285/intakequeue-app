@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/routes.dart';
+import '../../../app/shells/waiting_counts.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/page_parts.dart';
@@ -64,6 +65,8 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
         _visitCounts = {for (final id in ids) id: visits.where((v) => v['patient_id'] == id).length};
         _error = null;
       });
+      // The count beside Possible duplicates in the menu follows this list.
+      WaitingCountsScope.refresh(context);
     } on AdminException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -193,7 +196,7 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
           if (missing! > 0)
             PageBanner(
               '$missing flagged ${missing == 1 ? 'pair cannot' : 'pairs cannot'} be shown because one of the records '
-              'is no longer available (for example, erased on request).',
+              'is no longer available (for example, deleted on request).',
               icon: Icons.info_outline,
             ),
           for (final f in flags)

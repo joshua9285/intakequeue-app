@@ -140,7 +140,7 @@ void main() {
   testWidgets('bookings marked Please reschedule: home counts upcoming ones and Schedules lists them', (t) async {
     await open(t, Routes.admin);
     // Sample: two upcoming flagged bookings; a past one and a cancelled one are not counted.
-    final item = find.widgetWithText(ListTile, 'Bookings marked Please reschedule');
+    final item = find.widgetWithText(ListTile, 'Bookings to reschedule, patient not called yet');
     expect(find.descendant(of: item, matching: find.text('2')), findsOneWidget);
     await tap(t, item);
     expect(find.text('Bookings to reschedule (2)'), findsOneWidget);
@@ -193,16 +193,16 @@ void main() {
   testWidgets('a reason form that fails to save stays open with the reason, and saves on the next try', (t) async {
     final source = _SavesFail();
     await open(t, Routes.adminStaff, using: source);
-    await tap(t, find.widgetWithText(OutlinedButton, 'Reject'));
-    expect(find.text('Reject Sample Nurse'), findsOneWidget);
+    await tap(t, find.widgetWithText(OutlinedButton, 'Decline'));
+    expect(find.text('Decline Sample Nurse'), findsOneWidget);
     await t.enterText(find.widgetWithText(TextFormField, 'Reason *'), 'Not RHU staff');
-    await tap(t, button('Reject account'));
+    await tap(t, button('Decline account'));
     expect(find.text('Sample failure: not saved.'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Not RHU staff'), findsOneWidget);
 
     source.fail = false;
-    await tap(t, button('Reject account'));
-    expect(find.text('Reject Sample Nurse'), findsNothing);
+    await tap(t, button('Decline account'));
+    expect(find.text('Decline Sample Nurse'), findsNothing);
     final rejected = (await source.rows('staff_profiles')).firstWhere((p) => p['user_id'] == 'u-new');
     expect(rejected['approval_status'], 'rejected');
   });
@@ -305,7 +305,7 @@ void main() {
 
   testWidgets('a rejected staff account can be approved after all', (t) async {
     final source = await open(t, Routes.adminStaff);
-    expect(find.text('Not approved (1)'), findsOneWidget);
+    expect(find.text('Declined (1)'), findsOneWidget);
     await tap(t, find.widgetWithText(OutlinedButton, 'Approve after all'));
     expect(find.text('Approve Sample Aide after all'), findsOneWidget);
     await tap(t, find.byType(DropdownMenuFormField<StaffRole>));
@@ -313,7 +313,7 @@ void main() {
     await tap(t, button('Approve account'));
     final aide = (await source.rows('staff_profiles')).firstWhere((p) => p['user_id'] == 'u-rej');
     expect((aide['approval_status'], aide['role']), ('approved', 'front_desk'));
-    expect(find.text('Not approved (1)'), findsNothing);
+    expect(find.text('Declined (1)'), findsNothing);
   });
 
   testWidgets('duplicates: two records side by side; "different people" clears the flag and keeps both', (t) async {
@@ -367,12 +367,12 @@ void main() {
     t,
   ) async {
     final source = await open(t, Routes.adminDataRequests);
-    await tap(t, find.text('Erase personal details…'));
-    expect(find.text('Erase the personal details of Juan Cruz (P-0002)?'), findsOneWidget);
+    await tap(t, find.text('Delete personal details…'));
+    expect(find.text('Delete the personal details of Juan Cruz (P-0002)?'), findsOneWidget);
     expect(find.text('This cannot be undone.'), findsOneWidget);
     final focused = FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<TextField>();
     expect(focused?.decoration?.labelText, 'Type the patient number to confirm', reason: 'the confirm field has focus');
-    final erase = find.widgetWithText(FilledButton, 'Erase personal details');
+    final erase = find.widgetWithText(FilledButton, 'Delete personal details');
     expect(t.widget<FilledButton>(erase).onPressed, isNull);
     await t.enterText(find.widgetWithText(TextField, 'Type the patient number to confirm'), 'P-0001');
     await t.pump();

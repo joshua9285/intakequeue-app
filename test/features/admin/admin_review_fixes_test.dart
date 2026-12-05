@@ -177,7 +177,7 @@ void main() {
     await tap(t, find.widgetWithText(CheckboxListTile, 'Vital Signs'));
     await tap(t, find.widgetWithText(CheckboxListTile, 'Assessment'));
     await tap(t, button('Approve account'));
-    expect(find.text('Sample failure: not saved.'), findsOneWidget);
+    expect(find.textContaining('is approved and can log in, but the stations were not saved'), findsOneWidget);
 
     await tap(t, button('Approve account'));
     expect(find.text('Waiting for approval (0)'), findsOneWidget);
@@ -218,8 +218,8 @@ void main() {
 
   testWidgets('declining a privacy request keeps the identity check in its note', (t) async {
     final source = await open(t, Routes.adminDataRequests);
-    // The first card is Delete my data, whose identity was already checked.
-    await tap(t, find.widgetWithText(OutlinedButton, 'Decline with a note'));
+    // The second card is Delete my data (oldest first), whose identity was already checked.
+    await tap(t, find.widgetWithText(OutlinedButton, 'Decline with a note').at(1));
     await t.enterText(find.widgetWithText(TextFormField, 'Reason *'), 'The patient changed their mind.');
     await tap(t, button('Decline'));
     final request = (await source.rows('data_privacy_requests', equals: {'id': 2})).single;

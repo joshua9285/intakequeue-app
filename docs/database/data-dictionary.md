@@ -685,6 +685,8 @@ Capacity is enforced inside the transaction, so the last slot cannot be taken tw
 | needs_reschedule | boolean | yes | default `false` |  |
 | needs_reschedule_reason | text |  |  |  |
 | reschedule_count | smallint | yes | default `0` |  |
+| reschedule_called_at | timestamptz |  |  | When staff phoned the patient about Please reschedule (`record_reschedule_call`). Cleared when the booking is marked again or moved. |
+| reschedule_called_by | uuid |  | FK → staff_profiles | Who phoned the patient. |
 | checked_in_at | timestamptz |  |  |  |
 | checked_in_by | uuid |  | FK → staff_profiles |  |
 | cancelled_at | timestamptz |  |  |  |
