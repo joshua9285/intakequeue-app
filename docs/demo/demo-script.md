@@ -57,7 +57,7 @@ Say clearly: simulated data, a moving average compared with a simple model on he
 
 **9. Admin and protection (3 min)** `/admin`
 - Services, stations, schedules and lists live in the database, so the RHU can change them without code. Staff may request an account, but it stays pending with no access until an admin approves it and sets the role. Duplicates, data privacy requests and the audit log.
-- Protection in one sentence each: row-level security on every table (68 automatic checks), idle logout after 15 minutes for staff and 30 for patients, password reset that never reveals whether an account exists, no secret keys in the app.
+- Protection in one sentence each: row-level security on every table (68 automatic checks), idle logout after 60 minutes for staff and 30 for patients, password reset that never reveals whether an account exists, no secret keys in the app.
 
 ## 3. If something fails during the demo
 
