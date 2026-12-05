@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/i18n/language.dart';
 import '../../app/theme.dart';
 import '../../core/utils/formatting.dart';
+import 'chime.dart';
 import 'display_board.dart';
 
 /// Connection state shown on every display screen.
@@ -196,7 +197,8 @@ class NoticeBanner extends StatelessWidget {
   }
 }
 
-/// Highlights its child for a few seconds whenever [value] changes (a new number is called).
+/// Highlights its child for a few seconds whenever [value] changes (a new number is called), with the chime
+/// when the sound is on.
 class FlashOnChange extends StatefulWidget {
   const FlashOnChange({super.key, required this.value, required this.builder});
 
@@ -216,6 +218,7 @@ class _FlashOnChangeState extends State<FlashOnChange> {
     super.didUpdateWidget(old);
     if (old.value != null && widget.value != null && old.value != widget.value) {
       _flash = true;
+      DisplayChime.instance.play(); // only when the sound was turned on
       _timer?.cancel();
       _timer = Timer(const Duration(seconds: 4), () => setState(() => _flash = false));
     }
@@ -251,6 +254,37 @@ class DisplayBadge extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The small purple "P" beside a waiting number in the priority lane, the same colour as the "Priority" badge.
+/// [size] is the font size of the number it sits beside.
+class PriorityMark extends StatelessWidget {
+  const PriorityMark({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).extension<QueueStatusColors>()!.priority.withValues(alpha: .5);
+    return Semantics(
+      label: context.tr('Priority'),
+      child: ExcludeSemantics(
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: size * .22, vertical: size * .04),
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(size * .2)),
+          child: Text(
+            'P',
+            style: TextStyle(
+              fontSize: size * .6,
+              height: 1.2,
+              fontWeight: FontWeight.w800,
+              color: _textOn(Color.alphaBlend(color, Theme.of(context).colorScheme.surface)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The panel look shared by station cards.

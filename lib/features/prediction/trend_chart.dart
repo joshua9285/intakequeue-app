@@ -41,7 +41,7 @@ class _TrendChartState extends State<TrendChart> {
       image: true,
       label:
           'Line chart of ${widget.weeks.length} weeks of simulated cases. Last week ${last.cases}. '
-          'Forecast of the next weeks: ${widget.forecast.next.map((v) => v.toStringAsFixed(1)).join(', ')}.',
+          'Forecast of the next weeks: ${widget.forecast.next.map((v) => '${v.round()}').join(', ')}.',
       child: LayoutBuilder(
         builder: (context, box) => MouseRegion(
           onHover: (e) => _at(e.localPosition, box.maxWidth),
@@ -112,9 +112,10 @@ class _TrendPainter extends CustomPainter {
       final tp = chartText('${v.round()}', label);
       tp.paint(canvas, Offset(left - 8 - tp.width, y(v) - tp.height / 2));
     }
-    final every = math.max(1, (78 / dx).ceil());
+    // Week numbers start again each January, so each label carries its year: "Wk 9 '26".
+    final every = math.max(1, (96 / dx).ceil());
     for (var i = 0; i < n; i += every) {
-      final tp = chartText('Wk ${weeks[i].week}', label);
+      final tp = chartText("Wk ${weeks[i].week} '${'${weeks[i].year % 100}'.padLeft(2, '0')}", label);
       tp.paint(canvas, Offset(math.max(0, x(i) - tp.width / 2), base + 7));
     }
 
@@ -148,7 +149,8 @@ class _TrendPainter extends CustomPainter {
         _dot(canvas, Offset(x(n + i), y(v)), ahead);
       }
       final end = chartText(
-        forecast.next.last.toStringAsFixed(1),
+        // Cases are whole people.
+        '${forecast.next.last.round()}',
         label.copyWith(color: scheme.onSurface, fontWeight: FontWeight.w700),
       );
       end.paint(canvas, Offset(size.width - end.width - 4, y(forecast.next.last) - end.height - 8));
@@ -162,11 +164,11 @@ class _TrendPainter extends CustomPainter {
       if (i < n) {
         final w = weeks[i];
         lines.addAll(['Week ${w.week}, ${w.year}', '${w.cases} simulated cases']);
-        if (i >= test) lines.add('${forecast.testChosen[i - test].toStringAsFixed(1)} forecast in the test');
+        if (i >= test) lines.add('${forecast.testChosen[i - test].round()} forecast in the test');
         at = y(w.cases);
       } else {
         final v = forecast.next[i - n];
-        lines.addAll(['${i - n + 1} ${i == n ? 'week' : 'weeks'} ahead', '${v.toStringAsFixed(1)} forecast']);
+        lines.addAll(['${i - n + 1} ${i == n ? 'week' : 'weeks'} ahead', '${v.round()} forecast']);
         at = y(v);
       }
       _dot(canvas, Offset(x(i), at), i < n ? scheme.primary : ahead, 6);

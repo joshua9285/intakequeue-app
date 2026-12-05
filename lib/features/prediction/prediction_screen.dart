@@ -148,6 +148,8 @@ class _PredictionScreenState extends State<PredictionScreen> {
       actions: [
         ...exportButtons(enabled: forecast != null, onExport: (format) => _export(format, category!, weeks, forecast!)),
       ],
+      // Diagnosis categories have long names, such as "Acute Respiratory Infection (<5 years old)".
+      filterShares: const [1, 2, 1],
       filters: [
         AppDropdown<String>(
           key: ValueKey(('barangay', _barangay)),
@@ -238,6 +240,12 @@ class _PredictionScreenState extends State<PredictionScreen> {
       ],
     );
   }
+}
+
+/// "1 case", "2.4 cases": one decimal below 10, whole numbers above.
+String _cases(double v) {
+  final shown = v < 10 ? v.toStringAsFixed(1) : '${v.round()}';
+  return '$shown ${shown == '1' || shown == '1.0' ? 'case' : 'cases'}';
 }
 
 /// Weeks drawn. The model is trained on all of them.
@@ -363,17 +371,19 @@ class _Result extends StatelessWidget {
                             : 'No increase in the forecast',
                         style: text.headlineSmall,
                       ),
+                      // Cases are whole people: forecasts in whole numbers. The error keeps one decimal so a
+                      // rise and the error it is compared with never look the same when they are not.
                       Text(
-                        'Next ${ForecastRules.horizon} weeks: about ${f.nextAverage.toStringAsFixed(1)} a week, '
+                        'Next ${ForecastRules.horizon} weeks: about ${plural(f.nextAverage.round(), 'case')} a week, '
                         '${f.next.fold<double>(0, (a, b) => a + b).round()} in all. '
-                        'Last ${ForecastRules.averageWeeks} weeks: ${f.recentAverage.toStringAsFixed(1)} a week.',
+                        'Last ${ForecastRules.averageWeeks} weeks: about ${f.recentAverage.round()} a week.',
                         style: text.bodyLarge,
                       ),
                       if (f.rise > 1e-9)
                         Text(
-                          'A rise of ${f.rise.toStringAsFixed(2)} a week is ${up ? 'more' : 'not more'} than the usual '
-                          'error of this forecast (${f.usualError.toStringAsFixed(2)})'
-                          '${up ? '.' : ', so it may be chance.'}',
+                          'That is about ${_cases(f.rise)} more a week. In the test, a ${ForecastRules.horizon}-week '
+                          'average was usually off by ${_cases(f.usualError)}, so this rise '
+                          '${up ? 'is more than that.' : 'is within that and may be chance.'}',
                           style: text.bodyMedium,
                         ),
                     ],
@@ -429,14 +439,16 @@ class _Comparison extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     Widget row(ForecastMethod m, double mae) => BarRow(
       name: m == f.method ? '${m.label} (used)' : m.label,
-      value: mae.toStringAsFixed(2),
+      value: mae.toStringAsFixed(1),
       share: mae / most,
       selected: m == f.method,
       color: m == f.method ? scheme.primary : scheme.outline,
     );
     return ReportPanel(
       title: 'Which method was closer',
-      note: 'Mean absolute error (MAE) on the last ${ForecastRules.testWeeks} weeks, in cases. Lower is better.',
+      note:
+          'How many cases a week each method was off, on average, in the last ${ForecastRules.testWeeks} weeks '
+          '(mean absolute error). Lower is better.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -472,11 +484,12 @@ class _Learned extends StatelessWidget {
     ];
     final most = math.max(0.01, inputs.map((i) => i.$2.abs()).reduce(math.max));
     String amount(String name, double v) =>
-        '${name == 'Time of year' ? '±' : (v < 0 ? '−' : '+')}${v.abs().toStringAsFixed(2)}';
+        '${name == 'Time of year' ? '±' : (v < 0 ? '−' : '+')}${v.abs().toStringAsFixed(1)}';
     return ReportPanel(
       title: 'What the model learned',
       note:
-          'Linear regression trained on ${model.examples} weeks. Change in cases a week when the input is above its average (by one standard deviation).',
+          'Linear regression trained on ${model.examples} weeks. Cases a week it adds when that input is higher '
+          'than usual.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -491,7 +504,9 @@ class _Learned extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
-              'It starts from the average of ${model.average.toStringAsFixed(1)} cases a week, then adds these.',
+              'It starts from the average of about ${model.average.round()} cases a week, then adds these. '
+              'The time of year raises or lowers it by up to ${model.seasonWeight.abs().toStringAsFixed(1)}, '
+              'depending on the season.',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
@@ -573,15 +588,15 @@ class _Weeks extends StatelessWidget {
                 [
                   'Week ${weeks[i].week}, ${weeks[i].year}',
                   '${weeks[i].cases}',
-                  i < test ? '' : forecast.testBaseline[i - test].toStringAsFixed(1),
-                  i < test ? '' : forecast.testModel[i - test].toStringAsFixed(1),
+                  i < test ? '' : '${forecast.testBaseline[i - test].round()}',
+                  i < test ? '' : '${forecast.testModel[i - test].round()}',
                 ],
               for (final (i, v) in forecast.next.indexed)
                 [
                   '${plural(i + 1, 'week')} ahead',
                   '',
-                  forecast.method == ForecastMethod.movingAverage ? v.toStringAsFixed(1) : '',
-                  forecast.method == ForecastMethod.linearRegression ? v.toStringAsFixed(1) : '',
+                  forecast.method == ForecastMethod.movingAverage ? '${v.round()}' : '',
+                  forecast.method == ForecastMethod.linearRegression ? '${v.round()}' : '',
                 ],
             ],
           ),

@@ -278,12 +278,16 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_selected != null) ...[_details(_selected!), const SizedBox(height: 16)],
-            ReportPanel(
-              title: 'By barangay',
-              note: _selected == null ? 'Choose one to see its services' : 'Choose it again to clear',
-              child: _ranking(totals, scale, most),
-            ),
+            // A chosen barangay's services take the list's place, so nothing below moves. The close button,
+            // or the same barangay on the map, brings the list back.
+            if (_selected != null)
+              _details(_selected!)
+            else
+              ReportPanel(
+                title: 'By barangay',
+                note: 'Choose one to see its services',
+                child: _ranking(totals, scale, most),
+              ),
             const SizedBox(height: 16),
             ReportPanel(
               title: 'Not on the map',
@@ -357,10 +361,10 @@ class _BarangayMapScreenState extends State<BarangayMapScreen> {
     return ReportPanel(
       title: barangay,
       note: 'Patients by service availed',
-      trailing: IconButton(
-        tooltip: 'Clear',
-        icon: const Icon(Icons.close),
+      trailing: TextButton.icon(
         onPressed: () => setState(() => _selected = null),
+        icon: const Icon(Icons.arrow_back),
+        label: const Text('All barangays'),
       ),
       child: rows.isEmpty
           ? const Text('No records in this period.')

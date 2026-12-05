@@ -384,7 +384,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: LayoutBuilder(
         builder: (context, box) {
           // A long list is read down, in columns when there is room.
-          final columns = f.byService.length > 8 ? (box.maxWidth / 360).floor().clamp(1, 3) : 1;
+          // Under the full-width table it has room for two columns, so short lists sit side by side too.
+          final columns = (box.maxWidth / 360).floor().clamp(1, f.byService.length > 8 ? 3 : 2);
           final rows = (f.byService.length / columns).ceil();
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,14 +448,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
       ],
       const SizedBox(height: 16),
-      if (_span.isOneDay)
-        table
-      else if (f.byService.length > 8) ...[
-        table,
-        const SizedBox(height: 16),
-        services,
-      ] else
-        ReportRow(table, services, flex: const (7, 5)),
+      // The table gets the full width, so every column shows: beside the services it was cut off at 1440 px.
+      table,
+      if (!_span.isOneDay) ...[const SizedBox(height: 16), services],
       if (_data.isSimulated && _months.isNotEmpty) ...[
         const SizedBox(height: 24),
         CompareYears(_months, service: _serviceName(f)),

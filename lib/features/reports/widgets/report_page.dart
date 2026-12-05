@@ -77,10 +77,15 @@ class ReportPage extends StatelessWidget {
     required this.filters,
     required this.children,
     this.actions = const [],
+    this.filterShares,
   });
 
   final String title, subtitle;
   final List<Widget> filters, actions, children;
+
+  /// How much of the row each filter takes when they all fit on one row, such as (1, 2, 1) so a long
+  /// diagnosis category is not cut off. Equal shares when not given.
+  final List<int>? filterShares;
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +97,13 @@ class ReportPage extends StatelessWidget {
         final perRow = box.maxWidth >= 900 ? filters.length : (narrow ? 1 : 2);
         final inner = box.maxWidth - (narrow ? 32 : 56);
         final filterWidth = ((inner - gap * (perRow - 1)) / perRow).clamp(0.0, double.infinity);
+        final shares = filterShares;
+        double widthOf(int i) {
+          if (shares == null || perRow != filters.length) return filterWidth;
+          final all = shares.fold(0, (a, b) => a + b);
+          return ((inner - gap * (perRow - 1)) * shares[i] / all).clamp(0.0, double.infinity);
+        }
+
         return SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(narrow ? 16 : 28, 24, narrow ? 16 : 28, 40),
           child: Column(
@@ -121,7 +133,7 @@ class ReportPage extends StatelessWidget {
               Wrap(
                 spacing: gap,
                 runSpacing: gap,
-                children: [for (final f in filters) SizedBox(width: filterWidth, child: f)],
+                children: [for (final (i, f) in filters.indexed) SizedBox(width: widthOf(i), child: f)],
               ),
               const SizedBox(height: 20),
               ...children,
@@ -402,36 +414,58 @@ class ReportLoading extends StatelessWidget {
 }
 
 /// A table that scrolls sideways when the screen is narrow. The first column is text, the rest are numbers.
-class ReportTable extends StatelessWidget {
+class ReportTable extends StatefulWidget {
   const ReportTable({super.key, required this.columns, required this.rows});
 
   final List<String> columns;
   final List<List<String>> rows;
 
   @override
+  State<ReportTable> createState() => _ReportTableState();
+}
+
+class _ReportTableState extends State<ReportTable> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     const tabular = [FontFeature.tabularFigures()];
+    // A table wider than its panel scrolls sideways, with the scrollbar always in view so no column is
+    // hidden without anyone noticing.
     return LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minWidth: box.maxWidth),
-          child: DataTable(
-            headingRowHeight: 44,
-            dataRowMinHeight: 46,
-            dataRowMaxHeight: 56,
-            horizontalMargin: 4,
-            columnSpacing: 24,
-            headingTextStyle: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-            dataTextStyle: text.bodyMedium?.copyWith(fontFeatures: tabular),
-            columns: [for (final (i, c) in columns.indexed) DataColumn(label: Text(c), numeric: i > 0)],
-            rows: [
-              for (final r in rows) DataRow(cells: [for (final c in r) DataCell(Text(c))]),
-            ],
+      builder: (context, box) => Scrollbar(
+        controller: _scroll,
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(bottom: 12),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: box.maxWidth),
+            child: DataTable(
+              headingRowHeight: 44,
+              dataRowMinHeight: 46,
+              dataRowMaxHeight: 56,
+              horizontalMargin: 4,
+              columnSpacing: 24,
+              headingTextStyle: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+              dataTextStyle: text.bodyMedium?.copyWith(fontFeatures: tabular),
+              columns: [for (final (i, c) in widget.columns.indexed) DataColumn(label: Text(c), numeric: i > 0)],
+              rows: [
+                for (final r in widget.rows) DataRow(cells: [for (final c in r) DataCell(Text(c))]),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 }
+

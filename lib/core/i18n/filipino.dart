@@ -114,7 +114,7 @@ const filipino = <String, String>{
   'The numbers below may be out of date. Check your internet connection. If you are at the RHU, ask the front desk.': 'Maaaring luma na ang mga numero sa ibaba. Tingnan ang iyong internet connection. Kung nasa RHU ka, magtanong sa front desk.',
   'Help': 'Tulong',
   'Queue Display': 'Display ng Pila',
-  'RHU Luisiana: Now serving': 'RHU Luisiana: Kasalukuyang tinatawag',
+  'RHU Luisiana queue': 'Pila sa RHU Luisiana',
   'No stations are set up yet.': 'Wala pang naka-set up na istasyon.',
   'Now serving': 'Kasalukuyang tinatawag',
   'Priority': 'Priyoridad',
@@ -122,8 +122,7 @@ const filipino = <String, String>{
   'No one waiting': 'Walang naghihintay',
   'Next': 'Susunod',
   '+ {more} more': '+ {more} pa',
-  'Queue numbers only. Names are never shown. (P) = priority lane.':
-      'Mga numero sa pila lamang. Hindi kailanman ipinapakita ang mga pangalan. (P) = priority lane.',
+  'Queue numbers only. Names are never shown.': 'Mga numero sa pila lamang. Hindi kailanman ipinapakita ang mga pangalan.',
   'Show one station on this screen': 'Ipakita ang isang istasyon sa screen na ito',
   'One station': 'Isang istasyon',
   'Exit display': 'Lumabas sa display',
@@ -801,4 +800,7 @@ const filipino = <String, String>{
   'Change login settings': 'Baguhin ang mga setting ng login',
   'Change it here, also after the front desk gives you a temporary one.': 'Palitan ito dito, pati na pagkatapos kang bigyan ng pansamantalang password ng front desk.',
   'Another day': 'Ibang araw',
+  '= priority lane': '= priority lane',
+  'Turn on sound': 'Buksan ang tunog',
+  'Sound on': 'Bukas ang tunog',
 };
