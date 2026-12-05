@@ -1,9 +1,9 @@
 # Full audit, 5 Dec 2026 (repository and local checks only)
 
-**Scope of this run.** The backup and the dedicated AUDIT accounts do not exist yet, so under the safety rules nothing was
-tested on the live site or the live project in this audit (`action-log-2026-12-05.md`). This report covers the code on `main`
-(`cb5944e`), the migrations and the local test database. The live run, the logged-in checks per role and the load test are
-**still to do** and are listed at the end. It builds on `full-audit-2026-12-03.md` and does not repeat what that one fixed.
+**Scope of this run.** The first part was repository and local checks only, because the backup and AUDIT accounts did not exist yet.
+Later the same evening the backup was taken, the audit accounts were made and a window (22:00 to 23:30) was given, so section 8
+adds the live read-only checks and the role checks. **Live write tests were skipped** at the team's decision, and the load test,
+the full checklist and the interface checks are still to do (`action-log-2026-12-05.md`). It builds on `full-audit-2026-12-03.md` and does not repeat what that one fixed.
 
 ## 1. Summary
 
@@ -13,7 +13,7 @@ tested on the live site or the live project in this audit (`action-log-2026-12-0
 | Flutter tests | 926 pass | 927 pass (one added) |
 | Database tests (PGlite) | 121 pass | 121 pass |
 | Dependencies | direct all current, 0 npm vulnerabilities | same |
-| Findings | | 1 fixed, 4 proposed |
+| Findings | | 1 fixed, 7 proposed or to verify |
 
 ## 2. Findings
 
@@ -24,6 +24,10 @@ tested on the live site or the live project in this audit (`action-log-2026-12-0
 | A-03 | Info | Database | `public_queue_board` | Readable without login and includes `queue_entry_id` and `service_id`. Neither names a person, and the access test pins the exact column list. Kept: the display needs it. | No action | Daniel |
 | A-04 | Medium | Auth | Supabase | CAPTCHA is not on for patient sign-up and password reset (`docs/security/standards-checklist.md` lists it as open). Needs a site key. | **Needs team decision** (enable only with the team's OK) | Jane, Daniel |
 | A-05 | Medium | Process | repository | No secret scanner and no Dependabot. A pattern search of the whole git history found no key, token or connection string, but that is not gitleaks. | **Proposed**: add Dependabot, and run gitleaks once on a computer that has it | Daniel |
+
+| A-06 | Low | Usability | `lib/app/` (Jane) | An expired email link (`error_code=otp_expired` in the address) ends on a bare "Page not found". | **Proposed**: show "This link has expired. Request a new one." | Jane |
+| A-07 | Medium | Auth | patient sign-up | A patient who gave an email logged in at once, before confirming it. Staff accounts were refused until confirmed. May be the intended mobile-only path. | **To verify** with Daniel (`patient-signup`) | Daniel |
+| A-08 | Info | Least privilege | `staff_profiles` | Front desk and health staff can list all 6 staff profiles. Patients and the minor see none. Decide whether desk needs the full list. | **Needs team decision** | Daniel |
 
 Checked and fine (from the catalog tests that already run in `npm test`, plus a read of the migrations):
 - Row Level Security is on for every table, and every view uses `security_invoker`.
@@ -84,3 +88,26 @@ number is given**, and the unchecked rows say "to verify".
 3. The whole live checklist, and a k6 run of at most 20 users and 2 minutes on read-only endpoints.
 4. Remove the AUDIT data with a script the team reviews, then compare the counts.
 5. `supabase db lint`, the two Supabase advisors, and a local stack (needs Docker) for active tests.
+
+## 8. Live checks on the evening of 5 Dec (read only)
+
+Rows visible per role, counts only, 19 tables. "Own" means the person's own record and family.
+
+| Table | Admin | Front desk | Health staff 2 | Adult patient | Minor patient |
+|---|---|---|---|---|---|
+| patients | 13 | 13 | 5 | 1 | 1 |
+| visits | 6 | 6 | 5 | 0 | 1 (own) |
+| queue_entries | 20 | 20 | 20 | 0 | 4 (own) |
+| consultations, diagnoses, vital signs | 0 | 0 | 3, 3, 2 | 0 | 0 |
+| audit_logs | 1888 | 0 | 0 | 0 | 0 |
+| report_exports, privacy requests, duplicate flags | all | 0 | 0 | 0 | own requests only |
+| staff_profiles | 6 | 6 | 6 | 0 | 0 |
+| simulated_visits | 173781 | 173781 | 173781 | 0 | 0 |
+
+Read: patients see only themselves; the audit log, exports, privacy requests and duplicate flags are admin only; clinical rows are visible to health
+staff and not to front desk. Health staff see 5 of 13 patients (those at their stations), which is least privilege working. Admin sees 0 clinical rows;
+the report functions let admin see diagnosis *counts*, which matches "clinical information entered by health staff only". Logged out: 401 on every
+protected table. All five audit logins worked.
+
+Not done: live write tests (skipped by the team), the 20-user read load test, the walk of the whole checklist, interface checks at three widths,
+WCAG checks, and removing the audit accounts.
