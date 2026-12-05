@@ -35,23 +35,23 @@ void main() {
 
   setUp(() => clock = DateTime(2026, 12, 3, 9));
 
-  testWidgets('staff are logged out after 15 minutes, with a warning first', (t) async {
+  testWidgets('staff are logged out after 60 minutes, with a warning first', (t) async {
     final session = await open(t, staffSession(StaffRole.desk));
-    await wait(t, const Duration(minutes: 13));
+    await wait(t, const Duration(minutes: 58));
     expect(find.textContaining('logged out in'), findsNothing);
     await wait(t, const Duration(seconds: 90));
     expect(find.textContaining('logged out in'), findsOneWidget);
     expect(session.snapshot.kind, UserKind.staff);
     await wait(t, const Duration(minutes: 2));
     expect(session.snapshot.kind, UserKind.guest);
-    expect(find.textContaining('after 15 minutes without use'), findsOneWidget);
+    expect(find.textContaining('after 60 minutes without use'), findsOneWidget);
   });
 
   testWidgets('"Stay logged in" starts the clock again', (t) async {
     final session = await open(t, staffSession(StaffRole.desk));
-    await wait(t, const Duration(minutes: 14, seconds: 20));
+    await wait(t, const Duration(minutes: 59, seconds: 20));
     await t.tap(find.text('Stay logged in'));
-    await wait(t, const Duration(minutes: 5));
+    await wait(t, const Duration(minutes: 20));
     expect(session.snapshot.kind, UserKind.staff);
     expect(find.textContaining('logged out in'), findsNothing);
   });

@@ -125,7 +125,7 @@ migrations. Nobody has yet used the app logged in against the hosted project. Th
 
 ## 9. Protection spot checks
 
-- [ ] Idle logout: staff after 15 minutes, patients after 30, with a warning first. (Leave a window alone, or ask for the time to be shortened for the test.)
+- [ ] Idle logout: staff after 60 minutes, patients after 30, with a warning first. (Leave a window alone, or ask for the time to be shortened for the test.)
 - [ ] F12 > Console shows no Content Security Policy errors on any page visited. Two "Executing inline script" errors from Netlify's own badge script are expected on the hosted site (see `docs/deploy/netlify.md`); any other is a bug.
 - [ ] `curl -I <app address>` shows the security headers listed in `docs/security/hosting-headers.md` (HTTPS only, no framing). Skip until hosted.
 - [ ] `grep -r service_role build/web` finds nothing. Only the URL and the publishable key are in the app.
