@@ -188,7 +188,10 @@ class _Hero extends StatelessWidget {
       children: [
         Text(context.tr('For RHU staff'), style: text.bodyLarge),
         TextButton.icon(
-          style: TextButton.styleFrom(foregroundColor: scheme.onSurface, padding: const EdgeInsets.symmetric(horizontal: 8)),
+          style: TextButton.styleFrom(
+            foregroundColor: scheme.onSurface,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
           onPressed: () => context.go(Routes.staffLogin),
           icon: const Icon(Icons.badge_outlined),
           label: Text(context.tr('Admin and staff log in')),
@@ -356,10 +359,7 @@ class _TwoSides extends StatelessWidget {
       children: [
         Text(context.tr('One system, two sides'), style: text.headlineLarge),
         const SizedBox(height: 12),
-        Text(
-          context.tr('Patients and staff work from the same records, so both sides agree.'),
-          style: text.bodyLarge,
-        ),
+        Text(context.tr('Patients and staff work from the same records, so both sides agree.'), style: text.bodyLarge),
         const SizedBox(height: 24),
         if (wide) ...[
           // The table's own headings; on a phone each answer carries its heading instead.
@@ -418,15 +418,11 @@ class _Help extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(context.tr('Questions before you start'), style: text.headlineLarge),
-        const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: () => context.go(Routes.display),
-          icon: const Icon(Icons.tv_outlined),
-          label: Text(context.tr('Open the queue display')),
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
+        // The queue display is already linked from the live card above and the footer, so this column only
+        // points to the longer answers.
         TextButton(
-          // No side padding, so the link starts on the same line as the button above it.
+          // No side padding, so the link starts on the same line as the heading above it.
           style: TextButton.styleFrom(padding: EdgeInsets.zero),
           onPressed: () => context.go(Routes.help),
           child: Text(context.tr('More help: booking, queue numbers, privacy')),
@@ -499,10 +495,7 @@ class _Footer extends StatelessWidget {
             ('Forgot password?', Routes.forgotPassword),
             ('Admin and staff log in', Routes.staffLogin),
           ]);
-          const atRhu = _FooterLinks('At the RHU', [
-            ('Queue Display', Routes.display),
-            ('Help', Routes.help),
-          ]);
+          const atRhu = _FooterLinks('At the RHU', [('Queue Display', Routes.display), ('Help', Routes.help)]);
           final notes = [
             'Undergraduate thesis prototype for pilot testing, Southern Luzon State University, College of Engineering.',
             'Patient information is protected under the Data Privacy Act of 2012 (RA 10173).',

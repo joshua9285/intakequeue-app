@@ -118,6 +118,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('on a phone the patient logs out from the menu of the bar', (tester) async {
+    final session = FakeSession(const SessionSnapshot.patient());
+    await open(tester, session, Routes.patientProfile);
+    tester.view.physicalSize = const Size(420, 900);
+    await tester.pumpAndSettle();
+    // The Account page does not repeat Log out; the menu has it.
+    expect(find.text('Log out'), findsNothing);
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log out'));
+    await tester.pumpAndSettle();
+    expect(session.snapshot.kind, isNot(UserKind.guest));
+    await tester.tap(find.byKey(const Key('confirm-log-out')));
+    await tester.pumpAndSettle();
+    expect(session.snapshot.kind, UserKind.guest);
+  });
+
   testWidgets('front desk staff are stopped at admin pages', (tester) async {
     await open(tester, FakeSession(staffSession(StaffRole.desk)), Routes.adminSettings);
     expect(find.text('Not available for your account'), findsOneWidget);

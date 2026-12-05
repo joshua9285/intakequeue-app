@@ -218,7 +218,8 @@ class _StationRow extends StatelessWidget {
     final (String word, Color color) = board.isPaused
         ? ('Paused', c.called)
         : calling != null
-        ? ('Called', c.called)
+        // The same word as the queue display, so the card and the TV say the same thing.
+        ? ('Now calling', c.called)
         : number != null
         ? ('In service', c.inService)
         : ('No number called yet', Palette.line);
@@ -241,10 +242,7 @@ class _StationRow extends StatelessWidget {
                       context.tr(board.stationName),
                       style: text.titleMedium?.copyWith(color: Palette.mist, height: 1.25),
                     ),
-                    Text(
-                      context.tr(word),
-                      style: text.bodyMedium?.copyWith(color: color, height: 1.35),
-                    ),
+                    Text(context.tr(word), style: text.bodyMedium?.copyWith(color: color, height: 1.35)),
                     if (next.isNotEmpty)
                       Text(
                         context.tr('Next: {numbers}', {'numbers': next}),

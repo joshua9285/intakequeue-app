@@ -7,7 +7,6 @@ import '../../../core/utils/formatting.dart';
 import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_notice.dart';
 import '../../../core/widgets/auth_page.dart' show FieldPair;
-import '../../../core/widgets/confirm_log_out.dart';
 import '../../../core/widgets/page_parts.dart';
 import '../../../data/models/new_account.dart' show isPlaceholderEmail;
 import '../../../data/models/patient_portal.dart';
@@ -58,7 +57,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  void _saved(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr(message))));
+  void _saved(String message) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr(message))));
 
   @override
   Widget build(BuildContext context) {
@@ -100,18 +100,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const PageBanner('Your basic information is not saved yet.', icon: Icons.info_outline),
           _LoginSection(source: widget.source, account: account, onSaved: () => _saved('Login settings saved.')),
           _PasswordSection(source: widget.source, onSaved: () => _saved('Your password was changed.')),
+          // Only the two pages that have no tab. Family is a tab, and Log out is in the bar (or its menu).
           SectionCard(
-            title: context.tr('More'),
+            title: context.tr('Your records'),
             children: [
               Wrap(
                 spacing: 12,
                 runSpacing: 12,
                 children: [
-                  OutlinedButton.icon(
-                    onPressed: () => context.go(Routes.patientFamily),
-                    icon: const Icon(Icons.family_restroom),
-                    label: Text(context.tr('Family members')),
-                  ),
                   OutlinedButton.icon(
                     onPressed: () => context.go(Routes.patientVisits),
                     icon: const Icon(Icons.history),
@@ -121,11 +117,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onPressed: () => context.go(Routes.patientPrivacy),
                     icon: const Icon(Icons.privacy_tip_outlined),
                     label: Text(context.tr('Privacy requests')),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => confirmLogOut(context),
-                    icon: const Icon(Icons.logout),
-                    label: Text(context.tr('Log out')),
                   ),
                 ],
               ),
@@ -208,7 +199,9 @@ class _LoginSectionState extends State<_LoginSection> {
             // Label above the address, so a long address is never broken in the middle.
             Text(context.tr('Email'), style: Theme.of(context).textTheme.bodyMedium),
             Text(
-              _noEmail ? context.tr('None. If you forget your password, ask the RHU front desk.') : widget.account.email,
+              _noEmail
+                  ? context.tr('None. If you forget your password, ask the RHU front desk.')
+                  : widget.account.email,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: _noEmail ? null : FontWeight.w700),
             ),
             const SizedBox(height: 8),

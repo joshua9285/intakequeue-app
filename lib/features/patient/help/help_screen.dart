@@ -1,7 +1,5 @@
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/routes.dart';
 import '../../../core/constants.dart';
 import '../../../core/i18n/language.dart';
 import '../../../core/utils/formatting.dart';
@@ -32,10 +30,7 @@ class HelpScreen extends StatefulWidget {
           'Why is the day I want not shown?',
           'Book shows only the days the RHU is open. Tap Another day to see the calendar. Closed days, holidays and days too far ahead are greyed out there.',
         ),
-        (
-          'The time slot is full.',
-          'Someone else took it first. Choose another time. Nothing was booked for you.',
-        ),
+        ('The time slot is full.', 'Someone else took it first. Choose another time. Nothing was booked for you.'),
         (
           'Can I book the same service twice on one day?',
           'No. The same person cannot book the same service twice on the same day.',
@@ -97,14 +92,8 @@ class HelpScreen extends StatefulWidget {
           'The estimated turn changed.',
           'Estimates can change when other patients take more or less time. My queue updates by itself.',
         ),
-        (
-          'My number was skipped.',
-          'Please see the station staff.',
-        ),
-        (
-          'The station is paused.',
-          'You keep your place. Please stay in the waiting area for a short while.',
-        ),
+        ('My number was skipped.', 'Please see the station staff.'),
+        ('The station is paused.', 'You keep your place. Please stay in the waiting area for a short while.'),
         (
           'The page says the RHU is working on paper.',
           'The RHU system is not being used for now. Please go to the front desk. Staff will give you a queue number by hand.',
@@ -128,10 +117,7 @@ class HelpScreen extends StatefulWidget {
           'This only applies if you gave an email. Check your spam folder. Open the link in the same browser you used to sign up. '
               'On another device, log in after opening it.',
         ),
-        (
-          'How can I log in?',
-          'With your email, your username or your mobile number, and your password.',
-        ),
+        ('How can I log in?', 'With your email, your username or your mobile number, and your password.'),
         (
           'I forgot my password.',
           'If your account has an email, choose Forgot password on the log in page and use the link we send you. '
@@ -150,10 +136,7 @@ class HelpScreen extends StatefulWidget {
           'My child has no phone. How do I register them?',
           'Use your own account and add them under Family. A parent or guardian agrees to the privacy notice on their behalf.',
         ),
-        (
-          'Someone is registered twice.',
-          'The RHU admin checks it. Records are never merged automatically.',
-        ),
+        ('Someone is registered twice.', 'The RHU admin checks it. Records are never merged automatically.'),
       ],
     ),
     (
@@ -287,7 +270,10 @@ class _HelpScreenState extends State<HelpScreen> {
               child: Text.rich(
                 TextSpan(
                   children: [
-                    TextSpan(text: '$days: ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    TextSpan(
+                      text: '$days: ',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     TextSpan(text: time),
                   ],
                 ),
@@ -366,25 +352,8 @@ class _HelpScreenState extends State<HelpScreen> {
       children: [
         _hoursAndServices(context, text),
         const SizedBox(height: 24),
+        // No buttons here: Home and the queue display are in the bar above every public page.
         Text(context.tr(AppText.helpDisclaimer), style: text.bodyMedium),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            OutlinedButton.icon(
-              onPressed: () => context.go(Routes.display),
-              icon: const Icon(Icons.tv_outlined),
-              label: Text(context.tr('Open the queue display')),
-            ),
-            TextButton(
-              // No side padding, so the link starts on the same line as the text above it.
-              style: TextButton.styleFrom(padding: EdgeInsets.zero),
-              onPressed: () => context.go(Routes.landing),
-              child: Text(context.tr('Back to the first page')),
-            ),
-          ],
-        ),
       ],
     );
 

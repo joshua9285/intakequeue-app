@@ -1,7 +1,5 @@
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/routes.dart';
 import '../../../app/session.dart';
 import '../../../core/utils/formatting.dart';
 import '../../../core/widgets/app_dropdown.dart';
@@ -644,19 +642,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ],
       if (_quality case final q?) ...[const SizedBox(height: 24), _qualityPanel(q)],
       const SizedBox(height: 24),
+      // No link to the barangay map here: it is in the side menu, next to this page.
       _Separate(_separate(f)),
-      const SizedBox(height: 24),
-      Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          OutlinedButton.icon(
-            onPressed: () => context.go(Routes.reportsMap),
-            icon: const Icon(Icons.map_outlined),
-            label: const Text('See where patients come from'),
-          ),
-        ],
-      ),
     ];
   }
 }

@@ -126,10 +126,10 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
           for (final a in needMove)
             // Amber, not red: the RHU moved the visit, the patient did nothing wrong.
             PageBanner(
-              context.tr('The RHU had to move a visit: {serviceName} for {personName}. Please choose a new day or time.', {
-                'serviceName': a.serviceName,
-                'personName': a.personName,
-              }),
+              context.tr(
+                'The RHU had to move a visit: {serviceName} for {personName}. Please choose a new day or time.',
+                {'serviceName': a.serviceName, 'personName': a.personName},
+              ),
               icon: Icons.edit_calendar_outlined,
               strong: true,
               color: colors.called,
@@ -146,10 +146,7 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
               children: [
                 Expanded(flex: 7, child: today),
                 const SizedBox(width: 40),
-                Expanded(
-                  flex: 5,
-                  child: upcoming,
-                ),
+                Expanded(flex: 5, child: upcoming),
               ],
             )
           else ...[
@@ -162,9 +159,8 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
           const SizedBox(height: 16),
           Text(
             context.tr('No text messages are sent. Everything shows on this page and on My queue.'),
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
           ),
         ],
       ],
@@ -198,24 +194,18 @@ class _PatientDashboardScreenState extends State<PatientDashboardScreen> {
 
 /// The title of a part of the page.
 class _PartTitle extends StatelessWidget {
-  const _PartTitle(this.title, {this.action});
+  const _PartTitle(this.title);
 
   final String title;
-  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        children: [
-          Semantics(header: true, child: Text(context.tr(title), style: Theme.of(context).textTheme.titleLarge)),
-          ?action,
-        ],
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Semantics(header: true, child: Text(context.tr(title), style: Theme.of(context).textTheme.titleLarge)),
       ),
     ),
   );
@@ -256,15 +246,9 @@ class _Today extends StatelessWidget {
         else if (snapshot == null)
           note(Icons.cloud_off_outlined, 'Your live queue could not be loaded. Open My queue to try again.')
         else if (cards.isEmpty)
-          note(
-            Icons.confirmation_number_outlined,
-            'No visit today. Your next booking is under Upcoming appointments.',
-          )
+          note(Icons.confirmation_number_outlined, 'No visit today. Your next booking is under Upcoming appointments.')
         else
-          for (final (i, c) in cards.indexed) ...[
-            if (i > 0) const SizedBox(height: 20),
-            _Ticket(c),
-          ],
+          for (final (i, c) in cards.indexed) ...[if (i > 0) const SizedBox(height: 20), _Ticket(c)],
       ],
     );
   }
@@ -360,13 +344,7 @@ class _Upcoming extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _PartTitle(
-          'Upcoming appointments',
-          action: TextButton(
-            onPressed: () => context.go(Routes.patientAppointments),
-            child: Text(context.tr('See all')),
-          ),
-        ),
+        const _PartTitle('Upcoming appointments'),
         ...filter,
         if (items.isEmpty)
           Text(
@@ -378,6 +356,17 @@ class _Upcoming extends StatelessWidget {
             if (i > 0) Divider(height: 1, color: scheme.outlineVariant),
             _AppointmentRow(a),
           ],
+        // Under the list, lined up with it; only when there is a booking to see, change or cancel.
+        if (!empty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+              onPressed: () => context.go(Routes.patientAppointments),
+              icon: const Icon(Icons.arrow_forward),
+              label: Text(context.tr('See, change or cancel')),
+            ),
+          ),
       ],
     );
   }
@@ -446,18 +435,12 @@ class _AppointmentRow extends StatelessWidget {
   }
 }
 
-/// The other pages, each with what it is for.
+/// The two pages that are not in the bar, each with what it is for. My appointments is behind "See, change or
+/// cancel" above and Family is a tab, so neither is repeated here.
 class _Links extends StatelessWidget {
   const _Links();
 
   static const _links = [
-    (
-      Icons.event_note_outlined,
-      'My appointments',
-      'See, reschedule or cancel your bookings.',
-      Routes.patientAppointments,
-    ),
-    (Icons.family_restroom, 'Family', 'Add your child or a family member you book for.', Routes.patientFamily),
     (Icons.history, 'Past visits', 'Dates and services of your finished visits.', Routes.patientVisits),
     (
       Icons.privacy_tip_outlined,
@@ -474,7 +457,7 @@ class _Links extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _PartTitle('What do you want to do?'),
+        const _PartTitle('Your records'),
         Material(
           color: scheme.surfaceContainerLow,
           clipBehavior: Clip.antiAlias,
@@ -499,10 +482,7 @@ class _Links extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(context.tr(title), style: text.titleMedium),
-                              Text(
-                                context.tr(note),
-                                style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-                              ),
+                              Text(context.tr(note), style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
                             ],
                           ),
                         ),

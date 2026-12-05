@@ -56,7 +56,8 @@ class PatientShell extends StatelessWidget {
               const LanguageToggle(),
               const SizedBox(width: 8),
               const SettingsButton(),
-            ] else
+            ] else if (!languageChoiceShown(context))
+              // Otherwise the strip under the bar has Text size, and a second button here would open the same.
               const DisplaySettingsButton(),
             TextButton.icon(
               style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
@@ -70,7 +71,9 @@ class PatientShell extends StatelessWidget {
               entries: [
                 MenuEntry('Queue Display', Icons.tv_outlined, () => context.go(Routes.display)),
                 MenuEntry('Help', Icons.help_outline, () => context.go(Routes.help)),
-                MenuEntry('Language and text size', Icons.translate, () => showDisplaySettings(context)),
+                // Language and Text size are in the strip under the bar, so the menu does not repeat them.
+                if (!languageChoiceShown(context))
+                  MenuEntry('Display settings', Icons.text_fields, () => showDisplaySettings(context)),
                 MenuEntry('Log out', Icons.logout, () => confirmLogOut(context), apart: true),
               ],
             ),
