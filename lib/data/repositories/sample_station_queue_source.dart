@@ -34,6 +34,9 @@ class SampleStationQueueSource implements StationQueueSource {
   ];
 
   final _entries = <_Row>[];
+
+  /// Visits whose last step was completed: gone from every queue, but a step can still be reopened.
+  final _ended = <_Row>[];
   final _changes = StreamController<void>.broadcast();
 
   /// Open pauses: station id -> reason and start time.
@@ -193,6 +196,8 @@ class SampleStationQueueSource implements StationQueueSource {
   @override
   Future<void> completeStep(int entryId) async {
     final r = _row(entryId);
+    // Kept so the step can be reopened (undo), like the step row the database keeps.
+    r.finished = (stationId: r.stationId, line: r.line);
     final next = r.route.indexOf(r.stationId) + 1;
     if (next < r.route.length) {
       // Same queue number, next station of the route.
@@ -203,7 +208,26 @@ class SampleStationQueueSource implements StationQueueSource {
         ..line = _clock++;
     } else {
       _entries.remove(r);
+      _ended.add(r);
     }
+    _done();
+  }
+
+  @override
+  Future<void> reopen(int entryId, {required String reason}) async {
+    final r = _entries.where((r) => r.id == entryId).firstOrNull ?? _ended.where((r) => r.id == entryId).firstOrNull;
+    final back = r?.finished;
+    if (r == null || back == null) throw const QueueActionException('Only a completed step can be reopened.');
+    if (!_ended.contains(r) && (r.status == 'called' || r.status == 'in_service')) {
+      throw const QueueActionException('The next station already called this patient.');
+    }
+    if (_ended.remove(r)) _entries.add(r);
+    r
+      ..stationId = back.stationId
+      ..line = back.line
+      ..status = 'waiting'
+      ..recalls = 0
+      ..finished = null;
     _done();
   }
 
@@ -275,6 +299,9 @@ class _Row {
   String status;
   int line;
   int recalls = 0;
+
+  /// The step completed last (station and place in line), until the next one is.
+  ({String stationId, int line})? finished;
 
   String get label => '$letter-${number.toString().padLeft(3, '0')}';
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intakequeue_app/app/session.dart';
 import 'package:intakequeue_app/app/theme.dart';
@@ -81,6 +82,35 @@ void main() {
       expect((await source.queue('ST3')).skipped, isEmpty);
       expect((await source.queue('ST3')).waiting.map((e) => e.queueLabel), contains(skipped.queueLabel));
     });
+
+    test('reopen undoes a completed step: back at the station, in its old place', () async {
+      final source = SampleStationQueueSource();
+      final served = (await source.queue('ST1')).current!;
+      await source.completeStep(served.entryId);
+      expect((await source.queue('ST2')).waiting.map((e) => e.queueLabel), contains(served.queueLabel));
+      await source.reopen(served.entryId, reason: 'Completed by mistake');
+      expect((await source.queue('ST2')).entries.map((e) => e.queueLabel), isNot(contains(served.queueLabel)));
+      // A-014 joined first, so it is first of the regular lane again (the priority lane still goes first).
+      final st1 = (await source.queue('ST1')).waiting.where((e) => !e.isPriority);
+      expect(st1.first.queueLabel, served.queueLabel);
+    });
+
+    test('reopen is refused once the next station has called the patient', () async {
+      final source = SampleStationQueueSource();
+      final served = (await source.queue('ST4')).current!;
+      await source.completeStep(served.entryId);
+      // Last station of the route: the visit ended, but the step can still be reopened.
+      await source.reopen(served.entryId, reason: 'Completed by mistake');
+      expect((await source.queue('ST4')).waiting.map((e) => e.queueLabel), contains(served.queueLabel));
+
+      final first = (await source.queue('ST3')).current!;
+      await source.completeStep(first.entryId);
+      // Call at Pharmacy until this number is called there.
+      while (!(await source.queue('ST4')).active.any((e) => e.entryId == first.entryId)) {
+        expect(await source.callNext('ST4'), isTrue);
+      }
+      expect(() => source.reopen(first.entryId, reason: 'Too late'), throwsA(isA<QueueActionException>()));
+    });
   });
 
   group('station queue screen', () {
@@ -104,7 +134,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Prenatal and Postnatal Check-up'), findsOneWidget);
       expect(find.text('Dental'), findsOneWidget);
-      await tester.tap(find.textContaining('F (1)'));
+      await tester.tap(find.textContaining('All services'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('F · Dental (1)').last);
       await tester.pumpAndSettle();
       expect(find.text('Prenatal and Postnatal Check-up'), findsNothing);
       expect(find.text('Dental'), findsWidgets);
@@ -132,6 +164,54 @@ void main() {
       expect(find.text('No one yet'), findsOneWidget);
     });
 
+    testWidgets('a completed step can be undone from the message that confirms it', (tester) async {
+      _wide(tester);
+      await tester.pumpWidget(_app(SampleStationQueueSource(), station: 'ST1'));
+      await tester.pumpAndSettle();
+      await tester.tap(_button('Complete this step'));
+      await tester.pumpAndSettle();
+      expect(find.text('A-014: step completed'), findsOneWidget);
+      await tester.tap(find.widgetWithText(SnackBarAction, 'Undo'));
+      await tester.pumpAndSettle();
+      expect(find.text('A-014 is waiting at Vital Signs again, in its old place'), findsOneWidget);
+      expect(find.text('No one yet'), findsOneWidget);
+    });
+
+    testWidgets('keys on a desk PC: N calls next, S starts, C completes', (tester) async {
+      _wide(tester);
+      final source = SampleStationQueueSource();
+      await source.completeStep((await source.queue('ST1')).current!.entryId);
+      await tester.pumpWidget(_app(source, station: 'ST1'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+      await tester.pumpAndSettle();
+      expect(find.text('Now calling'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.pumpAndSettle();
+      expect(find.text('In service'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.pumpAndSettle();
+      expect(find.text('No one yet'), findsOneWidget);
+    });
+
+    testWidgets('a health worker sees which station is theirs', (tester) async {
+      _wide(tester);
+      await tester.pumpWidget(_app(_Assigned({'ST3'}), role: StaffRole.healthWorker));
+      await tester.pumpAndSettle();
+      expect(find.text('Yours'), findsOneWidget);
+      // With no station in the address, their own station opens.
+      expect(find.text('A-009'), findsOneWidget);
+    });
+
+    testWidgets('a key does nothing while its button is off', (tester) async {
+      _wide(tester);
+      await tester.pumpWidget(_app(_Assigned({'ST3'}), station: 'ST2', role: StaffRole.healthWorker));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.pumpAndSettle();
+      expect(find.text('Now calling'), findsOneWidget);
+    });
+
     testWidgets('skipping asks first and the skipped number can be put back', (tester) async {
       tester.view.physicalSize = const Size(1400, 2000);
       tester.view.devicePixelRatio = 1;
@@ -141,7 +221,7 @@ void main() {
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
       expect(find.text('Skip B-007?'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Skip'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Skip B-007'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Skipped (1)'), findsOneWidget);
       await tester.tap(find.text('Put back in queue'));

@@ -643,10 +643,10 @@ class _DisruptionSectionState extends State<_DisruptionSection> {
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8,
           children: [
-            Text('To pause one station, use My station.', style: text.bodyMedium),
+            Text('To pause one station, use Station queues.', style: text.bodyMedium),
             TextButton(
               onPressed: () => GoRouter.maybeOf(context)?.go(Routes.staff),
-              child: const Text('Open My station'),
+              child: const Text('Open Station queues'),
             ),
           ],
         ),

@@ -54,8 +54,10 @@ void main() {
 
   testWidgets('the station queue opens at the station in the address, with every station listed', (tester) async {
     await open(tester, FakeSession(staffSession(StaffRole.desk)), Routes.station('ST3'));
-    expect(find.text('Station queues'), findsOneWidget);
-    expect(find.text('Step 3 of 4 · Consultation'), findsOneWidget);
+    // Menu label and page title are the same words.
+    expect(find.text('Station queues'), findsNWidgets(2));
+    // Consultation's own number is the one on the big panel.
+    expect(find.text('A-009'), findsOneWidget);
     expect(find.text('Pharmacy'), findsWidgets);
   });
 
@@ -69,7 +71,7 @@ void main() {
 
   testWidgets('a health worker does not see the desk or admin menus', (tester) async {
     await open(tester, FakeSession(staffSession(StaffRole.healthWorker)), Routes.staff);
-    expect(find.text('My station'), findsOneWidget);
+    expect(find.text('Station queues'), findsWidgets);
     expect(find.text('Front desk'), findsNothing);
     // Only the work areas the role can open, and only the pages of the open area.
     expect(find.text('Records'), findsNothing);
@@ -78,7 +80,7 @@ void main() {
     await tester.tap(find.text('Reports'));
     await tester.pumpAndSettle();
     expect(find.text('Possible trends'), findsOneWidget);
-    expect(find.text('My station'), findsNothing);
+    expect(find.text('Front desk'), findsNothing);
   });
 
   testWidgets('landing shows the live queue numbers, never a name', (tester) async {
