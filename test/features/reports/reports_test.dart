@@ -237,6 +237,11 @@ void main() {
     await t.tap(find.text('San Diego'));
     await t.pumpAndSettle();
     expect(find.text('Patients by service availed'), findsOneWidget);
+    // The services take the list's place, so nothing below moves; the list comes back with one tap.
+    expect(find.text('By barangay'), findsNothing);
+    await t.tap(find.text('All barangays'));
+    await t.pumpAndSettle();
+    expect(find.text('By barangay'), findsOneWidget);
     await t.tap(find.text('Table'));
     await t.pumpAndSettle();
     expect(find.text('Outside Luisiana'), findsOneWidget);
@@ -256,6 +261,24 @@ void main() {
     await open(t, Routes.reportsPrediction, 1536);
     expect(find.text('What the model learned'), findsOneWidget);
     expect(find.byType(SimulatedDataLabel), findsOneWidget);
+    // Cases are whole people; the error it is compared with is named for what it is.
+    expect(find.textContaining(RegExp(r'Next 4 weeks: about \d+ cases? a week, \d+ in all')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'about \d+\.\d+ a week')), findsNothing);
+    expect(find.textContaining('4-week average was usually off by'), findsOneWidget);
+    expect(find.textContaining('standard deviation'), findsNothing);
+  });
+
+  testWidgets('dashboard: the station table shows every column', (t) async {
+    await open(t, Routes.reports, 1440);
+    // Today may have no sample records (a weekend): then look further back.
+    if (find.text('Show the last 90 days').evaluate().isNotEmpty) {
+      await t.tap(find.text('Show the last 90 days'));
+      await t.pumpAndSettle();
+    }
+    final table = find.byType(DataTable);
+    await t.ensureVisible(table);
+    final panel = t.getRect(find.ancestor(of: table, matching: find.byType(SingleChildScrollView)).first);
+    expect(t.getRect(find.text('Not served')).right, lessThanOrEqualTo(panel.right), reason: 'not cut off');
   });
 
   testWidgets('map: only hidden counts is not the same as no records', (t) async {

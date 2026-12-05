@@ -26,7 +26,7 @@ class SampleReportsSource implements ReportsSource {
   @override
   Future<List<StationInfo>> stations() async => const [
     StationInfo('ST1', 'Vital Signs'),
-    StationInfo('ST2', 'PhilHealth/Assessment'),
+    StationInfo('ST2', 'PhilHealth and Assessment'),
     StationInfo('ST3', 'Consultation'),
     StationInfo('ST4', 'Pharmacy'),
   ];
@@ -175,6 +175,14 @@ class SampleReportsSource implements ReportsSource {
     ('Skin Diseases', 0.6, 4.0),
   ];
 
+  /// How busy a week is for one category across the whole town: most weeks near 1, a few quiet ones, and now
+  /// and then a sudden jump (one week in about 25), as real case counts have. Without it the town total is a
+  /// smooth wave that any method forecasts almost perfectly.
+  static double _townWeek(int w, int c) {
+    final jump = _noise(w * 7 + 3, c + 31) > 0.96 ? 1.7 : 1.0;
+    return (0.7 + 0.6 * _noise(w, c + 17)) * jump;
+  }
+
   @override
   Future<List<WeeklyCount>> weeklyCounts(ReportData data) async => [
     for (final (c, category) in _categories.indexed)
@@ -185,10 +193,14 @@ class SampleReportsSource implements ReportsSource {
             category.$1,
             2023 + w ~/ 52,
             1 + w % 52,
+            // A yearly wave that never drops to nothing (there are always some cases), a slow rise over the
+            // years, the town's busy and quiet weeks, and each barangay's own ups and downs.
             (category.$2 *
                     (0.5 + 1.4 * _noise(b, 40)) *
-                    (1.1 + math.sin(w * math.pi / 26 + category.$3)) *
-                    (0.5 + _noise(b * 53 + w, c)))
+                    (1.3 + 0.8 * math.sin(w * math.pi / 26 + category.$3)) *
+                    (1 + 0.04 * w / 52) *
+                    _townWeek(w, c) *
+                    (0.4 + 1.2 * _noise(b * 53 + w, c)))
                 .round(),
           ),
   ];
