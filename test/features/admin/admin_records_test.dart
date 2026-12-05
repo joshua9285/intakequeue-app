@@ -355,6 +355,15 @@ void main() {
     expect(find.text('No possible duplicates are waiting for review.'), findsOneWidget);
   });
 
+  testWidgets('duplicates: on a tie of visits the older record is suggested, whichever way the flag points', (t) async {
+    final source = SampleAdminSource();
+    // The flag names the newer record (2) first; both records have one visit.
+    await source.update('patient_duplicate_flags', {'id': 1}, {'patient_id': 2, 'possible_match_id': 1});
+    await open(t, Routes.adminDuplicates, using: source);
+    await tap(t, button('Same person: link under one patient ID'));
+    expect(find.widgetWithText(FilledButton, 'Keep P-0001 (suggested)'), findsOneWidget);
+  });
+
   testWidgets('duplicates: linking keeps one record and links the other, nothing is deleted', (t) async {
     final source = await open(t, Routes.adminDuplicates);
     // Contact numbers match; the barangays do not, so they are marked.

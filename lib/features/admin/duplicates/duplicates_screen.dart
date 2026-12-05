@@ -119,7 +119,9 @@ class _DuplicatesScreenState extends State<DuplicatesScreen> {
     if (a == null || b == null) return;
     // The suggested record to keep is the one with more visits; on a tie, the older record.
     final visitsA = _visitCounts[a['id']] ?? 0, visitsB = _visitCounts[b['id']] ?? 0;
-    final suggested = visitsB > visitsA ? b : a;
+    // The record number grows with each new record, so the smaller one is the older.
+    final bIsOlder = (b['id'] as num) < (a['id'] as num);
+    final suggested = visitsB > visitsA || (visitsB == visitsA && bIsOlder) ? b : a;
     final other = identical(suggested, a) ? b : a;
     String visits(DbRow p) => '${_visitCounts[p['id']] ?? 0} visit${_visitCounts[p['id']] == 1 ? '' : 's'}';
     final keep = await showDialog<DbRow>(

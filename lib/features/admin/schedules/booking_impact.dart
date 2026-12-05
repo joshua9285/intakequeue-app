@@ -97,7 +97,12 @@ SaveWarning rescheduleWarningFor(AdminSource source, String table) =>
 Future<String?> rescheduleWarningForAll(AdminSource source, String table, List<DbRow> rows) async {
   final today = rhuDateText();
   final bookings = [
-    for (final b in await source.rows('appointments', equals: const {'status': 'booked'}))
+    // From today on only: past bookings never matter here, and a long history must not fill the read.
+    for (final b in await source.rows(
+      'appointments',
+      equals: const {'status': 'booked'},
+      between: ('appointment_date', today, null),
+    ))
       if (b['needs_reschedule'] != true && '${b['appointment_date']}'.compareTo(today) >= 0) b,
   ];
   if (bookings.isEmpty) return null;
